@@ -197,6 +197,34 @@ class HarvestRowsTests(unittest.TestCase):
         self.assertIsNone(record["year"])
         self.assertIsNone(record["tonnage"])
 
+    def test_unmatched_headers_are_surfaced_not_silent(self):
+        result = harvest_rows(
+            [{"Vessel Name": "X", "Tonnage (grt)": "1200", "Year Lost (date)": 1900}],
+            "SRC",
+        )
+        self.assertEqual(len(result.records), 1)
+        self.assertIsNone(result.records[0]["tonnage"])
+        self.assertIsNone(result.records[0]["year"])
+        self.assertIn("tonnage_grt", result.unmatched_headers)
+        self.assertIn("year_lost_date", result.unmatched_headers)
+        self.assertNotIn("vessel_name", result.unmatched_headers)
+
+    def test_parse_year_rejects_tonnage_and_decimal_text(self):
+        self.assertIsNone(parse_year("1200 tons"))
+        self.assertIsNone(parse_year("1942.5"))
+        self.assertEqual(parse_year("4 June 1942"), 1942)
+
+    def test_tonnage_separator_variants_are_first_number_only(self):
+        self.assertEqual(parse_tonnage("3 353 tons"), 3.0)
+        self.assertEqual(parse_tonnage("1.200,5"), 1.2)
+
+    def test_id_prefix_avoids_cross_file_generated_id_collision(self):
+        rows = [{"Vessel Name": "X"}]
+        first = harvest_rows(rows, "AUCHD", id_prefix="a-")
+        second = harvest_rows(rows, "AUCHD", id_prefix="b-")
+        self.assertEqual(first.records[0]["entry_id"], "a-row-1")
+        self.assertEqual(second.records[0]["entry_id"], "b-row-1")
+
     def test_empty_input(self):
         self.assertEqual(harvest_rows([], "REG"), HarvestResult([], [], 0))
 
@@ -291,6 +319,7 @@ class CliTests(unittest.TestCase):
                     "records": 2,
                     "skipped": 0,
                     "generated_ids": 1,
+                    "unmatched_headers": [],
                 },
             )
             records = json.loads(out_path.read_text(encoding="utf-8"))
@@ -303,7 +332,8 @@ class CliTests(unittest.TestCase):
             code, stdout, _ = self._run([str(csv_path), "--source", "AUCHD"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(stdout)["records"], 2)
-        self.assertNotIn("[", stdout)
+        # Summary only: no records array is printed without --out.
+        self.assertNotIn('"vessel_name"', stdout)
 
     def test_cli_missing_file_exits_2(self):
         code, stdout, stderr = self._run(

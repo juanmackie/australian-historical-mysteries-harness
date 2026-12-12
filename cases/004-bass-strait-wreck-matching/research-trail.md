@@ -15,8 +15,10 @@
    thin.
 3. The sector was bounded to Cape Otway-Wilsons Promontory, seaward to 40°S,
    so that the search area is finite. The fetched list has more than 100
-   location values that name Bass Strait, so the sector is represented. It is
-   still too wide: the next step must reduce it to one loss/site pair.
+   location values that name Bass Strait, so the sector is represented. That
+   count also includes out-of-sector and scuttling entries, so it is not
+   sector coverage. It is still too wide: the next step must reduce it to
+   one loss/site pair.
 4. The 1850-1914 window and the 50+ gross ton merchant type bound are
    provisional. The fetched list gives name and location only, with no
    per-entry dates or tonnage, so these bounds cannot yet be justified from
@@ -50,8 +52,11 @@ pages.
    about shipwrecks, sunken aircraft and other underwater heritage across
    Oceania and Southeast Asia, and is a register of protected underwater
    cultural heritage. It also showed "Last updated: 25 November 2026" and a
-   maintenance notice for 11-13 December 2026. A direct fetch returned HTTP
-   403, so the database was not opened.
+   maintenance notice for 11-13 December 2026. A direct fetch in this
+   session returned HTTP 403, so the database was not opened; the source
+   register records HTTP 200 for an earlier fetcher run the same day, so
+   AUCHD web access is treated as unverified/blocked pending the export
+   itself.
 4. **NSW maritime heritage database.**
    `https://www.environment.nsw.gov.au/topics/heritage/maritime-permits-notifications-database/maritime-heritage-database`
    was fetched. It says the database covers shipwrecks, submerged aircraft,

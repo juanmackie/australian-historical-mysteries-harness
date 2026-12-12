@@ -21,13 +21,18 @@ loss/site pair before any source row is added.
   Wilsons Promontory, seaward to the 40°S parallel. The Heritage Victoria
   shipwreck list fetched on 2026-12-12 has 778 entries, and the string "Bass
   Strait" occurs more than 100 times in that list, so Bass Strait losses are
-  represented in the public register. The sector is still wide and must be cut
-  to one loss/site pair.
-- **Loss date.** 1850-1914. Provisional. The window ends before the First
-  World War (war graves) and spans the sail-to-steam transition. The fetched
-  Heritage Victoria list gives name and location only, with no per-entry
-  dates, so coverage of this window cannot be measured until a register export
-  is read.
+  represented in the public register. Those matches also include
+  out-of-sector entries (for example off Gabo Island or near Cape Howe) and
+  Ships Graveyard scuttlings, so the count is not sector coverage. The sector
+  is still wide and must be cut to one loss/site pair.
+- **Loss date.** 1850-1914 inclusive. Provisional. The end year is a
+  scoping bound only — the First World War began in 1914, so the bound does
+  not itself exclude war graves (the site-level rule below governs) — and
+  spans the sail-to-steam transition. The 1850 start has no stated rationale
+  yet: mark it TBD until coverage is measured. The fetched Heritage
+  Victoria list gives name and location only, with no per-entry dates, so
+  coverage of this window cannot be measured until a register export is
+  read.
 - **Vessel type.** Merchant sail or steam vessels of 50 gross tons or more.
   Provisional. Small craft, naval vessels, aircraft and non-vessel heritage
   are excluded because their records and matching fields differ.
