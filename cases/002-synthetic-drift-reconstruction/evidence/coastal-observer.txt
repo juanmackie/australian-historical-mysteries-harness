@@ -1,0 +1,6 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional observer notes invented for the synthetic drift pipeline test.
+
+The fictional observers record:
+
+"Debris was reported by the fictional coastal observers at the stated times and positions in sightings.csv during the invented weather event."

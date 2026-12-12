@@ -1,0 +1,56 @@
+{
+  "case_id": "002-synthetic-drift-reconstruction",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "start": {
+    "public_lat": -33.5,
+    "public_lon": 151.5,
+    "time_utc": "2024-03-01T00:00:00"
+  },
+  "endpoint": {
+    "public_lat": -33.39,
+    "public_lon": 152.59
+  },
+  "total_distance_km": 103.389,
+  "uncertainty_radius_km": 20.0,
+  "sensitivity_max_endpoint_separation_km": 36.469,
+  "sightings": [
+    {
+      "rank": 1,
+      "sighting_id": "SIGHT-D002",
+      "label": "Near debris report",
+      "time_utc": "2024-03-01T12:00:00",
+      "miss_km": 2.0,
+      "predicted_lat": -33.5,
+      "predicted_lon": 151.81,
+      "sighted_lat": -33.49,
+      "sighted_lon": 151.83,
+      "source_ids": "SRC-D002"
+    },
+    {
+      "rank": 2,
+      "sighting_id": "SIGHT-D001",
+      "label": "Moderate offset report",
+      "time_utc": "2024-03-02T00:00:00",
+      "miss_km": 18.0,
+      "predicted_lat": -33.5,
+      "predicted_lon": 152.12,
+      "sighted_lat": -33.67,
+      "sighted_lon": 152.12,
+      "source_ids": "SRC-D002"
+    },
+    {
+      "rank": 3,
+      "sighting_id": "SIGHT-D003",
+      "label": "Far offset report",
+      "time_utc": "2024-03-02T12:00:00",
+      "miss_km": 45.0,
+      "predicted_lat": -33.46,
+      "predicted_lon": 152.36,
+      "sighted_lat": -33.46,
+      "sighted_lon": 151.87,
+      "source_ids": "SRC-D003"
+    }
+  ],
+  "note": "Search-priority drift reconstruction from a synthetic last-known position. Not a discovered location."
+}

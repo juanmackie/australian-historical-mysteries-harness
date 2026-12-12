@@ -1,0 +1,6 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional weather note invented for the synthetic drift pipeline test.
+
+The fictional note states:
+
+"The SYNTHETIC weather note gives hourly wind and current values for the invented drift run from 1 to 3 March 2024."

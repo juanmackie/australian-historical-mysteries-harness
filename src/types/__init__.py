@@ -13,8 +13,12 @@ for config errors. Unknown or missing types also exit 2 in ``src.run``.
 ``from src.run import RUNNERS`` consumers (GUI, verifier) keep working.
 """
 
+from .drift_reconstruction import _run_drift_reconstruction
 from .wreck_matching import _run_wreck_matching
 
-RUNNERS = {"wreck-matching": _run_wreck_matching}
+RUNNERS = {
+    "wreck-matching": _run_wreck_matching,
+    "drift-reconstruction": _run_drift_reconstruction,
+}
 
 __all__ = ["RUNNERS"]

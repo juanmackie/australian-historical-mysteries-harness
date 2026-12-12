@@ -10,7 +10,8 @@ verifies one case named under ``cases/``; an unknown id exits 2.
 Per case, checks: source validation, citations in the prose files that
 are present, per-row SHA-256 hashes, quote provenance, claim-language
 lint, a re-run comparison for runnable cases with published results
-(otherwise a SKIP line, not a failure), SVG figure well-formedness,
+(per-type file list in ``COMPARE_BY_TYPE``; otherwise a SKIP line, not
+a failure), SVG figure well-formedness,
 and redaction scans of ``results/`` when it exists.
 
 Exit status is 0 only if every check passes.
@@ -40,7 +41,7 @@ from src.geo_output import (  # noqa: E402
 )
 from src.quote_verifier import verify_case_quotes  # noqa: E402
 from src.run import RUNNERS  # noqa: E402
-from src.types.wreck_matching import figure_relpath  # noqa: E402
+from src.types.common import figure_relpath  # noqa: E402
 from src.source_table import (  # noqa: E402
     extract_citations,
     load_sources,
@@ -60,6 +61,17 @@ COMPARE = (
     "results/drift_sensitivity.csv",
     "results/drift_positions.geojson",
 )
+DRIFT_COMPARE = (
+    "results/drift_track.csv",
+    "results/drift_sensitivity.csv",
+    "results/sightings_ranked.csv",
+    "results/sightings_ranked.md",
+    "results/drift_report.json",
+)
+COMPARE_BY_TYPE = {
+    "wreck-matching": COMPARE,
+    "drift-reconstruction": DRIFT_COMPARE,
+}
 
 
 class Checker:
@@ -201,7 +213,8 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
     # A declared type that no runner knows is a FAIL, not a SKIP: a SKIP
     # would silently pass a mistyped/broken runnable case.
     declared_type = case_type(case_dir)
-    has_published = any((case_dir / relative).is_file() for relative in COMPARE)
+    compare_list = COMPARE_BY_TYPE.get(declared_type, ())
+    has_published = any((case_dir / relative).is_file() for relative in compare_list)
     if declared_type and declared_type not in RUNNERS:
         checker.check(
             False,
@@ -222,7 +235,7 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                 run.stderr.strip()[-500:],
             )
             if run.returncode == 0:
-                for relative in COMPARE:
+                for relative in compare_list:
                     published = case_dir / relative
                     recomputed = Path(tmp) / relative
                     if not published.is_file():
@@ -235,29 +248,28 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                         published.read_bytes() == recomputed.read_bytes(),
                         f"recomputed {relative} matches published",
                     )
-                if declared_type == "wreck-matching":
-                    try:
-                        config = json.loads(
-                            (case_dir / "case-config.json").read_text(
-                                encoding="utf-8"
-                            )
+                try:
+                    config = json.loads(
+                        (case_dir / "case-config.json").read_text(
+                            encoding="utf-8"
                         )
-                        fig_rel = figure_relpath(config, case_dir)
-                    except (OSError, ValueError) as error:
-                        checker.check(False, "figure path from case-config", str(error))
+                    )
+                    fig_rel = figure_relpath(config, case_dir)
+                except (OSError, ValueError) as error:
+                    checker.check(False, "figure path from case-config", str(error))
+                else:
+                    published_fig = case_dir / fig_rel
+                    recomputed_fig = Path(tmp) / fig_rel
+                    if not published_fig.is_file():
+                        checker.check(False, f"published {fig_rel} exists")
+                    elif not recomputed_fig.is_file():
+                        checker.check(False, f"recomputed {fig_rel} exists")
                     else:
-                        published_fig = case_dir / fig_rel
-                        recomputed_fig = Path(tmp) / fig_rel
-                        if not published_fig.is_file():
-                            checker.check(False, f"published {fig_rel} exists")
-                        elif not recomputed_fig.is_file():
-                            checker.check(False, f"recomputed {fig_rel} exists")
-                        else:
-                            checker.check(
-                                published_fig.read_bytes()
-                                == recomputed_fig.read_bytes(),
-                                f"recomputed {fig_rel} matches published",
-                            )
+                        checker.check(
+                            published_fig.read_bytes()
+                            == recomputed_fig.read_bytes(),
+                            f"recomputed {fig_rel} matches published",
+                        )
     else:
         print(f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)")
 

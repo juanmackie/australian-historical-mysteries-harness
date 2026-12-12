@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" font-family="Helvetica, Arial, sans-serif">
+<rect width="760" height="560" fill="#fbfaf7"/>
+<rect x="38" y="38" width="684" height="484" fill="none" stroke="#d8d3c8"/>
+<line x1="168.6" y1="56" x2="168.6" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="78.6" x2="704" y2="78.6" stroke="#e7e2d8" stroke-width="1"/>
+<text x="171.6" y="518" font-size="10" fill="#8a8578">-120 km E</text>
+<text x="16" y="75.6" font-size="10" fill="#8a8578">-120 km N</text>
+<line x1="203.8" y1="56" x2="203.8" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="113.8" x2="704" y2="113.8" stroke="#e7e2d8" stroke-width="1"/>
+<text x="206.8" y="518" font-size="10" fill="#8a8578">-100 km E</text>
+<text x="16" y="110.8" font-size="10" fill="#8a8578">-100 km N</text>
+<line x1="239.0" y1="56" x2="239.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="149.0" x2="704" y2="149.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="242.0" y="518" font-size="10" fill="#8a8578">-80 km E</text>
+<text x="16" y="146.0" font-size="10" fill="#8a8578">-80 km N</text>
+<line x1="274.3" y1="56" x2="274.3" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="184.3" x2="704" y2="184.3" stroke="#e7e2d8" stroke-width="1"/>
+<text x="277.3" y="518" font-size="10" fill="#8a8578">-60 km E</text>
+<text x="16" y="181.3" font-size="10" fill="#8a8578">-60 km N</text>
+<line x1="309.5" y1="56" x2="309.5" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="219.5" x2="704" y2="219.5" stroke="#e7e2d8" stroke-width="1"/>
+<text x="312.5" y="518" font-size="10" fill="#8a8578">-40 km E</text>
+<text x="16" y="216.5" font-size="10" fill="#8a8578">-40 km N</text>
+<line x1="344.8" y1="56" x2="344.8" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="254.8" x2="704" y2="254.8" stroke="#e7e2d8" stroke-width="1"/>
+<text x="347.8" y="518" font-size="10" fill="#8a8578">-20 km E</text>
+<text x="16" y="251.8" font-size="10" fill="#8a8578">-20 km N</text>
+<line x1="380.0" y1="56" x2="380.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="290.0" x2="704" y2="290.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="383.0" y="518" font-size="10" fill="#8a8578">+0 km E</text>
+<text x="16" y="287.0" font-size="10" fill="#8a8578">+0 km N</text>
+<line x1="415.2" y1="56" x2="415.2" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="325.2" x2="704" y2="325.2" stroke="#e7e2d8" stroke-width="1"/>
+<text x="418.2" y="518" font-size="10" fill="#8a8578">+20 km E</text>
+<text x="16" y="322.2" font-size="10" fill="#8a8578">+20 km N</text>
+<line x1="450.5" y1="56" x2="450.5" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="360.5" x2="704" y2="360.5" stroke="#e7e2d8" stroke-width="1"/>
+<text x="453.5" y="518" font-size="10" fill="#8a8578">+40 km E</text>
+<text x="16" y="357.5" font-size="10" fill="#8a8578">+40 km N</text>
+<line x1="485.7" y1="56" x2="485.7" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="395.7" x2="704" y2="395.7" stroke="#e7e2d8" stroke-width="1"/>
+<text x="488.7" y="518" font-size="10" fill="#8a8578">+60 km E</text>
+<text x="16" y="392.7" font-size="10" fill="#8a8578">+60 km N</text>
+<line x1="521.0" y1="56" x2="521.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="431.0" x2="704" y2="431.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="524.0" y="518" font-size="10" fill="#8a8578">+80 km E</text>
+<text x="16" y="428.0" font-size="10" fill="#8a8578">+80 km N</text>
+<line x1="556.2" y1="56" x2="556.2" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="466.2" x2="704" y2="466.2" stroke="#e7e2d8" stroke-width="1"/>
+<text x="559.2" y="518" font-size="10" fill="#8a8578">+100 km E</text>
+<text x="16" y="463.2" font-size="10" fill="#8a8578">+100 km N</text>
+<line x1="591.4" y1="56" x2="591.4" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="501.4" x2="704" y2="501.4" stroke="#e7e2d8" stroke-width="1"/>
+<text x="594.4" y="518" font-size="10" fill="#8a8578">+120 km E</text>
+<text x="16" y="498.4" font-size="10" fill="#8a8578">+120 km N</text>
+<polygon points="379.5,254.9 384.5,254.9 389.4,256.9 394.3,256.9 397.6,258.8 400.8,262.7 404.1,264.7 407.4,268.6 410.7,272.5 412.3,276.4 413.9,280.3 415.6,286.1 415.6,290.0 415.6,293.9 413.9,299.7 412.3,303.6 410.7,307.5 407.4,311.4 405.8,315.3 400.8,317.3 397.6,321.2 394.3,323.1 389.4,323.1 384.5,325.1 379.5,325.1 374.6,325.1 371.4,323.1 366.4,323.1 361.5,321.2 358.3,317.3 355.0,315.3 351.7,311.4 350.1,307.5 346.8,303.6 345.2,299.7 345.2,293.9 345.2,290.0 345.2,286.1 345.2,280.3 346.8,276.4 350.1,272.5 351.7,268.6 355.0,264.7 358.3,262.7 363.2,258.8 366.4,256.9 371.4,256.9 374.6,254.9 379.5,254.9" fill="#c0392b" fill-opacity="0.14" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="385.5" y="248.9" font-size="11" fill="#c0392b">endpoint uncertainty (±20.0 km radius)</text>
+<path d="M 201.0 303.4 L 203.4 309.0 L 209.0 311.4 L 203.4 313.8 L 201.0 319.4 L 198.6 313.8 L 193.0 311.4 L 198.6 309.0 Z" fill="#111111"/>
+<text x="210.0" y="315.4" font-size="11" fill="#3c3830">Start (last-known position)</text>
+<circle cx="380.0" cy="290.0" r="6" fill="none" stroke="#c0392b" stroke-width="2"/>
+<line x1="371.0" y1="290.0" x2="389.0" y2="290.0" stroke="#c0392b" stroke-width="1"/>
+<line x1="380.0" y1="281.0" x2="380.0" y2="299.0" stroke="#c0392b" stroke-width="1"/>
+<text x="389.0" y="294.0" font-size="11" fill="#3c3830">Predicted endpoint ±20.0 km</text>
+<rect x="250.9" y="305.7" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="90.9" y="301.7" font-size="11" fill="#3c3830">Near debris report 2.0 km</text>
+<rect x="298.7" y="339.8" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="311.7" y="347.8" font-size="11" fill="#3c3830">Moderate offset report 18.0 km</text>
+<rect x="258.1" y="300.2" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="98.1" y="284.2" font-size="11" fill="#3c3830">Far offset report 45.0 km</text>
+<text x="56" y="30" font-size="17" font-weight="600" fill="#26231d">002-synthetic-drift-reconstruction · drift reconstruction and sightings</text>
+<text x="56" y="48" font-size="11" fill="#a33a2c" font-weight="600">SYNTHETIC - NOT A REAL CLAIM</text>
+<path d="M 692 62 L 686 80 L 692 75 L 698 80 Z" fill="#3c3830"/>
+<text x="688" y="94" font-size="11" fill="#3c3830">N</text>
+<line x1="56" y1="530" x2="91.2" y2="530" stroke="#26231d" stroke-width="2"/>
+<line x1="56" y1="526" x2="56" y2="534" stroke="#26231d" stroke-width="2"/>
+<line x1="91.2" y1="526" x2="91.2" y2="534" stroke="#26231d" stroke-width="2"/>
+<text x="56" y="522" font-size="10" fill="#3c3830">20 km</text>
+<rect x="504" y="394" width="196" height="96" fill="#ffffff" fill-opacity="0.85" stroke="#d8d3c8"/>
+<rect x="514" y="400" width="10" height="10" fill="#111111"/>
+<text x="530" y="408" font-size="10" fill="#3c3830">Start (last-known position)</text>
+<rect x="514" y="418" width="10" height="10" fill="#c0392b"/>
+<text x="530" y="426" font-size="10" fill="#3c3830">Predicted endpoint ±20.0 km</text>
+<rect x="514" y="436" width="10" height="10" fill="#1f5f8b"/>
+<text x="530" y="444" font-size="10" fill="#3c3830">Near debris report 2.0 km</text>
+<rect x="514" y="454" width="10" height="10" fill="#1f5f8b"/>
+<text x="530" y="462" font-size="10" fill="#3c3830">Moderate offset report 18.0 km</text>
+<text x="56" y="552" font-size="9" fill="#8a8578">SYNTHETIC data, not a real place or event. The shaded area is a search-priority area, not a discovered location. Public coordinates are rounded.</text>
+</svg>

@@ -24,8 +24,9 @@ Simplified v1 machine-checkable rules:
   case dir, ``file_hash_sha256`` present and matching). Fabrication
   cannot reach L2. The distinct-count is a v1 independence proxy only.
   Syndication detection is P2 work.
-- L3 Modelled: ``results/ranked.csv`` exists with at least 1 data row
-  and ``case-config.json`` exists and parses as JSON.
+- L3 Modelled: ``results/ranked.csv`` or
+  ``results/sightings_ranked.csv`` exists with at least 1 data row and
+  ``case-config.json`` exists and parses as JSON.
 - L4 Contested: ``verification/sceptic-report.md`` exists and is
   non-empty.
 
@@ -166,10 +167,15 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
                 f"{len(quote_report.failures)} row(s){detail}"
             )
 
-    # L3 Modelled
-    if len(_data_rows(case_dir / "results" / "ranked.csv")) < 1:
+    # L3 Modelled: either type's ranked output satisfies the level.
+    if (
+        len(_data_rows(case_dir / "results" / "ranked.csv")) < 1
+        and len(_data_rows(case_dir / "results" / "sightings_ranked.csv")) < 1
+    ):
         reasons[3].append(
-            "L3 Modelled: results/ranked.csv missing or has no data rows (>=1 required)"
+            "L3 Modelled: results/ranked.csv and "
+            "results/sightings_ranked.csv missing or have no data rows "
+            "(>=1 required in at least one)"
         )
     config_path = case_dir / "case-config.json"
     config_ok = False

@@ -1,0 +1,7 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional harbour log invented for the synthetic drift pipeline test.
+It does not describe any real vessel, place, or event.
+
+The fictional log records:
+
+"The SYNTHETIC vessel Palara was last reported at the fictional position south of Cape Invented at 00:00 UTC on 1 March 2024, before the invented gale."

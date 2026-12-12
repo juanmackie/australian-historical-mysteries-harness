@@ -1,0 +1,16 @@
+parameter,value,public_lat,public_lon,distance_from_baseline_km
+start_time,-6 h,-33.43,152.61,4.3045
+start_time,-3 h,-33.41,152.6,2.1177
+start_time,+0 h,-33.39,152.59,0.0
+start_time,+3 h,-33.37,152.59,2.1727
+start_time,+6 h,-33.35,152.58,4.6738
+start_position,N 5 km,-33.35,152.59,5.0003
+start_position,E 5 km,-33.39,152.65,5.0063
+start_position,S 5 km,-33.43,152.59,5.0003
+start_position,W 5 km,-33.39,152.54,5.0064
+wind_factor,0.8,-33.41,152.48,10.9403
+wind_factor,1,-33.39,152.59,0.0
+wind_factor,1.2,-33.37,152.71,10.9414
+leeway_fraction,0.02,-33.43,152.4,18.2332
+leeway_fraction,0.03,-33.39,152.59,0.0
+leeway_fraction,0.04,-33.35,152.78,18.2362

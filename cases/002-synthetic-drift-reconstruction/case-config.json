@@ -1,0 +1,27 @@
+{
+  "case_id": "002-synthetic-drift-reconstruction",
+  "type": "drift-reconstruction",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "start": {
+    "lat": -33.5,
+    "lon": 151.5,
+    "time": "2024-03-01T00:00:00"
+  },
+  "drift": {
+    "environment_csv": "inputs/environment.csv",
+    "parameters": {
+      "leeway_fraction": 0.03,
+      "wind_factor": 1.0,
+      "current_factor": 1.0,
+      "object_label": "SYNTHETIC floating debris"
+    },
+    "start_uncertainty_km": 5.0,
+    "uncertainty_radius_km": 20.0
+  },
+  "sightings_csv": "inputs/sightings.csv"
+}

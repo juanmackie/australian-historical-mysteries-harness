@@ -150,6 +150,26 @@ class MaturityProgressionTests(unittest.TestCase):
         self.assertFalse(result.consultation_required)
         self.assertEqual(result.case_id, "999-test-case")
 
+    def test_sightings_ranked_alone_satisfies_l3(self):
+        # P4 generalisation: a drift-reconstruction case publishes
+        # results/sightings_ranked.csv, not results/ranked.csv, and must
+        # still reach L3 Modelled.
+        write_claim(self.case)
+        write_hypotheses(self.case)
+        write_sources(self.case, GOOD_ROWS)
+        self.assertEqual(assess_case(self.case).level, 2)
+        (self.case / "case-config.json").write_text(
+            '{"case_id": "999-test-case"}', encoding="utf-8"
+        )
+        results = self.case / "results"
+        results.mkdir()
+        (results / "sightings_ranked.csv").write_text(
+            "rank,sighting_id\n1,SIGHT-1\n", encoding="utf-8"
+        )
+        result = assess_case(self.case)
+        self.assertEqual((result.level, result.level_name), (3, "Modelled"))
+        self.assertFalse((results / "ranked.csv").exists())
+
     def test_invented_quotes_without_excerpts_stay_at_l1(self):
         # Review regression: quotes with no excerpt files must not reach
         # L2, however complete the other artifacts look.
