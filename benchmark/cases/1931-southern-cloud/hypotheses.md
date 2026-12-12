@@ -12,8 +12,8 @@ these statements.
 - **statement:** On pre-cutoff facts alone, a first search priority
   would follow the scheduled Sydney to Melbourne corridor itself,
   where reported sightings were followed up during the aerial and
-  ground search [S:SRC-SC01], and where the subsequent search was
-  directed after non-arrival [S:SRC-SC03].
+  ground search [S:SRC-SC01], and where the subsequent search found
+  no trace of the aircraft [S:SRC-SC03].
 - **supporting_sources:** [S:SRC-SC01] (ANA and RAAF aerial search,
   sightings followed up without success), [S:SRC-SC03] (subsequent
   search with no result).

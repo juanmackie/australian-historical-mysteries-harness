@@ -107,6 +107,25 @@ class FindIdentityPairsTests(unittest.TestCase):
         self.assertAlmostEqual(pairs[0].name_similarity, 1.0)
         self.assertIn("year", pairs[0].agreements)
 
+    def test_type_classes_match_scoring_sets(self):
+        # Cross-check the locally mirrored type sets against scoring.py:
+        # sailing words agree with 'barque'; steam/small/site words do not.
+        from src import scoring
+
+        def type_contradiction(word):
+            rows = [
+                row("A", "1", "Iron Crown", "barque", 1942, 1000),
+                row("B", "2", "Iron Crown", word, 1942, 1000),
+            ]
+            pairs = find_identity_pairs(rows)
+            self.assertEqual(len(pairs), 1, word)
+            return any(c.startswith("type:") for c in pairs[0].contradictions)
+
+        for word in sorted(scoring._SAILING):
+            self.assertFalse(type_contradiction(word), word)
+        for word in sorted(scoring._STEAM | scoring._SMALL_CRAFT | scoring._SITE):
+            self.assertTrue(type_contradiction(word), word)
+
     def test_era_ruleout_skips_distant_years(self):
         rows = [
             row("A", "1", "Iron Crown", year=1850),

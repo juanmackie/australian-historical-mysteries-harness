@@ -278,7 +278,7 @@ def _build_pair(
 
     if row_a.tonnage is not None and row_b.tonnage is not None:
         ratio = max(row_a.tonnage, row_b.tonnage) / min(row_a.tonnage, row_b.tonnage)
-        if ratio > max_tonnage_ratio or ratio < 1.0 / max_tonnage_ratio:
+        if ratio > max_tonnage_ratio:
             contradictions.append(
                 "tonnage: "
                 f"{_format_number(row_a.tonnage)} vs {_format_number(row_b.tonnage)}"
@@ -347,9 +347,11 @@ def find_identity_pairs(
     Each pair's entries are in canonical (source, entry_id) order and the
     result is sorted by (-name_similarity, source_a, entry_a, source_b,
     entry_b), so output does not depend on input row order. If rows
-    duplicate a (source, entry_id), only the best-ranked pair for that key
-    is kept (highest similarity, then lexicographic contradictions and
-    agreements), so each key appears at most once.
+    duplicate a (source, entry_id), only the best-ranked pair for that
+    (source_a, entry_a, source_b, entry_b) tuple is kept (highest
+    similarity, then lexicographic contradictions and agreements), so
+    each pair tuple appears at most once; a duplicated row key may
+    still appear in pairs with different counterparts.
     """
     _validate(name_threshold, max_year_diff, max_tonnage_ratio)
     usable = _usable_rows(rows)

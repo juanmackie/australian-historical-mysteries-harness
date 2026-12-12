@@ -152,9 +152,17 @@ def _read_sightings(
     return sightings
 
 
-def _write_sightings_markdown(path: Path, ranked: list[dict], label: str, decimals: int) -> None:
+def _write_sightings_markdown(
+    path: Path,
+    ranked: list[dict],
+    label: str,
+    decimals: int,
+    sighted_decimals: int,
+    endpoint_spread_km: float,
+) -> None:
     title = f"# Sighting consistency · {label}" if label else "# Sighting consistency"
     fmt = f"{{:.{decimals}f}}"
+    sighted_fmt = f"{{:.{sighted_decimals}f}}"
     lines = [
         title,
         "",
@@ -162,19 +170,25 @@ def _write_sightings_markdown(path: Path, ranked: list[dict], label: str, decima
         "drift position at the sighting time and the sighted position.",
         "Smaller means more consistent with this drift run; it is not proof.",
         "",
-        "| rank | sighting | label | time (UTC) | miss (km) | predicted | sighted | sources |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| rank | sighting | label | time (UTC) | miss (km) | predicted | sighted | within endpoint spread | sources |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
     ]
     for item in ranked:
         predicted = f"{fmt.format(item['predicted_lat'])}, {fmt.format(item['predicted_lon'])}"
-        sighted = f"{fmt.format(item['lat'])}, {fmt.format(item['lon'])}"
+        sighted = f"{sighted_fmt.format(item['lat'])}, {sighted_fmt.format(item['lon'])}"
         label_cell = item["label"].replace("|", "\\|")
         sources_cell = item["source_ids"].replace("|", "\\|")
         lines.append(
             f"| {item['rank']} | {item['sighting_id']} | {label_cell} | "
-            f"{item['time'].isoformat()} | {item['miss_km']:.2f} | "
-            f"{predicted} | {sighted} | {sources_cell} |"
+            f"{item['time'].isoformat()} | {item['miss_km']:.1f} | "
+            f"{predicted} | {sighted} | {str(item['within_endpoint_spread']).lower()} | {sources_cell} |"
         )
+    lines.append("")
+    lines.append(
+        f"Endpoint sensitivity spread: {endpoint_spread_km:.1f} km. Ranks "
+        "separated by less than this spread are not meaningfully "
+        "separated under this run."
+    )
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -189,6 +203,9 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
     config = json.loads((case_dir / "case-config.json").read_text(encoding="utf-8"))
     decimals = int(config["public_precision"]["model_decimals"])
     candidate_decimals = int(config["public_precision"]["candidate_decimals"])
+    # Sighted positions are the sensitive ones: never publish them more
+    # precisely than the model grid, whatever candidate_decimals says.
+    sighted_decimals = min(candidate_decimals, decimals)
 
     raw_case_id = config.get("case_id")
     case_id_for_defaults = str(raw_case_id) if raw_case_id else case_dir.name
@@ -217,6 +234,12 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
     drift_config = config["drift"]
     samples = load_environment_csv(case_dir / drift_config["environment_csv"])
     last_sample_time = samples[-1].time
+    first_sample_time = min(sample.time for sample in samples)
+    if first_sample_time > start_time:
+        raise ValueError(
+            f"environment series starts {first_sample_time.isoformat()} "
+            f"after case start {start_time.isoformat()}"
+        )
     drift_parameters = DriftParameters(**drift_config["parameters"])
     start_uncertainty_km = float(drift_config["start_uncertainty_km"])
     uncertainty_radius_km = float(drift_config["uncertainty_radius_km"])
@@ -256,7 +279,16 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
             }
         )
     scored.sort(key=lambda item: (item["miss_km"], item["sighting_id"]))
-    ranked = [{**item, "rank": rank} for rank, item in enumerate(scored, start=1)]
+    ranked = [
+        {
+            **item,
+            "rank": rank,
+            "within_endpoint_spread": (
+                item["miss_km"] <= sensitivity.max_endpoint_separation_km
+            ),
+        }
+        for rank, item in enumerate(scored, start=1)
+    ]
 
     write_track_csv(results_dir / "drift_track.csv", baseline, decimals=decimals)
     write_sensitivity_csv(
@@ -269,11 +301,12 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
             "sighting_id": item["sighting_id"],
             "label": item["label"],
             "time_utc": item["time"].isoformat(),
-            "miss_km": round(item["miss_km"], 3),
+            "miss_km": round(item["miss_km"], 1),
+            "within_endpoint_spread": str(item["within_endpoint_spread"]).lower(),
             "predicted_lat": round(item["predicted_lat"], decimals),
             "predicted_lon": round(item["predicted_lon"], decimals),
-            "sighted_lat": round(item["lat"], candidate_decimals),
-            "sighted_lon": round(item["lon"], candidate_decimals),
+            "sighted_lat": round(item["lat"], sighted_decimals),
+            "sighted_lon": round(item["lon"], sighted_decimals),
             "source_ids": item["source_ids"],
         }
         for item in ranked
@@ -287,6 +320,7 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
             "label",
             "time_utc",
             "miss_km",
+            "within_endpoint_spread",
             "predicted_lat",
             "predicted_lon",
             "sighted_lat",
@@ -294,7 +328,14 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
             "source_ids",
         ],
     )
-    _write_sightings_markdown(results_dir / "sightings_ranked.md", ranked, label, decimals)
+    _write_sightings_markdown(
+        results_dir / "sightings_ranked.md",
+        ranked,
+        label,
+        decimals,
+        sighted_decimals,
+        sensitivity.max_endpoint_separation_km,
+    )
 
     endpoint_lat, endpoint_lon = redact_latlon(
         baseline.endpoint_lat, baseline.endpoint_lon, decimals
@@ -313,10 +354,10 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
             "public_lat": endpoint_lat,
             "public_lon": endpoint_lon,
         },
-        "total_distance_km": round(baseline.total_distance_km, 3),
+        "total_distance_km": round(baseline.total_distance_km, 1),
         "uncertainty_radius_km": uncertainty_radius_km,
         "sensitivity_max_endpoint_separation_km": round(
-            sensitivity.max_endpoint_separation_km, 3
+            sensitivity.max_endpoint_separation_km, 1
         ),
         "sightings": [
             {
@@ -324,11 +365,12 @@ def _run_drift_reconstruction(case_dir: Path, output_dir: Path) -> int:
                 "sighting_id": item["sighting_id"],
                 "label": item["label"],
                 "time_utc": item["time"].isoformat(),
-                "miss_km": round(item["miss_km"], 3),
+                "miss_km": round(item["miss_km"], 1),
+                "within_endpoint_spread": item["within_endpoint_spread"],
                 "predicted_lat": round(item["predicted_lat"], decimals),
                 "predicted_lon": round(item["predicted_lon"], decimals),
-                "sighted_lat": round(item["lat"], decimals),
-                "sighted_lon": round(item["lon"], decimals),
+                "sighted_lat": round(item["lat"], sighted_decimals),
+                "sighted_lon": round(item["lon"], sighted_decimals),
                 "source_ids": item["source_ids"],
             }
             for item in ranked

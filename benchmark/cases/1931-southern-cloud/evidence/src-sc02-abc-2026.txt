@@ -1,5 +1,5 @@
 Short excerpt captured 2026-12-12 via web fetch from
-https://www.abc.net.au/news/2026-03-21/southern-cloud-plane-crash-mystery-snowy-mountains/106441932
+https://www.abc.net.au/news/2026-03-21/106441932 (article slug omitted from this excerpt header)
 ABC News retrospective, 2026-03-21 (editor note 23/3/2026 on page).
 Selected pre-1958-fact sentences only; short fair-dealing snippet.
 Modern summary: see reliability caveats in sources.csv.

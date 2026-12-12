@@ -214,12 +214,30 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
     # would silently pass a mistyped/broken runnable case.
     declared_type = case_type(case_dir)
     compare_list = COMPARE_BY_TYPE.get(declared_type, ())
-    has_published = any((case_dir / relative).is_file() for relative in compare_list)
+    fig_rel = None
+    fig_error = None
+    if declared_type in COMPARE_BY_TYPE:
+        try:
+            _config = json.loads(
+                (case_dir / "case-config.json").read_text(encoding="utf-8")
+            )
+            fig_rel = figure_relpath(_config, case_dir)
+        except (OSError, ValueError) as error:
+            fig_error = str(error)
+    has_published = any(
+        (case_dir / relative).is_file() for relative in compare_list
+    ) or (fig_rel is not None and (case_dir / fig_rel).is_file())
     if declared_type and declared_type not in RUNNERS:
         checker.check(
             False,
             f"{case_dir.name} case type is runnable",
             f"unknown type {declared_type!r} (known: {', '.join(sorted(RUNNERS))})",
+        )
+    elif declared_type in RUNNERS and declared_type not in COMPARE_BY_TYPE:
+        checker.check(
+            False,
+            f"{case_dir.name} compare list registered",
+            f"runnable type {declared_type!r} has no COMPARE_BY_TYPE entry",
         )
     elif declared_type in RUNNERS and has_published:
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,16 +266,9 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                         published.read_bytes() == recomputed.read_bytes(),
                         f"recomputed {relative} matches published",
                     )
-                try:
-                    config = json.loads(
-                        (case_dir / "case-config.json").read_text(
-                            encoding="utf-8"
-                        )
-                    )
-                    fig_rel = figure_relpath(config, case_dir)
-                except (OSError, ValueError) as error:
-                    checker.check(False, "figure path from case-config", str(error))
-                else:
+                if fig_error is not None:
+                    checker.check(False, "figure path from case-config", fig_error)
+                elif fig_rel is not None:
                     published_fig = case_dir / fig_rel
                     recomputed_fig = Path(tmp) / fig_rel
                     if not published_fig.is_file():

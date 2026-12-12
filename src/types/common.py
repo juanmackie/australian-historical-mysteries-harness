@@ -49,7 +49,6 @@ def _default_figure_stem(case_id: str) -> str:
     return f"{slug}_map"
 
 
-default_figure_stem = _default_figure_stem
 
 
 def figure_relpath(config: dict, case_dir: Path) -> str:

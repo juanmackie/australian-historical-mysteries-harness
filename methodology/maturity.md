@@ -11,7 +11,7 @@ from the same files. No network access is required.
 | L0 | Queued | The case directory exists under `cases/`. | Code |
 | L1 | Scoped | `claim.md` has non-empty text. `hypotheses.md` has a falsifier. The consultation gate is clear. | Code |
 | L2 | Sourced | `sources.csv` has 3 or more data rows. It has 2 or more distinct `observer_or_publication` values. Each row has a non-empty `verbatim_quote` and `locator`. Each quote passes `src.quote_verifier`: the excerpt file is inside the case dir, its SHA-256 matches `file_hash_sha256`, and the normalised quote is a substring of it. | Code |
-| L3 | Modelled | `results/ranked.csv` or `results/sightings_ranked.csv` has 1 or more data rows. `case-config.json` exists and parses. | Code |
+| L3 | Modelled | The ranked output for the configured type has 1 or more data rows (`results/ranked.csv` for wreck-matching, `results/sightings_ranked.csv` for drift-reconstruction; unknown types fall back to either). `case-config.json` exists and parses. | Code |
 | L4 | Contested | `verification/sceptic-report.md` exists and is non-empty. | Code |
 | L5 | Review-ready | A human audit passes. The publication pack is clean. A heritage referral is drafted. It is not sent. | Human only |
 | L6 | Resolved | An independent physical or archival identifier exists. | Human only |

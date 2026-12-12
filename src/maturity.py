@@ -167,8 +167,32 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
                 f"{len(quote_report.failures)} row(s){detail}"
             )
 
-    # L3 Modelled: either type's ranked output satisfies the level.
-    if (
+    # L3 Modelled: ranked output expected for the configured type.
+    # Known types must produce their own ranked file; unknown/no type
+    # falls back to either ranked file (legacy cases).
+    config_path = case_dir / "case-config.json"
+    config_ok = False
+    config_data = None
+    if config_path.is_file():
+        try:
+            parsed = json.loads(_read_text(config_path))
+            config_ok = True
+            config_data = parsed if isinstance(parsed, dict) else None
+        except (ValueError, OSError):
+            config_ok = False
+    if not config_ok:
+        reasons[3].append("L3 Modelled: case-config.json missing or does not parse")
+    expected_ranked = {
+        "drift-reconstruction": "results/sightings_ranked.csv",
+        "wreck-matching": "results/ranked.csv",
+    }.get((config_data or {}).get("type"))
+    if expected_ranked is not None:
+        if len(_data_rows(case_dir / expected_ranked)) < 1:
+            reasons[3].append(
+                f"L3 Modelled: {expected_ranked} missing or has no data "
+                "rows (>=1 required for this case type)"
+            )
+    elif (
         len(_data_rows(case_dir / "results" / "ranked.csv")) < 1
         and len(_data_rows(case_dir / "results" / "sightings_ranked.csv")) < 1
     ):
@@ -177,16 +201,6 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
             "results/sightings_ranked.csv missing or have no data rows "
             "(>=1 required in at least one)"
         )
-    config_path = case_dir / "case-config.json"
-    config_ok = False
-    if config_path.is_file():
-        try:
-            json.loads(_read_text(config_path))
-            config_ok = True
-        except (ValueError, OSError):
-            config_ok = False
-    if not config_ok:
-        reasons[3].append("L3 Modelled: case-config.json missing or does not parse")
 
     # L4 Contested
     if not _read_text(case_dir / "verification" / "sceptic-report.md").strip():

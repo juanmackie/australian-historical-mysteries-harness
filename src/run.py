@@ -5,8 +5,9 @@ string ``type`` selects a runner from :data:`RUNNERS`. The registry lives
 in ``src.types`` and is re-exported here so existing
 ``from src.run import RUNNERS`` consumers (GUI, verifier) keep working.
 Unknown or missing types (and a missing or unreadable config) exit 2.
-There is one type plugin today (``wreck-matching``, in
-``src/types/wreck_matching.py``); add the next type plugin there.
+There are two type plugins today (``wreck-matching`` and
+``drift-reconstruction``, in ``src/types/``); add the next type
+plugin there.
 
 Usage
 -----
