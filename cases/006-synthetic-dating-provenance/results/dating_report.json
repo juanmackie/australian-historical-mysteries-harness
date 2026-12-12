@@ -1,0 +1,102 @@
+{
+  "case_id": "006-synthetic-dating-provenance",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "temporal constraint intersection: claimed interval narrowed by terminus post quem / terminus ante quem rows; an empty intersection is infeasible",
+  "items": [
+    {
+      "item_id": "PHOTO-A",
+      "label": "Post-office photograph",
+      "earliest_year": 1885,
+      "latest_year": 1892,
+      "width_years": 8,
+      "feasible": true,
+      "applied_constraints": [
+        {
+          "kind": "terminus_post_quem",
+          "year": 1885,
+          "source_ids": "SRC-D001",
+          "note": "Post office opened",
+          "interval_after": [
+            1885,
+            1900
+          ]
+        },
+        {
+          "kind": "terminus_ante_quem",
+          "year": 1892,
+          "source_ids": "SRC-D001",
+          "note": "Post office rebuilt",
+          "interval_after": [
+            1885,
+            1892
+          ]
+        }
+      ]
+    },
+    {
+      "item_id": "PHOTO-B",
+      "label": "Shed with a painted sign",
+      "earliest_year": 1880,
+      "latest_year": 1905,
+      "width_years": 26,
+      "feasible": true,
+      "applied_constraints": []
+    },
+    {
+      "item_id": "PHOTO-D",
+      "label": "Street view",
+      "earliest_year": 1860,
+      "latest_year": 1898,
+      "width_years": 39,
+      "feasible": true,
+      "applied_constraints": [
+        {
+          "kind": "terminus_ante_quem",
+          "year": 1898,
+          "source_ids": "SRC-D003",
+          "note": "Street directory last entry",
+          "interval_after": [
+            1860,
+            1898
+          ]
+        }
+      ]
+    },
+    {
+      "item_id": "PHOTO-C",
+      "label": "Uniform portrait",
+      "earliest_year": 1890,
+      "latest_year": 1885,
+      "width_years": 0,
+      "feasible": false,
+      "applied_constraints": [
+        {
+          "kind": "terminus_post_quem",
+          "year": 1890,
+          "source_ids": "SRC-D002",
+          "note": "Uniform introduced",
+          "interval_after": [
+            1890,
+            1885
+          ]
+        },
+        {
+          "kind": "terminus_ante_quem",
+          "year": 1895,
+          "source_ids": "SRC-D002",
+          "note": "Uniform replaced",
+          "interval_after": [
+            1890,
+            1885
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "items": 4,
+    "feasible": 3,
+    "infeasible": 1
+  }
+}

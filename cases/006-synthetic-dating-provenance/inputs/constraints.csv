@@ -1,0 +1,6 @@
+item_id,kind,year,source_ids,note
+PHOTO-A,terminus_post_quem,1885,SRC-D001,Post office opened
+PHOTO-A,terminus_ante_quem,1892,SRC-D001,Post office rebuilt
+PHOTO-C,terminus_post_quem,1890,SRC-D002,Uniform introduced
+PHOTO-C,terminus_ante_quem,1895,SRC-D002,Uniform replaced
+PHOTO-D,terminus_ante_quem,1898,SRC-D003,Street directory last entry

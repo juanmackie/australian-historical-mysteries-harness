@@ -1,0 +1,5 @@
+rank,item_id,label,earliest_year,latest_year,width_years,feasible,contradictions,source_ids
+1,PHOTO-A,Post-office photograph,1885,1892,8,true,,SRC-D001
+2,PHOTO-B,Shed with a painted sign,1880,1905,26,true,,SRC-D003
+3,PHOTO-D,Street view,1860,1898,39,true,,SRC-D003
+4,PHOTO-C,Uniform portrait,1890,1885,0,false,terminus_post_quem 1890 [SRC-D002],SRC-D002

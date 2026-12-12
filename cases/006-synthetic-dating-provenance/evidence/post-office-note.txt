@@ -1,0 +1,7 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional post-office note invented for the dating-provenance pipeline test.
+It does not describe any real building, town, or record.
+
+The fictional note states:
+
+"The post office opened in 1885 and was rebuilt in 1892."

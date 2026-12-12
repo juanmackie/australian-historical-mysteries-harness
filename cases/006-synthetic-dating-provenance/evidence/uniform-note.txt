@@ -1,0 +1,7 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional uniform note invented for the dating-provenance pipeline test.
+It does not describe any real unit, portrait, or record.
+
+The fictional note states:
+
+"The uniform in the portrait was introduced in 1890 and replaced in 1895."

@@ -1,0 +1,5 @@
+item_id,label,claimed_earliest_year,claimed_latest_year,source_ids,notes
+PHOTO-A,Post-office photograph,1870,1900,SRC-D001,Street frontage with a dated opening notice
+PHOTO-B,Shed with a painted sign,1880,1905,SRC-D003,No dated feature in the frame
+PHOTO-C,Uniform portrait,1875,1885,SRC-D002,Uniform style is the only clue
+PHOTO-D,Street view,,,SRC-D003,Uses the default survey range

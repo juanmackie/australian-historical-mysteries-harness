@@ -1,0 +1,16 @@
+{
+  "case_id": "006-synthetic-dating-provenance",
+  "type": "dating-provenance",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "items_csv": "inputs/items.csv",
+  "constraints_csv": "inputs/constraints.csv",
+  "default_range": {
+    "earliest_year": 1860,
+    "latest_year": 1900
+  }
+}

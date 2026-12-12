@@ -14,6 +14,7 @@ for config errors. Unknown or missing types also exit 2 in ``src.run``.
 """
 
 from .aviation_loss import _run_aviation_loss
+from .dating_provenance import _run_dating_provenance
 from .drift_reconstruction import _run_drift_reconstruction
 from .identity_resolution import _run_identity_resolution
 from .wreck_matching import _run_wreck_matching
@@ -23,6 +24,7 @@ RUNNERS = {
     "drift-reconstruction": _run_drift_reconstruction,
     "aviation-loss": _run_aviation_loss,
     "identity-resolution": _run_identity_resolution,
+    "dating-provenance": _run_dating_provenance,
 }
 
 __all__ = ["RUNNERS"]
