@@ -92,7 +92,7 @@ class ServerTests(unittest.TestCase):
         with urlopen(self.base + "/", timeout=5) as response:
             body = response.read().decode("utf-8")
         self.assertEqual(response.status, 200)
-        self.assertIn("Australian Historical Mysteries Harness", body)
+        self.assertIn("Mystery Harness", body)
         self.assertIn("/api/run", body)
 
     def test_cases_and_results_endpoints(self):

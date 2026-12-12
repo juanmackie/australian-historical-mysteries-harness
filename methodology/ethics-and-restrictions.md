@@ -4,6 +4,10 @@ This is a research harness, not legal advice and not an authority on heritage
 law. Get advice from the relevant government agency and, where Indigenous
 heritage is involved, from the Traditional Owners or custodians.
 
+Heritage law is jurisdictional. The general rules come first below, then notes
+for Australia as the first jurisdiction. Replace or add jurisdictional notes
+for another country before field work.
+
 ## Underwater cultural heritage
 
 - Australia's Underwater Cultural Heritage Act 2018 is the Commonwealth law

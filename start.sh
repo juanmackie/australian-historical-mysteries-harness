@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# One-click start for the Australian Historical Mysteries Harness GUI.
+# One-click start for the Mystery Harness GUI.
 #
 #   ./start.sh                 # http://127.0.0.1:8765
 #   ./start.sh --port 9000      # another port

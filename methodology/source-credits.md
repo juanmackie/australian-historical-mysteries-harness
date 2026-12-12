@@ -19,11 +19,11 @@ methods and names the sources below.
   of the two repositories. The profile was not accessible without
   authentication and no content was used.
 
-## Australian data sources (not bundled)
+## Regional data sources: Australia (first set)
 
 These are the sources a real case would use. No data from them is included in
 this repository. The verified entry points are catalogued with URLs and access
-notes in `references/australian-source-register.md`.
+notes in `references/source-register.md`.
 
 - **Trove**, National Library of Australia: <https://trove.nla.gov.au/>.
   Digitised newspapers and archives. API key required for programmatic access.

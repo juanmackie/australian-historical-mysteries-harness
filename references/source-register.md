@@ -1,8 +1,13 @@
-# Australian source register
+# Source register
 
 URLs checked 2026-12-12. This is a list of research entry points, not evidence.
 Every actual record used in a case still needs a row in that case's `sources.csv`
 with a verbatim quote, a locator, and rights notes.
+
+**Regional coverage:** Australia is the first set (47 entries). The categories
+below are generic. To add another region, add a section with the same columns, a
+regional id prefix (for example `NZ-001`), and `region` set in
+`source-register.csv`. The platform is not limited to Australia.
 
 > A 403 status means the site blocked automated fetching. Open it in a browser.
 > It does not mean the source is unavailable.
@@ -121,6 +126,6 @@ Context, vessel identity and overseas records. Treat secondary sources as leads,
 
 ## Adding a source
 
-Add a row to both this file and `australian-source-register.csv`. Record the URL,
-what it holds, access notes, and the date checked. Then add the actual record used
-in a case to that case's `sources.csv`.
+Add a row to both this file and `source-register.csv`. Record the URL,
+region, what it holds, access notes, and the date checked. Then add the actual
+record used in a case to that case's `sources.csv`.

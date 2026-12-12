@@ -4,6 +4,10 @@ The casebook tracks every investigation. Case 000 is synthetic. Case 001 is a
 pilot template with no evidence yet. No real wreck has been identified, located
 or solved by this repository.
 
+The platform is not limited to Australia. The pilot assessment below is a
+worked example using Australian wreck-matching directions. The scoring axes
+apply to any region.
+
 ## Status
 
 | case | title | status | claim |

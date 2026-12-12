@@ -1,10 +1,14 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Australian Historical Mysteries Harness
+# Mystery Harness
 
-A reproducible research harness for investigating Australian historical
-mysteries with AI-assisted archival research, geospatial analysis, and physical
-reconstruction.
+A reproducible research platform for solving mysteries with archival evidence,
+geospatial analysis, and physical reconstruction. It is not limited to one
+country or one kind of mystery.
+
+Australia is the first regional source set and the worked example in this
+repository. The core modules are place-agnostic: add a regional source register
+and a case, and the same pipeline applies.
 
 > **A model output is a search-priority hypothesis, not a confirmed discovery.**
 > A reconstructed position, a candidate score, or a drift track does not
@@ -28,7 +32,7 @@ reconstruction.
 
 ## What this project is not
 
-- It is not an identification of any real shipwreck.
+- It is not an identification of any real vessel or site.
 - It is not a salvage, dive, or site-access tool. It contains no instructions
   to disturb a site.
 - It is not a live Trove or weather client. The connectors are manual-import
@@ -97,13 +101,13 @@ Open it in a browser.
   requirements.txt            no third-party runtime dependencies
   methodology/
     reproduction.md           step-by-step Case 000 reproduction
-    source-credits.md         upstream and Australian source credits
+    source-credits.md         upstream and regional source credits
     ethics-and-restrictions.md heritage, Indigenous data, coordinate rules
     verify.py                 re-run Case 000, compare outputs, check sources/redaction
   references/
     upstream-audit.md         Vetamore, historical-findings-r1, X profile
-    australian-source-register.md  verified Australian archives, registers and data sources
-    australian-source-register.csv  the same register in machine-readable form
+    source-register.md        verified research entry points (Australia is the first set)
+    source-register.csv       the same register in machine-readable form
   prompts/
     01-archivist.md           evidence -> sources.csv
     02-mapper.md              uncertainty maps and redacted exports
@@ -210,11 +214,11 @@ You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
 
 The `prompts/01-archivist.md` prompt gives the full procedure.
 
-## How to add candidates from an Australian register
+## How to add candidates from a register
 
 1. Download the register export yourself. The national starting point is the
    Australasian Underwater Cultural Heritage Database (AUCHD); state registers
-   are listed in `references/australian-source-register.md`. Keep the export
+   are listed in `references/source-register.md`. Keep the export
    under `raw/` (gitignored).
 2. Inspect its columns. Do not guess a latitude sign or a unit.
 3. Run the importer:

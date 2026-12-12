@@ -2,10 +2,10 @@
 
 Date of audit: 2026-12-12.
 
-Purpose: record what the upstream projects do, which ideas can be reused for an
-Australian historical-mysteries harness, the licence position, and what must not be
+Purpose: record what the upstream projects do, which ideas can be reused for a
+general mystery-solving harness, the licence position, and what must not be
 copied. This audit is about concepts and provenance. No upstream code is bundled in
-this repository.
+this repository. Australia is the first regional example.
 
 ## Sources inspected
 
@@ -46,7 +46,7 @@ The code is organised as small modules: `fetch.py`, `inventories.py`, `losses.py
 unit tests. `results/sources.sha256` records downloaded input digests and downloaded
 files live in an ignored `cache/`.
 
-### Ideas reusable for Australia
+### Ideas reusable for a general mystery platform
 
 Reimplement these ideas in our own code and credit the method:
 
@@ -65,7 +65,7 @@ Reimplement these ideas in our own code and credit the method:
 - Record **input checksums** and keep raw downloads outside the tracked tree.
 - Show **sensitivity to rounding** in the original observation.
 
-### Australian adaptations
+### Regional adaptations (Australia first)
 
 - Use a southern-hemisphere declination sign convention and a dated model
   (IGRF/GUFM1) with the value and its uncertainty recorded as a source-backed
@@ -122,7 +122,7 @@ refer to the same thing; separate independent evidence from repeated testimony; 
 an observation that could defeat the claim; trace prior findings; and state what
 would change the verdict.
 
-### Ideas reusable for Australia
+### Ideas reusable for a general mystery platform
 
 - The **case directory contract**: claim, research trail, evidence, reproduction
   code, source credits, and limits.
@@ -135,7 +135,7 @@ would change the verdict.
 - **Input manifests** with SHA-256 digests for facsimiles and downloads.
 - The **research trail as a narrative of decisions**, not a bibliography.
 
-### Australian adaptations
+### Regional adaptations (Australia first)
 
 - Add a Sceptic pass that attacks datum errors, misread names and dates, chart
   datum changes, and alternative candidates.

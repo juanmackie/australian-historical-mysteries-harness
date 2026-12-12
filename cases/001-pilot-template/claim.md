@@ -2,6 +2,9 @@
 
 > **NOT YET INVESTIGATED.** This file scopes a possible pilot. It contains no
 > sources, no candidates and no conclusion. No wreck has been identified.
+>
+> This is an example pilot. The platform is not limited to Australia; replace
+> the region and the sources for another mystery.
 
 ## Pilot direction
 

@@ -9,7 +9,7 @@ needed.
 ## 1. Enter the repository
 
 ```sh
-cd australian-historical-mysteries-harness
+cd mystery-harness   # or the directory you cloned into
 ```
 
 ## 2. Create a virtual environment

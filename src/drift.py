@@ -1,4 +1,7 @@
-"""Drift interface for Australian coastal debris and vessel work.
+"""Drift interface for coastal debris and vessel work.
+
+The first regional data set is Australian; the model itself is not
+place-specific.
 
 This is a deliberately simple, transparent model. It is an interface for
 exploration, not a validated search-and-rescue or forensic drift model.

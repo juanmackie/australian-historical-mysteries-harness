@@ -190,7 +190,7 @@ def run_action(action: str, case_name: str) -> tuple[str, bool]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AHM-GUI/1.0"
+    server_version = "MH-GUI/1.0"
 
     def _send(self, body: bytes, content_type: str, status: int = 200) -> None:
         self.send_response(status)
@@ -276,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(argv)
     server = make_server(options.port, options.verbose)
     url = f"http://{HOST}:{server.server_address[1]}/"
-    print(f"AHM harness GUI: {url}  (Ctrl+C to stop)")
+    print(f"Mystery Harness GUI: {url}  (Ctrl+C to stop)")
     if not options.no_browser:
         webbrowser.open(url)
     try:

@@ -51,7 +51,7 @@ The trail records decisions and open questions, not just sources.
 
 - How should a real report's bearing convention be established when the text
   says only "W.S.W."?
-- Which Australian register fields are reliable enough to score, and which are
+- Which register fields are reliable enough to score, and which are
   copied from one another?
 - What drift model is appropriate for the recommended real pilot?
 - Which heritage authority should receive precise coordinates first?
