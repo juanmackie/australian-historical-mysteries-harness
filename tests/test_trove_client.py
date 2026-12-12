@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.connectors.trove_client import (  # noqa: E402
     CACHE_MAX_AGE_SECONDS,
+    _SameOriginRedirectHandler,
     TokenBucket,
     TroveClient,
     TroveConfig,
@@ -227,6 +229,87 @@ class SearchTests(unittest.TestCase):
             self.assertNotIn(KEY, str(caught.exception))
             self.assertEqual(len(transport.calls), 1)
 
+    def test_default_clock_cache_expiry_fires(self):
+        # Regression: expiry compares stored_at from the SAME clock
+        # (default monotonic), not epoch file mtimes.
+        with tempfile.TemporaryDirectory() as tmp:
+            body = json_body({"records": [{"id": "a"}]})
+            transport = ScriptedTransport([(200, body), (200, body)])
+            config = TroveConfig(api_key=KEY, cache_dir=Path(tmp) / "cache")
+            client = TroveClient(
+                config,
+                transport=transport,
+                bucket=TokenBucket(60_000),
+            )
+            self.assertEqual(len(list(client.search("newspaper", "wreck"))), 1)
+            index_files = list((Path(tmp) / "cache" / "index").glob("*.json"))
+            self.assertEqual(len(index_files), 1)
+            index = json.loads(index_files[0].read_text(encoding="utf-8"))
+            index["stored_at"] = time.monotonic() - CACHE_MAX_AGE_SECONDS - 60
+            index_files[0].write_text(json.dumps(index), encoding="utf-8")
+            self.assertEqual(len(list(client.search("newspaper", "wreck"))), 1)
+            self.assertEqual(len(transport.calls), 2)
+
+    def test_redirect_strips_api_key_cross_origin(self):
+        handler = _SameOriginRedirectHandler()
+        req = urllib.request.Request(
+            "https://api.trove.nla.gov.au/v3/newspapers/search",
+            headers={"X-API-KEY": KEY},
+        )
+        cross = handler.redirect_request(
+            req, None, 302, "Found", {}, "https://evil.example/x"
+        )
+        self.assertIsNotNone(cross)
+        self.assertFalse(
+            any(k.lower() == "x-api-key" for k in cross.headers), cross.headers
+        )
+        same = handler.redirect_request(
+            req, None, 302, "Found", {}, "https://api.trove.nla.gov.au/v3/other"
+        )
+        self.assertTrue(
+            any(k.lower() == "x-api-key" for k in same.headers), same.headers
+        )
+
+    def test_invalid_200_body_is_not_cached(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good = json_body({"records": [{"id": "a"}]})
+            transport = ScriptedTransport([(200, b"<html>oops</html>"), (200, good)])
+            client = make_client(tmp, transport)
+            with self.assertRaises(TroveError):
+                list(client.search("newspaper", "wreck"))
+            self.assertEqual(list(client.search("newspaper", "wreck")), [{"id": "a"}])
+            self.assertEqual(len(transport.calls), 2)
+
+    def test_pagination_guard_bounds_unbounded_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+
+            def endless(method, url, headers, params):
+                calls.append(params)
+                return 200, json_body({"records": [{"id": "a"}, {"id": "b"}]})
+
+            config = TroveConfig(
+                api_key=KEY, cache_dir=Path(tmp) / "cache", max_pages=3
+            )
+            client = TroveClient(
+                config, transport=endless, bucket=TokenBucket(60_000)
+            )
+            with self.assertRaises(TroveError) as caught:
+                list(client.search("newspaper", "wreck", page_size=2))
+            self.assertIn("max_pages", str(caught.exception))
+            self.assertEqual(len(calls), 3)
+
+    def test_total_infinity_does_not_crash_extraction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transport = ScriptedTransport(
+                [(200, b'{"total": Infinity, "records": [{"id": "a"}]}')]
+            )
+            client = make_client(tmp, transport)
+            self.assertEqual(
+                list(client.search("newspaper", "wreck", max_records=1)),
+                [{"id": "a"}],
+            )
+
     def test_cache_hit_and_30_day_expiry(self):
         with tempfile.TemporaryDirectory() as tmp:
             clock = FakeClock(time.time())
@@ -244,9 +327,7 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(client.cache_hits, 1)
             self.assertEqual(client.cache_misses, 1)
 
-            old = clock.now - CACHE_MAX_AGE_SECONDS - 60
-            for path in (Path(tmp) / "cache").rglob("*.json"):
-                os.utime(path, (old, old))
+            clock.advance(CACHE_MAX_AGE_SECONDS + 60)
 
             third = list(client.search("newspaper", "wreck"))
             self.assertEqual(third, first)

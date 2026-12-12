@@ -111,11 +111,14 @@ Fetched this session but **not** used as rows:
 ## Deliberate omissions
 
 - `case-config.json` is omitted. The case type would be
-  wreck-matching, but no observation, bearing, or distance inputs are
-  sourced at a precision this case can honestly state; the locality
-  framings in the rows conflict and are hypotheses (H-001 to H-003),
-  not model inputs. Inventing inputs would fabricate a runnable
-  case. Consequence: maturity stops at L2 (see below).
+  wreck-matching, but no runnable observation/bearing/distance
+  case-config inputs are sourced at a precision this case can
+  honestly state (the separate measurement input in
+  `model-input.json` below is documented there and is not a runnable
+  case-config); the locality framings in the rows conflict and are
+  hypotheses (H-001 to H-003), not model inputs. Inventing inputs
+  would fabricate a runnable case. Consequence: maturity stops at
+  L2 (see below).
 - `candidates.csv` is header-only, using the Case 000 header shape.
   No pre-cutoff candidate register or site row was sourced this
   session beyond the target vessel herself, and no position fields
@@ -135,9 +138,9 @@ Fetched this session but **not** used as rows:
 - Source-table validation, `validate_case` on this directory:
   PASS, 71 checks, 0 errors, 0 warnings.
 - Decimal-coordinate scan over this directory (digit-dot-digit
-  pattern): no matches. Command and result are reported in the
-  commit message trail for this change; no numeric example is
-  reproduced here, to keep this file itself clean under that scan.
+  pattern): no matches at the time of that scan, which predates the
+  model-input section below; the 2-dp public-geography coordinates
+  in `model-input.json` are intentional and documented there.
 
 ## Model input (measurement v1, indicative)
 

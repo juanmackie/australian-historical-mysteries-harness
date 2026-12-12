@@ -38,7 +38,9 @@ Fields:
   ``weather_import.fetch_bom_stub`` and
   ``ausseabed_import.download_survey_stub`` raise
   ``NotImplementedError``, and ``shipwreck_register_import`` has no
-  fetch/search/download function.
+  fetch/search/download function. ``trove_client.TroveClient.search``
+  is a method, not a top-level function, so the live-capable client
+  is not counted either (it stays inert without ``TROVE_API_KEY``).
 - ``run_case_loc_total``: total lines in ``cases/*/run_case.py``.
 - ``loc_cases_runnable``: number of cases containing a ``run_case.py``.
 - ``loc_per_case``: ``run_case_loc_total / loc_cases_runnable`` (0 if

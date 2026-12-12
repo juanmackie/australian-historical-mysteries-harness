@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import tempfile
 import time
@@ -120,6 +121,7 @@ class TroveConfig:
     max_requests_per_minute: int = DEFAULT_MAX_REQUESTS_PER_MINUTE
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     max_retries: int = DEFAULT_MAX_RETRIES
+    max_pages: int = 1000
 
     @classmethod
     def from_env(
@@ -182,6 +184,26 @@ class TokenBucket:
             self._sleeper((tokens - self._tokens) / self.rate_per_second)
 
 
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Redirect handler that never forwards the API key cross-origin.
+
+    urllib's default redirect handling copies request headers to the
+    redirect target; strip ``X-API-KEY`` whenever the host changes.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        if urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(
+            req.full_url
+        ).netloc:
+            for store in (new.headers, new.unredirected_hdrs):
+                for key in [k for k in store if k.lower() == "x-api-key"]:
+                    del store[key]
+        return new
+
+
 def _urllib_transport(
     method: str,
     url: str,
@@ -198,8 +220,9 @@ def _urllib_transport(
         separator = "&" if urllib.parse.urlsplit(url).query else "?"
         url = f"{url}{separator}{urllib.parse.urlencode(sorted(params.items()))}"
     request = urllib.request.Request(url, headers=dict(headers), method=method)
+    opener = urllib.request.build_opener(_SameOriginRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with opener.open(request, timeout=timeout) as response:
             return int(response.status), response.read()
     except urllib.error.HTTPError as error:
         return int(error.code), error.read()
@@ -257,7 +280,7 @@ def _extract_total(payload: Mapping[str, object]) -> int | None:
                     break
     try:
         return int(total)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -296,6 +319,8 @@ class TroveClient:
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
+        if int(config.max_pages) < 1:
+            raise ValueError("max_pages must be >= 1")
         self.config = config
         self._clock = clock
         self._sleeper = sleeper
@@ -364,7 +389,13 @@ class TroveClient:
         url = self._search_url(category)
         offset = 0
         yielded = 0
+        pages = 0
         while True:
+            if pages >= self.config.max_pages:
+                raise TroveError(
+                    f"Trove pagination exceeded max_pages={self.config.max_pages}"
+                )
+            pages += 1
             params = {
                 "q": keyword,
                 "n": str(page_size),
@@ -408,23 +439,31 @@ class TroveClient:
     def _request_json(
         self, url: str, params: Mapping[str, str]
     ) -> Mapping[str, object]:
-        body = self._fetch(url, params)
+        # Parse before caching: an invalid 200 body must never be
+        # stored (and a previously cached invalid body is evicted).
+        body = self._fetch(url, params, store=False)
         try:
             payload = json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
+            self._cache_evict(url, params)
             raise TroveError("Trove API returned invalid JSON") from error
         if not isinstance(payload, dict):
+            self._cache_evict(url, params)
             raise TroveError("Trove API returned an unexpected JSON value")
+        self._cache_store(url, params, body)
         return payload
 
-    def _fetch(self, url: str, params: Mapping[str, str]) -> bytes:
+    def _fetch(
+        self, url: str, params: Mapping[str, str], *, store: bool = True
+    ) -> bytes:
         cached = self._cache_lookup(url, params)
         if cached is not None:
             self.cache_hits += 1
             return cached
         self.cache_misses += 1
         body = self._request_with_retries(url, params)
-        self._cache_store(url, params, body)
+        if store:
+            self._cache_store(url, params, body)
         return body
 
     def _request_with_retries(
@@ -485,11 +524,15 @@ class TroveClient:
         except (OSError, ValueError, KeyError, TypeError):
             return None
         body_path = self.config.cache_dir / f"{body_hash}.json"
-        try:
-            age = self._clock() - body_path.stat().st_mtime
-        except OSError:
+        stored_at = index.get("stored_at")
+        if isinstance(stored_at, bool) or not isinstance(stored_at, (int, float)):
+            return None  # legacy index without stored_at: treat as expired
+        if not math.isfinite(float(stored_at)):
             return None
-        if age > CACHE_MAX_AGE_SECONDS:
+        # stored_at comes from the same injected clock as the comparison,
+        # so expiry works for monotonic and wall clocks alike (comparing
+        # a monotonic clock against epoch file mtimes never expires).
+        if self._clock() - float(stored_at) > CACHE_MAX_AGE_SECONDS:
             return None
         try:
             return body_path.read_bytes()
@@ -505,8 +548,22 @@ class TroveClient:
             "body_sha256": body_hash,
             "url": url,
             "params": sorted(params.items()),
+            "stored_at": self._clock(),
         }
         _atomic_write(
             self._index_path(self._request_key(url, params)),
             json.dumps(index, sort_keys=True).encode("utf-8"),
         )
+
+    def _cache_evict(self, url: str, params: Mapping[str, str]) -> None:
+        """Drop any cached entry for this request (best effort)."""
+        index_path = self._index_path(self._request_key(url, params))
+        body_hash = None
+        try:
+            index = json.loads(index_path.read_text(encoding="utf-8"))
+            body_hash = str(index.get("body_sha256") or "") or None
+        except (OSError, ValueError, AttributeError):
+            pass
+        index_path.unlink(missing_ok=True)
+        if body_hash:
+            (self.config.cache_dir / f"{body_hash}.json").unlink(missing_ok=True)

@@ -52,6 +52,7 @@ from math import hypot, isfinite, radians, sin
 from pathlib import Path
 
 from src.claim_lint import scan_case
+from src.geo_output import assert_public_safe
 from src.maturity import assess_case
 from src.navigation import destination_point, haversine_km
 from src.quote_verifier import verify_case_quotes
@@ -119,6 +120,10 @@ def count_source_rows(case_dir: str | Path) -> tuple[int, int, int]:
 
 
 def _entry_report(entry: dict, cases_dir: Path) -> dict:
+    if not isinstance(entry, dict):
+        raise ValueError(
+            f"manifest entry must be an object (got {type(entry).__name__})"
+        )
     case_id = entry.get("case_id")
     if not case_id:
         raise ValueError("manifest entry has no case_id")
@@ -238,6 +243,12 @@ def _load_model_input(case_id: str, case_dir: Path) -> dict | None:
     for key in ("point_lat", "point_lon", "tolerance_km"):
         numbers[key] = _require_number(label, key, f"{where} label")
 
+    for key in ("reference_lat", "point_lat"):
+        if not -90.0 <= numbers[key] <= 90.0:
+            raise ValueError(f"{where} {key} must be in [-90, 90]")
+    for key in ("reference_lon", "point_lon"):
+        if not -180.0 <= numbers[key] <= 180.0:
+            raise ValueError(f"{where} {key} must be in [-180, 180]")
     if not 0.0 <= numbers["bearing_deg_true"] <= 360.0:
         raise ValueError(f"{where} observation.bearing_deg_true must be in [0, 360]")
     for key in (
@@ -253,6 +264,10 @@ def _load_model_input(case_id: str, case_dir: Path) -> dict | None:
 
 
 def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
+    if not isinstance(entry, dict):
+        raise ValueError(
+            f"manifest entry must be an object (got {type(entry).__name__})"
+        )
     case_id = entry.get("case_id")
     if not case_id:
         raise ValueError("manifest entry has no case_id")
@@ -378,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
             report = build_measurement_report(args.manifest, args.cases_dir)
         else:
             report = build_report(args.manifest, args.cases_dir)
+        assert_public_safe(report)
     except (OSError, ValueError) as exc:
         print(f"benchmark: {exc}", file=sys.stderr)
         return 2
