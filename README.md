@@ -52,7 +52,7 @@ python3 -m venv .venv
 python -m pip install -r requirements.txt      # no third-party packages
 
 python -m unittest discover -s tests -v        # all tests pass
-python cases/000-synthetic-test-case/run_case.py
+python -m src.run 000-synthetic-test-case
 python methodology/verify.py                  # PASS: ... 0 failed
 ./start.sh                                   # one-click GUI (same as python -m src.gui)
 ```
@@ -124,6 +124,7 @@ Open it in a browser.
     wizard.py                 case intake and next-step wizard
     gui.py                    lightweight local web GUI (stdlib only)
     gui_template.html         the GUI's single HTML/CSS/JS page
+    run.py                    generic case runner (python -m src.run <case>)
     connectors/
       trove_stub.py           Trove search plan; API-ready stub
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
@@ -132,7 +133,7 @@ Open it in a browser.
   cases/
     000-synthetic-test-case/  SYNTHETIC end-to-end case
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
-      sources.csv  candidates.csv  case-config.json  run_case.py
+      sources.csv  candidates.csv  case-config.json
       evidence/  inputs/  results/  figures/  verification/
     001-pilot-template/       real pilot scoping; no evidence yet
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
@@ -149,7 +150,7 @@ Open it in a browser.
 ```
 
 Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`
-is `results/`; the cases add `case-config.json`, `run_case.py`, `evidence/`,
+is `results/`; the cases add `case-config.json`, `evidence/`,
 `inputs/` and `verification/`; `src/__init__.py` and `src/connectors/__init__.py`
 make `src` an importable package; the map figure is SVG to avoid a plotting
 dependency.
@@ -192,7 +193,7 @@ You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
 2. In `hypotheses.md`, write each hypothesis with its falsifier before
    searching.
 3. Keep `sources.csv` and `candidates.csv` headers unchanged.
-4. Add a `case-config.json` and a runner only when you have real inputs.
+4. Add a `case-config.json` with a `type` (e.g. wreck-matching) only when you have real inputs.
 5. Stop if Indigenous cultural heritage enters the scope (see below).
 
 ## How to add a source

@@ -33,12 +33,14 @@ class CaseResolutionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     resolve_case(name)
 
-    def test_case_list_flags_runners(self):
+    def test_case_list_flags_types_and_runnable(self):
         cases = {item["name"]: item for item in list_cases()}
         self.assertIn(DEFAULT_CASE, cases)
         self.assertIn("001-pilot-template", cases)
-        self.assertTrue(cases[DEFAULT_CASE]["has_runner"])
-        self.assertFalse(cases["001-pilot-template"]["has_runner"])
+        self.assertEqual(cases[DEFAULT_CASE]["type"], "wreck-matching")
+        self.assertTrue(cases[DEFAULT_CASE]["runnable"])
+        self.assertEqual(cases["001-pilot-template"]["type"], "")
+        self.assertFalse(cases["001-pilot-template"]["runnable"])
         self.assertTrue(cases[DEFAULT_CASE]["synthetic"])
         self.assertFalse(cases["001-pilot-template"]["synthetic"])
 
@@ -70,10 +72,10 @@ class ActionTests(unittest.TestCase):
         self.assertTrue(ok, output)
         self.assertIn("PASS", output)
 
-    def test_case_without_runner_reports_clearly(self):
+    def test_case_without_type_reports_clearly(self):
         output, ok = run_action("run-case", "001-pilot-template")
         self.assertFalse(ok)
-        self.assertIn("no run_case.py", output)
+        self.assertIn("no runnable type", output)
 
 
 class ServerTests(unittest.TestCase):

@@ -345,8 +345,8 @@ function selectedCase() {
 
 function syncControls() {
   const item = selectedCase();
-  $('btn-run').disabled = busy || !item || !item.has_runner;
-  $('btn-run').title = item && !item.has_runner ? 'This case has no run_case.py yet.' : '';
+  $('btn-run').disabled = busy || !item || !item.runnable;
+  $('btn-run').title = item && !item.runnable ? 'This case has no runnable type in case-config.json yet.' : '';
   const stamp = $('stamp');
   const synthetic = Boolean(item && item.synthetic);
   stamp.textContent = synthetic ? 'Synthetic' : 'Unverified';
@@ -365,7 +365,7 @@ async function loadCases() {
   for (const item of cases) {
     const option = document.createElement('option');
     option.value = item.name;
-    option.textContent = item.name + (item.has_runner ? '' : ' (no runner)');
+    option.textContent = item.name + (item.runnable ? '' : ' (no runner)');
     select.appendChild(option);
   }
   const names = cases.map((item) => item.name);

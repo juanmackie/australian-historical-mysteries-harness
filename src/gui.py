@@ -45,26 +45,43 @@ ACTIONS = {
 _RUN_LOCK = threading.Lock()
 
 
-def _is_synthetic(path: Path) -> bool:
-    """Read the synthetic flag from a case config, if it has one."""
+def _load_config(path: Path) -> dict:
     config = path / "case-config.json"
     if not config.is_file():
-        return False
+        return {}
     try:
-        return bool(json.loads(config.read_text(encoding="utf-8")).get("synthetic"))
+        data = json.loads(config.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
-        return False
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _is_synthetic(path: Path) -> bool:
+    """Read the synthetic flag from a case config, if it has one."""
+    return bool(_load_config(path).get("synthetic"))
+
+
+def _case_type(path: Path) -> str:
+    """Read the case type from a case config, or "" if none/unparseable."""
+    value = _load_config(path).get("type")
+    return value.strip() if isinstance(value, str) else ""
 
 
 def list_cases() -> list[dict[str, object]]:
-    """Return case directories with their runner and synthetic flags."""
+    """Return case directories with their type and synthetic flags.
+
+    ``runnable`` is True when a type is present; ``src.run`` dispatch
+    validates that the type is known.
+    """
     cases = []
     for path in sorted(CASES_DIR.iterdir()):
         if path.is_dir() and not path.name.startswith("."):
+            case_type = _case_type(path)
             cases.append(
                 {
                     "name": path.name,
-                    "has_runner": (path / "run_case.py").is_file(),
+                    "type": case_type,
+                    "runnable": bool(case_type),
                     "synthetic": _is_synthetic(path),
                 }
             )
@@ -164,10 +181,14 @@ def run_action(action: str, case_name: str) -> tuple[str, bool]:
     case = resolve_case(case_name)
     if action == "validate-sources":
         return _validate_sources(case_name)
-    if action == "run-case" and not (case / "run_case.py").is_file():
-        return "This case has no run_case.py yet. Fill the template before running.", False
+    if action == "run-case" and not _case_type(case):
+        return (
+            "This case has no runnable type in case-config.json yet. "
+            "Fill the template before running.",
+            False,
+        )
     commands = {
-        "run-case": [sys.executable, str(case / "run_case.py")],
+        "run-case": [sys.executable, "-m", "src.run", case_name],
         "tests": [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
         "verify": [sys.executable, str(ROOT / "methodology" / "verify.py")],
     }

@@ -240,7 +240,8 @@ size, cargo or position?
 5. **Shortlist candidates.** Import a register export. Public positions only in
    `candidates.csv`; precise positions stay in a private file.
 6. **Reconstruct and rank.** Fill `case-config.json` with the observation,
-   declination and weights. Add `run_case.py` when inputs are machine-readable.
+   declination and weights. Add a `type` (e.g. wreck-matching) to
+   `case-config.json` when inputs are machine-readable.
 7. **Sceptic pass.** Attack the leading candidate before believing it.
 8. **Heritage referral.** Refer any precise location to the relevant authority
    before public release.
@@ -358,6 +359,19 @@ def create_case(
     return case_dir
 
 
+def _case_type(case_dir: Path) -> str:
+    """Return the case-config type, or "" when absent/unparseable."""
+    config_path = Path(case_dir) / "case-config.json"
+    if not config_path.is_file():
+        return ""
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    value = config.get("type") if isinstance(config, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _row_count(path: Path) -> int:
     if not path.is_file():
         return -1
@@ -397,8 +411,11 @@ def next_steps(case_dir: Path) -> list[str]:
         steps.append(
             "Record the observation, dated declination and scoring weights in case-config.json."
         )
-    if not (case_dir / "run_case.py").is_file():
-        steps.append("Add run_case.py when the case has machine-readable inputs.")
+    if not _case_type(case_dir):
+        steps.append(
+            "Add case-config.json with a type (e.g. wreck-matching) "
+            "when inputs are machine-readable."
+        )
     if not (case_dir / "results" / "ranked.csv").is_file():
         steps.append("Run the case to produce results/ranked.csv.")
     if not (case_dir / "verification" / "sceptic-report.md").is_file():

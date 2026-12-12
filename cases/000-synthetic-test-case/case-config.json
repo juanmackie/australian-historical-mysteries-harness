@@ -1,5 +1,6 @@
 {
   "case_id": "000-synthetic-test-case",
+  "type": "wreck-matching",
   "synthetic": true,
   "label": "SYNTHETIC - NOT A REAL CLAIM",
   "public_precision": {

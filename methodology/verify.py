@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Verify the harness from committed inputs.
 
-Run: python3 methodology/verify.py
+Run: python3 methodology/verify.py [--all | --case <id>]
 
-Checks:
-1. Case 000 re-runs from committed inputs in a temporary directory.
-2. Every published output matches the recomputed output.
-3. Every [S:id] citation in the case prose resolves to sources.csv.
-4. SHA-256 hashes match for local evidence files.
-5. Public outputs contain no precise/private coordinate fields.
+With no flag, every case under ``cases/`` is verified (the historical
+no-argument behaviour, previously hardcoded to Case 000). ``--case <id>``
+verifies one case named under ``cases/``; an unknown id exits 2.
+
+Per case, checks: source validation, citations in the prose files that
+are present, per-row SHA-256 hashes, quote provenance, claim-language
+lint, a re-run comparison for runnable cases with published results
+(otherwise a SKIP line, not a failure), SVG figure well-formedness,
+and redaction scans of ``results/`` when it exists.
 
 Exit status is 0 only if every check passes.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import subprocess
@@ -26,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.claim_lint import scan_case  # noqa: E402
 from src.geo_output import (  # noqa: E402
     FORBIDDEN_PUBLIC_KEYS,
     PublicCoordinateError,
@@ -33,6 +38,8 @@ from src.geo_output import (  # noqa: E402
     decimal_places,
     looks_like_coordinate_key,
 )
+from src.quote_verifier import verify_case_quotes  # noqa: E402
+from src.run import RUNNERS  # noqa: E402
 from src.source_table import (  # noqa: E402
     extract_citations,
     load_sources,
@@ -40,7 +47,7 @@ from src.source_table import (  # noqa: E402
     validate_case,
 )
 
-CASE = ROOT / "cases" / "000-synthetic-test-case"
+CASES_DIR = ROOT / "cases"
 MAX_PUBLIC_DECIMALS = 2
 COMPARE = (
     "results/ranked.csv",
@@ -109,11 +116,23 @@ def scan_json(path: Path, checker: Checker) -> None:
         checker.check(True, f"redaction: {path.name}")
 
 
-def main() -> int:
-    checker = Checker()
+def case_type(case_dir: Path) -> str:
+    config_path = case_dir / "case-config.json"
+    if not config_path.is_file():
+        return ""
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    value = config.get("type") if isinstance(config, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
+def verify_case(case_dir: Path, checker: Checker) -> None:
+    print(f"Case {case_dir.name}")
 
     # 1. Source validation: citations, required fields, dates, quotes, hashes.
-    report = validate_case(CASE)
+    report = validate_case(case_dir)
     checker.check(report.ok, "source validation", "; ".join(report.errors))
     checker.check(
         all("mismatch" not in error.lower() for error in report.errors),
@@ -122,12 +141,18 @@ def main() -> int:
     )
 
     # 2. Explicit citation check, independent of validate_case.
-    source_rows = load_sources(CASE / "sources.csv")
-    source_ids = {row["source_id"] for row in source_rows}
+    sources_path = case_dir / "sources.csv"
+    if sources_path.is_file():
+        try:
+            source_rows = load_sources(sources_path)
+        except (OSError, UnicodeDecodeError, csv.Error):
+            source_rows = []
+    else:
+        source_rows = []
+    source_ids = {row["source_id"] for row in source_rows if row.get("source_id")}
     for name in ("claim.md", "hypotheses.md", "research-trail.md"):
-        path = CASE / name
+        path = case_dir / name
         if not path.is_file():
-            checker.check(False, f"citation source file {name} exists")
             continue
         for citation in sorted(extract_citations(path.read_text(encoding="utf-8"))):
             checker.check(
@@ -140,50 +165,135 @@ def main() -> int:
         digest = row.get("file_hash_sha256", "")
         if not digest:
             continue
-        local = CASE / row.get("url_or_reference", "")
+        local = case_dir / row.get("url_or_reference", "")
         checker.check(
             local.is_file() and sha256_file(local) == digest,
             f"hash {row['source_id']} ({local.name})",
             "file missing or digest mismatch",
         )
 
-    # 4. Re-run the case into a temporary directory and compare outputs.
-    with tempfile.TemporaryDirectory() as tmp:
-        run = subprocess.run(
-            [sys.executable, str(CASE / "run_case.py"), "--output-dir", tmp],
-            capture_output=True,
-            text=True,
-        )
-        checker.check(run.returncode == 0, "case 000 runner exits 0", run.stderr.strip()[-500:])
-        if run.returncode == 0:
-            for relative in COMPARE:
-                published = CASE / relative
-                recomputed = Path(tmp) / relative
-                if not published.is_file():
-                    checker.check(False, f"published {relative} exists")
-                    continue
-                if not recomputed.is_file():
-                    checker.check(False, f"recomputed {relative} exists")
-                    continue
-                same = published.read_text(encoding="utf-8") == recomputed.read_text(encoding="utf-8")
-                checker.check(same, f"recomputed {relative} matches published")
+    # 4. Quote provenance: every verbatim quote is in its hashed excerpt.
+    quote_report = verify_case_quotes(case_dir)
+    quote_detail = "; ".join(
+        f"{failure.source_id or '<no source_id>'}: {'; '.join(failure.errors)}"
+        for failure in quote_report.failures
+    )
+    checker.check(
+        quote_report.ok,
+        f"quote verification ({quote_report.rows_checked} rows)",
+        quote_detail,
+    )
 
-    # 5. Figure exists and is well-formed XML.
-    figure = CASE / "figures" / "case000_map.svg"
+    # 5. Claim-language lint: no agent-completed-discovery claims.
     try:
-        ET.parse(figure)
-    except (OSError, ET.ParseError) as error:
-        checker.check(False, "map figure is well-formed SVG", str(error))
+        findings = scan_case(case_dir)
+    except (OSError, UnicodeDecodeError) as error:
+        checker.check(False, "claim-language lint", str(error))
     else:
-        checker.check(True, "map figure is well-formed SVG")
+        checker.check(
+            findings == [],
+            "claim-language lint",
+            "; ".join(str(finding) for finding in findings),
+        )
 
-    # 6. Public outputs carry no precise/private coordinate fields.
-    for directory in (CASE / "results",):
-        for path in sorted(directory.glob("*")):
+    # 6. Re-run comparison, only for runnable cases with published results.
+    has_published = any((case_dir / relative).is_file() for relative in COMPARE)
+    if case_type(case_dir) in RUNNERS and has_published:
+        with tempfile.TemporaryDirectory() as tmp:
+            run = subprocess.run(
+                [sys.executable, "-m", "src.run", str(case_dir), "--output-dir", tmp],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            checker.check(
+                run.returncode == 0,
+                f"{case_dir.name} runner exits 0",
+                run.stderr.strip()[-500:],
+            )
+            if run.returncode == 0:
+                for relative in COMPARE:
+                    published = case_dir / relative
+                    recomputed = Path(tmp) / relative
+                    if not published.is_file():
+                        checker.check(False, f"published {relative} exists")
+                        continue
+                    if not recomputed.is_file():
+                        checker.check(False, f"recomputed {relative} exists")
+                        continue
+                    checker.check(
+                        published.read_bytes() == recomputed.read_bytes(),
+                        f"recomputed {relative} matches published",
+                    )
+    else:
+        print(f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)")
+
+    # 7. Figures are well-formed XML.
+    figures_dir = case_dir / "figures"
+    if figures_dir.is_dir():
+        for figure in sorted(figures_dir.glob("*.svg")):
+            try:
+                ET.parse(figure)
+            except (OSError, ET.ParseError) as error:
+                checker.check(False, f"figure {figure.name} is well-formed SVG", str(error))
+            else:
+                checker.check(True, f"figure {figure.name} is well-formed SVG")
+
+    # 8. Public outputs carry no precise/private coordinate fields.
+    results_dir = case_dir / "results"
+    if results_dir.is_dir():
+        for path in sorted(results_dir.glob("*")):
             if path.suffix == ".csv":
                 scan_csv(path, checker)
             elif path.suffix in {".json", ".geojson"}:
                 scan_json(path, checker)
+
+
+def resolve_case(name: str) -> Path | None:
+    text = str(name or "").strip()
+    if (
+        not text
+        or text in {".", ".."}
+        or text.startswith(".")
+        or "/" in text
+        or "\\" in text
+    ):
+        return None
+    path = (CASES_DIR / text).resolve()
+    if path.parent != CASES_DIR.resolve() or not path.is_dir():
+        return None
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--all", action="store_true", help="verify every case under cases/ (default)")
+    group.add_argument("--case", metavar="ID", help="verify one case named under cases/")
+    options = parser.parse_args(argv)
+
+    if options.case:
+        case_dir = resolve_case(options.case)
+        if case_dir is None:
+            print(f"error: unknown case: {options.case!r}", file=sys.stderr)
+            return 2
+        case_dirs = [case_dir]
+    elif CASES_DIR.is_dir():
+        case_dirs = [
+            path
+            for path in sorted(CASES_DIR.iterdir())
+            if path.is_dir() and not path.name.startswith(".")
+        ]
+    else:
+        case_dirs = []
+    if not case_dirs:
+        print(f"error: no cases found under {CASES_DIR}", file=sys.stderr)
+        return 2
+
+    checker = Checker()
+    for case_dir in case_dirs:
+        verify_case(case_dir, checker)
+
     print()
     print("=" * 60)
     print(checker.summary())

@@ -229,11 +229,11 @@ class MetricsTests(unittest.TestCase):
         self.assertLessEqual(max(result["cases_by_level"]), 4)
         self.assertEqual(result["mystery_types"], sorted(result["mystery_types"]))
         self.assertIn("wreck-matching", result["mystery_types"])
-        self.assertGreater(result["run_case_loc_total"], 0)
-        self.assertGreaterEqual(result["loc_cases_runnable"], 1)
-        # Plan baseline pin (section 2): 318 runner lines / 1 runnable
-        # case. Adding empty cases must not dilute this figure.
-        self.assertEqual(result["loc_per_case"], 318.0)
+        # P1 retired the 318 pin: there are no per-case runners any more;
+        # cases run through the generic src.run kernel by config type.
+        self.assertEqual(result["run_case_loc_total"], 0)
+        self.assertEqual(result["loc_cases_runnable"], 0)
+        self.assertEqual(result["loc_per_case"], 0)
 
     def test_synthetic_case_excluded_from_real_at_l2_plus(self):
         with tempfile.TemporaryDirectory() as tmp:

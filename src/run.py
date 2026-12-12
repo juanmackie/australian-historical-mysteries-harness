@@ -1,16 +1,19 @@
-#!/usr/bin/env python3
-"""Run SYNTHETIC Case 000 from committed inputs.
+"""Generic case runner: ``python -m src.run <case>``.
 
-SYNTHETIC - NOT A REAL CLAIM. Every vessel, place and coordinate is invented.
+Dispatch is driven only by ``case-config.json``: the required non-empty
+string ``type`` selects a runner from :data:`RUNNERS`. Unknown or missing
+types (and a missing or unreadable config) exit 2. There is one runner
+today (``wreck-matching``, ported from Case 000); extract type plugins
+at the second mystery type.
 
 Usage
 -----
-    python3 cases/000-synthetic-test-case/run_case.py
-    python3 cases/000-synthetic-test-case/run_case.py --output-dir /tmp/case000
+    python -m src.run 000-synthetic-test-case
+    python -m src.run cases/000-synthetic-test-case --output-dir /tmp/case000
 
-The runner validates sources and hashes, reconstructs the position, scores the
-candidates, runs the drift and sensitivity interface, and writes public-safe
-CSV, JSON, GeoJSON and an SVG map.
+With no ``--output-dir`` results are written into the case directory,
+exactly as the former per-case runner did. With ``--output-dir`` the
+``results/`` and ``figures/`` trees are written under that root.
 """
 
 from __future__ import annotations
@@ -22,10 +25,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from src.drift import (  # noqa: E402
+from src.drift import (
     DriftParameters,
     drift_geojson,
     load_environment_csv,
@@ -34,7 +34,7 @@ from src.drift import (  # noqa: E402
     write_sensitivity_csv,
     write_track_csv,
 )
-from src.geo_output import (  # noqa: E402
+from src.geo_output import (
     MapPoint,
     MapPolygon,
     MapRay,
@@ -49,7 +49,7 @@ from src.geo_output import (  # noqa: E402
     write_public_geojson,
     write_svg_map,
 )
-from src.navigation import (  # noqa: E402
+from src.navigation import (
     BearingDistance,
     Declination,
     ReferencePoint,
@@ -57,16 +57,17 @@ from src.navigation import (  # noqa: E402
     nautical_miles_to_km,
     reconstruct,
 )
-from src.scoring import (  # noqa: E402
+from src.scoring import (
     Candidate,
     EvidenceProfile,
     ScoreWeights,
     rank_candidates,
     score_candidate,
 )
-from src.source_table import validate_case  # noqa: E402
+from src.source_table import validate_case
 
-CASE_DIR = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+CASES_DIR = ROOT / "cases"
 LABEL = "SYNTHETIC - NOT A REAL CLAIM"
 
 
@@ -94,22 +95,19 @@ def write_ranked_markdown(path: Path, breakdowns) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", default=str(CASE_DIR))
-    options = parser.parse_args(argv)
-    output = Path(options.output_dir)
+def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
+    output = output_dir
     results_dir = output / "results"
     figures_dir = output / "figures"
     results_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    config = json.loads((CASE_DIR / "case-config.json").read_text(encoding="utf-8"))
+    config = json.loads((case_dir / "case-config.json").read_text(encoding="utf-8"))
     decimals = int(config["public_precision"]["model_decimals"])
     candidate_decimals = int(config["public_precision"]["candidate_decimals"])
 
     print(f"Case 000 · {LABEL}")
-    source_report = validate_case(CASE_DIR)
+    source_report = validate_case(case_dir)
     print(f"Source validation: {source_report.summary()}")
     if not source_report.ok:
         for error in source_report.errors:
@@ -131,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     position = reconstruct(observation, declination)
 
-    candidate_rows = read_rows(CASE_DIR / "candidates.csv")
+    candidate_rows = read_rows(case_dir / "candidates.csv")
     candidates = [Candidate.from_mapping(row) for row in candidate_rows]
     profile = EvidenceProfile(**config["evidence_profile"])
     weights = ScoreWeights(**config["scoring_weights"])
@@ -229,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     drift_config = config["drift"]
-    samples = load_environment_csv(CASE_DIR / drift_config["environment_csv"])
+    samples = load_environment_csv(case_dir / drift_config["environment_csv"])
     start = datetime.fromisoformat(drift_config["start_time"])
     end = start + timedelta(hours=drift_config["duration_hours"])
     drift_parameters = DriftParameters(**drift_config["parameters"])
@@ -312,6 +310,59 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Sensitivity endpoint spread: {sensitivity.max_endpoint_separation_km:.2f} km")
     print(f"Outputs written under {output}")
     return 0
+
+
+RUNNERS = {"wreck-matching": _run_wreck_matching}
+
+
+def _resolve_case(raw: str) -> Path | None:
+    candidate = Path(raw)
+    if candidate.is_dir():
+        return candidate.resolve()
+    named = CASES_DIR / raw
+    if named.is_dir():
+        return named.resolve()
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("case", help="case name under cases/ or a path to a case directory")
+    parser.add_argument("--output-dir", default=None)
+    options = parser.parse_args(argv)
+
+    case_dir = _resolve_case(options.case)
+    if case_dir is None:
+        print(f"error: unknown case: {options.case!r}", file=sys.stderr)
+        return 2
+
+    config_path = case_dir / "case-config.json"
+    if not config_path.is_file():
+        print(f"error: missing case-config.json in {case_dir}", file=sys.stderr)
+        return 2
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"error: cannot read {config_path}: {error}", file=sys.stderr)
+        return 2
+    case_type = config.get("type") if isinstance(config, dict) else None
+    if not isinstance(case_type, str) or not case_type.strip():
+        print(
+            'error: case-config.json must carry a non-empty string "type"',
+            file=sys.stderr,
+        )
+        return 2
+    runner = RUNNERS.get(case_type.strip())
+    if runner is None:
+        print(
+            f"error: unknown case type {case_type!r} "
+            f"(known: {', '.join(sorted(RUNNERS))})",
+            file=sys.stderr,
+        )
+        return 2
+
+    output_dir = Path(options.output_dir) if options.output_dir else case_dir
+    return runner(case_dir, output_dir)
 
 
 if __name__ == "__main__":

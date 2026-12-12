@@ -41,7 +41,7 @@ scoring, drift, source validation, coordinate redaction, and the connectors.
 ## 4. Run the synthetic case
 
 ```sh
-python cases/000-synthetic-test-case/run_case.py
+python -m src.run 000-synthetic-test-case
 ```
 
 The runner:

@@ -53,8 +53,8 @@ it in order. You do not invent archival findings.
 6. Establish the bearing convention, distance unit, and reference point.
 7. Find a dated declination with a source and uncertainty.
 8. Import candidates from a register. Keep precise positions private.
-9. Fill `case-config.json`. Add `run_case.py` when the inputs are
-   machine-readable.
+9. Fill `case-config.json`, including a `type` (e.g. wreck-matching),
+   when the inputs are machine-readable.
 10. Run the case. Then run the Sceptic pass (`prompts/04-sceptic.md`).
 11. Run `python methodology/verify.py`.
 12. Report what is established, what is only a lead, and what is still open.
