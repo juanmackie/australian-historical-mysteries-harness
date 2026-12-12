@@ -445,6 +445,11 @@ def _write_ranked_markdown(
             f"{'yes' if item.eliminated else 'no'} | {item.explanation()} |"
         )
     lines.append("")
+    lines.append(
+        "Eliminated candidates rank after all feasible candidates, "
+        "regardless of total."
+    )
+    lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -635,6 +640,18 @@ def _run_aviation_loss(case_dir: Path, output_dir: Path) -> int:
     route_length_km = haversine_km(
         route.from_lat, route.from_lon, route.to_lat, route.to_lon
     )
+    caption_text = (
+        "SYNTHETIC data, not a real place or event. The dashed circle is "
+        "the maximum endurance range from the last-known position: a "
+        "feasibility bound, not a search area or a discovered location. "
+        "Public coordinates are rounded."
+        if synthetic
+        else "The dashed circle is the maximum endurance range from the "
+        "last-known position: a feasibility bound, not a search area or a "
+        "discovered location. Public coordinates are rounded."
+    )
+    if aircraft.max_range_km > extent_km:
+        caption_text += " The circle continues beyond the frame."
     write_svg_map(
         output / figure_rel,
         title=map_title,
@@ -662,16 +679,7 @@ def _run_aviation_loss(case_dir: Path, output_dir: Path) -> int:
                 route_label,
             )
         ],
-        caption=(
-            "SYNTHETIC data, not a real place or event. The dashed circle is "
-            "the maximum endurance range from the last-known position: a "
-            "feasibility bound, not a search area or a discovered location. "
-            "Public coordinates are rounded."
-            if synthetic
-            else "The dashed circle is the maximum endurance range from the "
-            "last-known position: a feasibility bound, not a search area or a "
-            "discovered location. Public coordinates are rounded."
-        ),
+        caption=caption_text,
     )
 
     print(

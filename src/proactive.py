@@ -22,9 +22,14 @@ Iterations are numbered from 1. Before each iteration, in this order:
 
 One iteration runs ``solver(case_dir)`` and then ``assessor(case_dir)``.
 ``progress`` is true when the assessed level rose, or when the solver's
-stage results differ from the previous iteration's. A solver exception is
-recorded as ``{"error": "<message>"}`` and is never progress. After the
-iteration, the first matching stop wins:
+stage results differ from the previous iteration's (iteration 1 compares
+against an empty baseline, so a solver that ran at all counts as progress
+unless it raised). A solver exception is recorded as
+``{"error": "<message>"}`` and is never progress; for stall detection
+error entries compare by presence, not message text, so repeatedly
+failing solvers stall instead of spinning to ``max_iterations``. An
+assessor exception stops the loop with ``assessor_error`` (ledgered,
+never a traceback). After the iteration, the first matching stop wins:
 
 1. ``target_reached`` (success): assessed level >= ``target_level`` and
    the ``validate`` and ``quotes`` stages both passed.
@@ -32,9 +37,11 @@ iteration, the first matching stop wins:
    stage results equal the previous iteration's.
 3. ``max_iterations``: this was the last allowed iteration.
 
-The budget is checked between iterations, so one solver call can
-overshoot it; the deterministic solver's ``run`` stage is a subprocess
-without a budget-derived timeout in v1.
+The budget is checked between iterations. The default solver's ``run``
+subprocess receives a timeout bounded by the remaining budget (injected
+two-argument solvers receive it as ``timeout=`` too), so one hung stage
+cannot ignore the budget indefinitely; in-process solver stages can
+still overshoot by their own duration.
 
 Ledger
 ------
@@ -42,12 +49,13 @@ When ``ledger_path`` is given, every iteration appends one JSON line
 (flushed and fsynced, parent directories created)::
 
     {"ts", "case_id", "iteration", "maturity_before", "maturity_after",
-     "stages", "progress", "stop_reason"}
+     "stages", "progress", "ran", "stop_reason"}
 
 ``stop_reason`` is null unless the iteration terminated the loop. A stop
-before iteration N (kill switch, exhausted budget, or ``max_iterations``
-of zero) is also one line, for iteration N with empty ``stages`` and
-``progress`` false, so the ledger always ends with the reason for the stop.
+before iteration N (kill switch, exhausted budget, ``max_iterations``
+of zero, or an assessor error before iteration 1) is also one line, for
+iteration N with empty ``stages``, ``progress`` false and ``ran`` false,
+so the ledger always ends with the reason for the stop.
 
 Solver seam
 -----------
@@ -62,6 +70,7 @@ configured type has a runner, and verifies the case quotes in-process.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import subprocess
@@ -84,6 +93,7 @@ BUDGET_EXHAUSTED = "budget_exhausted"
 STALLED = "stalled"
 KILL_SWITCH = "kill_switch"
 MAX_ITERATIONS = "max_iterations"
+ASSESSOR_ERROR = "assessor_error"
 
 
 @dataclass
@@ -96,6 +106,7 @@ class IterationRecord:
     stages: dict[str, str] = field(default_factory=dict)
     progress: bool = False
     stop_reason: str | None = None
+    ran: bool = True
 
 
 @dataclass(frozen=True)
@@ -125,6 +136,7 @@ def _append_ledger(ledger_path: Path, case_id: str, record: IterationRecord) -> 
         "maturity_after": record.maturity_after,
         "stages": record.stages,
         "progress": record.progress,
+        "ran": record.ran,
         "stop_reason": record.stop_reason,
     }
     with ledger_path.open("a", encoding="utf-8") as handle:
@@ -147,23 +159,26 @@ def _record_stop(
             maturity_before=level,
             maturity_after=level,
             stop_reason=reason,
+            ran=False,
         ),
     )
 
 
-def _run_stage(argv: list[str], cwd: Path) -> str:
+def _run_stage(argv: list[str], cwd: Path, timeout: float | None = None) -> str:
     """Run the ``run`` subprocess stage; return pass/fail/error."""
     try:
         completed = subprocess.run(
-            argv, cwd=str(cwd), capture_output=True, text=True
+            argv, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
         )
+    except subprocess.TimeoutExpired:
+        return "error"
     except OSError:
         return "error"
     return "pass" if completed.returncode == 0 else "fail"
 
 
 def _deterministic_solver(
-    case_dir: str | Path, cwd: str | Path = ROOT
+    case_dir: str | Path, cwd: str | Path = ROOT, timeout: float | None = None
 ) -> dict[str, str]:
     """Default solver: the deterministic stages available in v1.
 
@@ -179,7 +194,7 @@ def _deterministic_solver(
 
     if case_type(case_path) in RUNNERS:
         stages["run"] = _run_stage(
-            [sys.executable, "-m", "src.run", str(case_path)], Path(cwd)
+            [sys.executable, "-m", "src.run", str(case_path)], Path(cwd), timeout
         )
     else:
         stages["run"] = "skipped_no_runner"
@@ -187,6 +202,34 @@ def _deterministic_solver(
     quote_report = verify_case_quotes(case_path)
     stages["quotes"] = "pass" if quote_report.ok else "fail"
     return stages
+
+
+def _stall_key(stages: dict[str, str]) -> dict[str, str]:
+    """Stages with error text normalised away, for stall detection."""
+    return {
+        key: ("<error>" if key == "error" else value)
+        for key, value in stages.items()
+    }
+
+
+def _call_solver(solver, case_path: Path, timeout_supplier) -> dict[str, str]:
+    """Call the injected solver, passing budget timeout only if it accepts it.
+
+    The default (``solver=None``) deterministic solver receives the
+    supplier's remaining-budget timeout for its subprocess stage.
+    One-argument injected solvers keep the original calling convention
+    (and never trigger the supplier, so fake clocks in tests are not
+    advanced by timeout bookkeeping).
+    """
+    if solver is None:
+        return _deterministic_solver(case_path, cwd=ROOT, timeout=timeout_supplier())
+    params = inspect.signature(solver).parameters
+    accepts_timeout = len(params) >= 2 or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+    )
+    if accepts_timeout:
+        return solver(case_path, timeout=timeout_supplier())
+    return solver(case_path)
 
 
 def proactive_solve(
@@ -207,17 +250,27 @@ def proactive_solve(
     semantics. ``solver`` and ``assessor`` are the seam for future agent
     stages; ``monotonic`` is injectable for deterministic tests.
     """
-    case_path = Path(case_dir)
+    case_path = Path(case_dir).resolve()
     case_id = case_path.name
-    solve = solver if solver is not None else (
-        lambda path: _deterministic_solver(path, cwd=ROOT)
-    )
     assess = assessor if assessor is not None else assess_case
     ledger = Path(ledger_path) if ledger_path is not None else None
     kill_switch = Path(kill_switch_path) if kill_switch_path is not None else None
 
     started = monotonic()
-    level = assess(case_path).level
+    try:
+        level = assess(case_path).level
+    except Exception as error:  # noqa: BLE001 - ledgered stop, never a traceback
+        _record_stop(ledger, case_id, 1, -1, ASSESSOR_ERROR)
+        return ProactiveResult(
+            case_id=case_id,
+            success=False,
+            stop_reason=ASSESSOR_ERROR,
+            iterations=0,
+            final_level=-1,
+            target_level=target_level,
+            budget_seconds=budget_seconds,
+            elapsed_seconds=monotonic() - started,
+        )
     iterations = 0
     previous_stages: dict[str, str] | None = None
     stop_reason = MAX_ITERATIONS
@@ -240,14 +293,44 @@ def proactive_solve(
         iterations += 1
         before = level
         solver_failed = False
+        def _timeout_supplier() -> float:
+            return max(budget_seconds - (monotonic() - started), 0.1)
+
         try:
-            stages = dict(solve(case_path))
+            stages = dict(_call_solver(solver, case_path, _timeout_supplier))
         except Exception as error:  # noqa: BLE001 - recorded, never fatal
             stages = {"error": str(error)}
             solver_failed = True
 
-        level = assess(case_path).level
-        progress = level > before or stages != previous_stages
+        try:
+            level = assess(case_path).level
+        except Exception as error:  # noqa: BLE001 - ledgered stop, never a traceback
+            if ledger is not None:
+                _append_ledger(
+                    ledger,
+                    case_id,
+                    IterationRecord(
+                        iteration=iterations,
+                        maturity_before=before,
+                        maturity_after=before,
+                        stages={**stages, "error": str(error)},
+                        progress=False,
+                        stop_reason=ASSESSOR_ERROR,
+                    ),
+                )
+            return ProactiveResult(
+                case_id=case_id,
+                success=False,
+                stop_reason=ASSESSOR_ERROR,
+                iterations=iterations,
+                final_level=before,
+                target_level=target_level,
+                budget_seconds=budget_seconds,
+                elapsed_seconds=monotonic() - started,
+            )
+        stall_key = _stall_key(stages)
+        previous_key = _stall_key(previous_stages or {})
+        progress = level > before or stall_key != previous_key
         if solver_failed:
             progress = False
 
@@ -259,7 +342,7 @@ def proactive_solve(
         ):
             iteration_stop = TARGET_REACHED
             success = True
-        elif iterations >= 2 and not progress and stages == previous_stages:
+        elif iterations >= 2 and not progress and stall_key == previous_key:
             iteration_stop = STALLED
         elif iterations >= max_iterations:
             iteration_stop = MAX_ITERATIONS

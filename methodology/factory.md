@@ -105,13 +105,17 @@ Stop conditions, in the order they are decided:
 - `kill_switch`: the kill-switch file exists. Checked first, before the
   budget.
 - `budget_exhausted`: the wall-clock budget is spent. Checked before each
-  iteration, so `--budget-seconds 0` runs no iteration. The check happens
-  between iterations, so one solver call can overshoot the budget.
+  iteration, so `--budget-seconds 0` runs no iteration. The default solver's
+  `run` subprocess gets a timeout bounded by the remaining budget (and
+  injected two-argument solvers receive it as `timeout=`); in-process
+  solver stages can still overshoot by their own duration.
 - `target_reached` (success): after an iteration the maturity level is at
   or above `--target-level` and the `validate` and `quotes` stages passed.
   This stops inside the budget instead of spending the rest of it.
 - `stalled`: at least two iterations ran with no progress (no level rise
-  and identical stage results).
+  and identical stage results, with error text normalised away).
+- `assessor_error`: the maturity assessor raised; the loop stops cleanly
+  (ledgered) instead of propagating a traceback.
 - `max_iterations`: the iteration cap.
 
 An iteration is solver-then-assess. The default solver re-runs

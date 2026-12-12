@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.proactive import (  # noqa: E402
+    ASSESSOR_ERROR,
     BUDGET_EXHAUSTED,
     KILL_SWITCH,
     STALLED,
@@ -39,6 +40,7 @@ LEDGER_KEYS = {
     "maturity_after",
     "stages",
     "progress",
+    "ran",
     "stop_reason",
 }
 
@@ -178,6 +180,58 @@ class ProactiveLoopTest(unittest.TestCase):
 
 
 class ProactiveIntegrationTest(unittest.TestCase):
+    def test_assessor_error_stops_cleanly(self):
+        def bad_assessor(case_dir):
+            raise RuntimeError("boom")
+
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=lambda case_dir: dict(PASSING_STAGES),
+            assessor=bad_assessor,
+            monotonic=lambda: 0.0,
+        )
+        self.assertFalse(result.success)
+        self.assertEqual(result.stop_reason, ASSESSOR_ERROR)
+        self.assertEqual(result.iterations, 0)
+        self.assertEqual(result.final_level, -1)
+
+    def test_varying_error_text_still_stalls(self):
+        calls = {"n": 0}
+
+        def solver(case_dir):
+            calls["n"] += 1
+            raise RuntimeError(f"boom {calls['n']}")
+
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=solver,
+            assessor=_assessor(1),
+            monotonic=lambda: 0.0,
+        )
+        self.assertEqual(result.stop_reason, STALLED)
+        self.assertEqual(result.iterations, 2)
+
+    def test_two_arg_solver_receives_budget_timeout(self):
+        seen = {}
+
+        def solver(case_dir, timeout=None):
+            seen["timeout"] = timeout
+            return dict(PASSING_STAGES)
+
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=solver,
+            assessor=_assessor(4),
+            monotonic=lambda: 0.0,
+        )
+        self.assertTrue(result.success)
+        self.assertIsNotNone(seen["timeout"])
+        self.assertGreater(seen["timeout"], 0)
+        self.assertLessEqual(seen["timeout"], 60)
+
     def test_real_fixture_reaches_l4_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / FIXTURE
