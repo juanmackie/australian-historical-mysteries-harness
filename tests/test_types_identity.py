@@ -94,6 +94,22 @@ class IdentityFixtureRunTests(unittest.TestCase):
 
 
 class IdentityConfigRejectionTests(unittest.TestCase):
+    def test_duplicate_register_source_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / CASE_NAME
+            shutil.copytree(CASE_DIR, case_dir)
+            cfg_path = case_dir / "case-config.json"
+            config = json.loads(cfg_path.read_text(encoding="utf-8"))
+            config["registers"][1]["source"] = config["registers"][0]["source"]
+            cfg_path.write_text(json.dumps(config), encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                code = run_main(
+                    [str(case_dir), "--output-dir", str(Path(tmp) / "out")]
+                )
+            self.assertEqual(code, 2, err.getvalue())
+            self.assertIn("duplicates", err.getvalue())
+
     def test_missing_register_file_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = Path(tmp) / CASE_NAME
@@ -124,6 +140,20 @@ class IdentityConfigRejectionTests(unittest.TestCase):
                 )
             self.assertEqual(code, 2, err.getvalue())
             self.assertIn("unknown key", err.getvalue())
+
+
+class VerifyRegistryTests(unittest.TestCase):
+    def test_figure_types_are_subset_of_compare_types(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "harness_verify", ROOT / "methodology" / "verify.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertLessEqual(set(module.FIGURE_BY_TYPE), set(module.COMPARE_BY_TYPE))
+        self.assertIn("identity-resolution", module.COMPARE_BY_TYPE)
+        self.assertNotIn("identity-resolution", module.FIGURE_BY_TYPE)
 
 
 if __name__ == "__main__":

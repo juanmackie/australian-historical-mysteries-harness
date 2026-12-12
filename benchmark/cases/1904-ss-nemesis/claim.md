@@ -42,9 +42,10 @@ claim.
   at 2pm on Saturday 9 July [S:SRC-NM04]. It is a post-cutoff
   publication: provisional.
 - The same information sheet records that searches over decades by
-  divers were concentrated in the Port Hacking area without success
-  [S:SRC-NM05]. The searches predate the cutoff but the document is
-  modern: provisional.
+  divers were concentrated in the Cronulla or Port Hacking area
+  without success [S:SRC-NM05] (the sheet's wider wording; the saved
+  excerpt itself says only "this primary search area"). The searches
+  predate the cutoff but the document is modern: provisional.
 
 ## Discrepancies preserved, not harmonised
 

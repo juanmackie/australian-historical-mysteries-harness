@@ -95,6 +95,8 @@ def _register_specs(config: dict, case_dir: Path) -> list[dict[str, str]]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("case-config 'registers' must be a non-empty list")
     specs: list[dict[str, str]] = []
+    seen_sources: set[str] = set()
+    seen_prefixes: set[str] = set()
     for index, item in enumerate(raw):
         where = f"case-config registers[{index}]"
         if not isinstance(item, dict):
@@ -108,6 +110,20 @@ def _register_specs(config: dict, case_dir: Path) -> list[dict[str, str]]:
             raise ValueError(f"{where}.source must be a non-empty string")
         if not isinstance(id_prefix, str):
             raise ValueError(f"{where}.id_prefix must be a string")
+        if source.strip() in seen_sources:
+            raise ValueError(
+                f"{where}.source duplicates an earlier register source "
+                f"{source.strip()!r}: same-source rows never pair, so a "
+                "duplicate entry would silently produce no pairs"
+            )
+        seen_sources.add(source.strip())
+        if id_prefix:
+            if id_prefix in seen_prefixes:
+                raise ValueError(
+                    f"{where}.id_prefix {id_prefix!r} is shared with an earlier "
+                    "register: generated row-N ids would collide"
+                )
+            seen_prefixes.add(id_prefix)
         resolved = (case_dir / path.strip()).resolve()
         if case_dir.resolve() not in resolved.parents:
             raise ValueError(f"{where}.path must stay inside the case directory")
@@ -171,7 +187,6 @@ def _name_map(records: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
 def _write_ranked_markdown(
     path: Path,
     ranked: list[IdentityPair],
-    names: dict[tuple[str, str], str],
     label: str,
     decimals: int,
 ) -> None:
@@ -196,7 +211,8 @@ def _write_ranked_markdown(
     lines.append(
         "Pairs are candidate same-vessel matches across registers; "
         "contradictions are fields that disagree and need source checking. "
-        "A pair is not an identification."
+        "A pair is not an identification. Ranked by contradiction count "
+        "(descending), then name similarity."
     )
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -278,9 +294,7 @@ def _run_identity_resolution(case_dir: Path, output_dir: Path) -> int:
     ]
     write_csv(results_dir / "identity_ranked.csv", ranked_rows, RANKED_FIELDS)
 
-    _write_ranked_markdown(
-        results_dir / "identity_ranked.md", ranked, names, label, decimals
-    )
+    _write_ranked_markdown(results_dir / "identity_ranked.md", ranked, label, decimals)
 
     report = {
         "case_id": case_id,

@@ -353,6 +353,13 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--case-path", metavar="PATH", help="verify one case directory by path (e.g. a temp copy; used by the factory orchestrator)")
     options = parser.parse_args(argv)
 
+    if not FIGURE_BY_TYPE <= set(COMPARE_BY_TYPE):
+        print(
+            "error: FIGURE_BY_TYPE is not a subset of COMPARE_BY_TYPE: "
+            f"{sorted(FIGURE_BY_TYPE - set(COMPARE_BY_TYPE))}",
+            file=sys.stderr,
+        )
+        return 2
     if options.case_path:
         path = Path(options.case_path)
         if not path.is_dir():

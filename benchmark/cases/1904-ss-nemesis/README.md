@@ -192,5 +192,5 @@ Fetched this session but **not** used as rows:
   `provisional_rows=5`, `dated_rows=0`, `freeze_check_rows=5`.
 - Decimal-coordinate scan over this directory, `benchmark/manifest.json`
   and `tests/test_benchmark.py` (digit-dot-digit pattern): no matches.
-- Full test suite: `python -m unittest discover -s tests`, 327 tests,
-  all passing.
+- Full test suite: `python -m unittest discover -s tests`, all passing
+  (exact count in that run's own output).
