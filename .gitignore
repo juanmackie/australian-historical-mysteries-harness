@@ -1,0 +1,48 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Agent state and scratch
+.pi/
+scratch/
+
+# Raw downloads and caches (never commit source material)
+cache/
+raw/
+downloads/
+*.part
+*.download
+
+# Private / precise coordinate data.
+# Precise wreck or heritage positions must stay out of the tracked tree.
+private/
+cases/*/private/
+cases/*/inputs/private/
+**/precise_coordinates*
+**/restricted_coordinates*
+**/*private*.csv
+**/*private*.geojson
+**/*restricted*.csv
+**/*restricted*.geojson
+
+# Operating-system noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,260 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
+# Australian Historical Mysteries Harness
+
+A reproducible research harness for investigating Australian historical
+mysteries with AI-assisted archival research, geospatial analysis, and physical
+reconstruction.
+
+> **A model output is a search-priority hypothesis, not a confirmed discovery.**
+> A reconstructed position, a candidate score, or a drift track does not
+> identify a wreck. An identification needs an independent physical or archival
+> identifier.
+>
+> **Case 000 is SYNTHETIC.** Its vessel, place, sources and coordinates are
+> invented to test the pipeline. No real wreck has been identified, located or
+> solved in this repository.
+
+## What this project is
+
+- A reusable harness for a five-stage investigation: extract dated evidence,
+  map it with uncertainty, reconstruct physical conditions, rank candidate
+  explanations, and publish a reproducible evidence trail.
+- A set of small, documented Python modules with no third-party runtime
+  dependencies.
+- A worked synthetic case (Case 000) that proves the pipeline end-to-end.
+- A verified template (Case 001) for the first real pilot, with a casebook
+  assessment of three directions.
+
+## What this project is not
+
+- It is not an identification of any real shipwreck.
+- It is not a salvage, dive, or site-access tool. It contains no instructions
+  to disturb a site.
+- It is not a live Trove or weather client. The connectors are manual-import
+  tools or explicit stubs that never invent results.
+- It is not a validated drift model. The drift module is a transparent
+  interface with sensitivity runs.
+- It is not legal advice on heritage law.
+
+## Quickstart
+
+Requires Python 3.10 or later. The reference run used Python 3.13.
+
+```sh
+cd australian-historical-mysteries-harness
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt      # no third-party packages
+
+python -m unittest discover -s tests -v        # all tests pass
+python cases/000-synthetic-test-case/run_case.py
+python methodology/verify.py                  # PASS: ... 0 failed
+```
+
+If `venv` reports that `ensurepip` is unavailable (some Debian/Ubuntu
+installations need the `python3-venv` package), use `virtualenv .venv`, or skip
+the virtual environment: there are no dependencies. The quickstart was run on
+Python 3.13 with `virtualenv` for this reason.
+
+The map is written to `cases/000-synthetic-test-case/figures/case000_map.svg`.
+Open it in a browser.
+
+## Repository map
+
+```text
+/
+  README.md
+  CASEBOOK.md                 case status and pilot direction assessment
+  .env.example                TROVE_API_KEY placeholder
+  .gitignore                  secrets, caches, raw downloads, private coordinates
+  requirements.txt            no third-party runtime dependencies
+  methodology/
+    reproduction.md           step-by-step Case 000 reproduction
+    source-credits.md         upstream and Australian source credits
+    ethics-and-restrictions.md heritage, Indigenous data, coordinate rules
+    verify.py                 re-run Case 000, compare outputs, check sources/redaction
+  references/
+    upstream-audit.md         Vetamore, historical-findings-r1, X profile
+  prompts/
+    01-archivist.md           evidence -> sources.csv
+    02-mapper.md              uncertainty maps and redacted exports
+    03-physicist.md           navigation, drift, assumptions, sensitivity
+    04-sceptic.md             attack the leading hypothesis
+    05-verifier.md            re-run, check links, hashes and redaction
+  src/
+    navigation.py             bearings, declination, destination, ranking, ranges
+    scoring.py                transparent multi-factor scoring
+    drift.py                  time-stepped drift and sensitivity interface
+    source_table.py           sources.csv validation and citation checks
+    geo_output.py             CSV/GeoJSON export, redaction, SVG map
+    connectors/
+      trove_stub.py           Trove search plan; API-ready stub
+      shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
+      weather_import.py       BOM / reanalysis CSV -> drift environment
+      ausseabed_import.py     AusSeabed survey metadata catalogue
+  cases/
+    000-synthetic-test-case/  SYNTHETIC end-to-end case
+      claim.md  hypotheses.md  assumptions-log.md  research-trail.md
+      sources.csv  candidates.csv  case-config.json  run_case.py
+      evidence/  inputs/  results/  figures/  verification/
+    001-pilot-template/       real pilot scoping; no evidence yet
+      claim.md  hypotheses.md  assumptions-log.md  research-trail.md
+      sources.csv  candidates.csv  results/  figures/  verification/
+  tests/
+    test_navigation.py
+    test_scoring.py
+    test_source_schema.py
+    test_coordinate_redaction.py
+    test_drift.py
+    test_connectors.py
+```
+
+Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`
+is `results/`; the cases add `case-config.json`, `run_case.py`, `evidence/`,
+`inputs/` and `verification/`; `src/__init__.py` and `src/connectors/__init__.py`
+make `src` an importable package; the map figure is SVG to avoid a plotting
+dependency.
+
+## How it works
+
+1. **Evidence.** `sources.csv` holds one row per record. Prose cites a record as
+   `[S:SRC-0001]`. `source_table.py` refuses a citation with no row, a missing
+   locator, a bad date, or a mismatched hash.
+2. **Mapping.** `geo_output.py` rounds public coordinates, rejects precise
+   fields, exports GeoJSON, and draws an SVG map with a km grid.
+3. **Physics.** `navigation.py` corrects a compass bearing with a dated,
+   sourced declination and computes a position with an uncertainty polygon.
+   `drift.py` integrates imported wind/current series and runs sensitivity
+   cases.
+4. **Ranking.** `scoring.py` gives every candidate a component breakdown, a
+   penalty for each contradiction, and an elimination flag.
+5. **Publication and refutation.** `hypotheses.md` states a falsifier for each
+   explanation. `prompts/04-sceptic.md` defines the adversarial pass.
+   `methodology/verify.py` recomputes the published numbers.
+
+## How to start a new case
+
+1. Copy `cases/001-pilot-template` to `cases/002-your-case`.
+2. In `claim.md`, write the narrowest testable question. Do not write a
+   conclusion.
+3. In `hypotheses.md`, write each hypothesis with its falsifier before
+   searching.
+4. Keep `sources.csv` and `candidates.csv` headers unchanged.
+5. Add a `case-config.json` and a runner only when you have real inputs.
+6. Stop if Indigenous cultural heritage enters the scope (see below).
+
+## How to add a source
+
+1. Open the record yourself. Do not work from a summary.
+2. Add a row to `sources.csv`:
+
+   ```csv
+   source_id,case_id,date,place,observer_or_publication,verbatim_quote,locator,archive_or_library,url_or_reference,accessed_date,file_hash_sha256,reliability_notes,rights_or_access_notes
+   ```
+
+3. Quote verbatim. Put the page, image, column, timestamp or archival
+   reference in `locator`.
+4. Mark an uncertain OCR or handwriting reading as `[uncertain: ...]`.
+5. Save a local evidence excerpt under `evidence/` and record its SHA-256.
+   Keep raw downloads under `cache/` or `raw/`.
+6. Cite it from prose as `[S:SRC-0001]`.
+7. Run `python methodology/verify.py`.
+
+The `prompts/01-archivist.md` prompt gives the full procedure.
+
+## How to add candidates from an Australian register
+
+1. Download the register export yourself. Keep it under `raw/` (gitignored).
+2. Inspect its columns. Do not guess a latitude sign or a unit.
+3. Run the importer:
+
+   ```python
+   from src.connectors.shipwreck_register_import import normalise_register_csv
+   normalise_register_csv(
+       "raw/register.csv",
+       case_id="002-your-case",
+       public_output="cases/002-your-case/candidates.csv",
+       private_output="private/register-precise.csv",   # gitignored
+       source_prefix="ANMM",
+       decimals=1,
+   )
+   ```
+
+4. The public file gets rounded coordinates and empty precise fields. The
+   private file gets the register positions. Keep it out of Git.
+5. Refer any precise wreck location to the relevant heritage authority before
+   public release.
+
+## Ethics, heritage and coordinates
+
+Read `methodology/ethics-and-restrictions.md`. The short rules:
+
+- Wrecks 75 years or older may be protected by the Underwater Cultural
+  Heritage Act 2018. Do not disturb, salvage, dive on, or loot a site.
+- Precise coordinates stay in gitignored private files. Public outputs use
+  rounded coordinates. `assert_public_safe` enforces this.
+- Wrecks may be war graves or contain human remains. Do not approach or map
+  them in detail.
+- If a case involves Aboriginal or Torres Strait Islander cultural heritage,
+  language, songlines, sacred sites, human remains, or Indigenous data, mark it
+  `CONSULTATION REQUIRED` and stop beyond public bibliographic scoping until
+  the Traditional Owners or custodians and the legal requirements are
+  addressed.
+- No API key or restricted material is committed. `TROVE_API_KEY` comes from
+  the environment or a local `.env`.
+
+## Data schemas
+
+`sources.csv`:
+
+```text
+source_id,case_id,date,place,observer_or_publication,verbatim_quote,locator,
+archive_or_library,url_or_reference,accessed_date,file_hash_sha256,
+reliability_notes,rights_or_access_notes
+```
+
+`candidates.csv`:
+
+```text
+candidate_id,case_id,candidate_name_if_any,type_or_rig,date_event,
+tonnage_or_size,cargo_or_materials,reference_point,reported_bearing_degrees,
+reported_distance_km,position_lat,position_lon,position_precision,public_lat,
+public_lon,discovered_or_surveyed_by,source_ids,notes
+```
+
+Hypotheses are in `hypotheses.md` with `hypothesis_id`, `statement`,
+`supporting_sources`, `contradicting_sources`, `physical_requirements`,
+`test_that_could_falsify_it`, and `status`.
+
+## Tests and verification
+
+```sh
+python -m unittest discover -s tests -v
+python methodology/verify.py
+```
+
+The verifier re-runs Case 000 into a temporary directory and compares every
+published output. It also resolves citations, checks SHA-256 hashes, and scans
+public outputs for precise coordinate fields.
+
+## Upstream credit
+
+The method follows ideas from `byrohan/Vetamore` and the case structure of
+`byrohan/historical-findings-r1`. Neither repository has a licence file, so no
+code or prose was copied. See `references/upstream-audit.md` and
+`methodology/source-credits.md`.
+
+## Limits and next steps
+
+- Case 000 proves the pipeline, not a historical method.
+- Case 001 is a template. The recommended first pilot is direction A in
+  `CASEBOOK.md`: bounded wreck matching in Bass Strait or coastal NSW.
+- Real work needs Trove access, register exports, a sourced historical
+  declination, and heritage review before anything is published.
+- The drift model is a placeholder for a validated coastal model.
+
+## Licence
+
+MIT. See `LICENSE`. Third-party archives and datasets keep their own terms;
+see `methodology/source-credits.md`.

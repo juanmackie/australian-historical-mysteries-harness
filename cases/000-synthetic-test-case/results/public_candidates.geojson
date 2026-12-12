@@ -1,0 +1,95 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.68,
+          -33.08
+        ]
+      },
+      "properties": {
+        "candidate_id": "SYN-CAND-01",
+        "name": "Fictional wreck Alpha",
+        "rank": 1,
+        "total": 83.58,
+        "eliminated": false,
+        "precision": "public: rounded to 2 decimal places"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.66,
+          -33.14
+        ]
+      },
+      "properties": {
+        "candidate_id": "SYN-CAND-03",
+        "name": "Fictional wreck Charlie",
+        "rank": 2,
+        "total": 71.19,
+        "eliminated": false,
+        "precision": "public: rounded to 2 decimal places"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.66,
+          -32.81
+        ]
+      },
+      "properties": {
+        "candidate_id": "SYN-CAND-05",
+        "name": "Fictional wreck Echo",
+        "rank": 3,
+        "total": 17.42,
+        "eliminated": false,
+        "precision": "public: rounded to 2 decimal places"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.73,
+          -33.03
+        ]
+      },
+      "properties": {
+        "candidate_id": "SYN-CAND-02",
+        "name": "Fictional wreck Bravo",
+        "rank": 4,
+        "total": 13.49,
+        "eliminated": false,
+        "precision": "public: rounded to 2 decimal places"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.61,
+          -33.08
+        ]
+      },
+      "properties": {
+        "candidate_id": "SYN-CAND-04",
+        "name": "Fictional wreck Delta",
+        "rank": 5,
+        "total": 45.33,
+        "eliminated": true,
+        "precision": "public: rounded to 2 decimal places"
+      }
+    }
+  ]
+}

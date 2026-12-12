@@ -1,0 +1,6 @@
+# No third-party runtime dependencies.
+#
+# The harness uses the Python standard library only (Python 3.10+).
+# Tests use unittest from the standard library.
+# An optional future plotting backend such as matplotlib is not required;
+# the synthetic case writes an SVG map directly.

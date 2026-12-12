@@ -1,0 +1,9 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional newspaper extract invented for the Case 000 pipeline test.
+It does not describe any real vessel, place, or event.
+
+The Fictitious Herald, Thursday 15 June 1911, page 3, column 2.
+
+"The barque Marrabool, bound from Port Invention for Sydney, was reported on
+Wednesday last bearing west-south-west from Cape Fictitious, distant eighteen
+miles. She has not since been sighted."

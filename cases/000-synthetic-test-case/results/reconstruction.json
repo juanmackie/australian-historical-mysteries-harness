@@ -1,0 +1,30 @@
+{
+  "case_id": "000-synthetic-test-case",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "spherical great-circle destination",
+  "reference": {
+    "name": "Cape Fictitious (fictional)",
+    "public_lat": -33.0,
+    "public_lon": 151.0
+  },
+  "observation": {
+    "date": "1911-06-14",
+    "bearing_deg": 245.0,
+    "bearing_type": "magnetic",
+    "bearing_uncertainty_deg": 5.0,
+    "distance_km": 33.336,
+    "distance_uncertainty_km": 0.926
+  },
+  "declination": {
+    "value_deg": 8.5,
+    "uncertainty_deg": 0.5,
+    "source": "SYNTHETIC almanac note (fictional)",
+    "date": "1911-06-14"
+  },
+  "true_bearing_deg": 253.5,
+  "public_center_lat": -33.08,
+  "public_center_lon": 150.66,
+  "uncertainty_radius_km": 4.126,
+  "note": "Search-priority area reconstructed from a synthetic report. Not a discovered location."
+}

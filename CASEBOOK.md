@@ -1,0 +1,93 @@
+# Casebook
+
+The casebook tracks every investigation. Case 000 is synthetic. Case 001 is a
+pilot template with no evidence yet. No real wreck has been identified, located
+or solved by this repository.
+
+## Status
+
+| case | title | status | claim |
+| --- | --- | --- | --- |
+| 000 | Synthetic pipeline test | Complete (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 001 | Real pilot template | Not started | Open question only; no identification claim |
+
+## Pilot direction assessment
+
+Three directions were scored 1-5 on five axes. **All axes are scored so that 5
+is most favourable for a bounded, reproducible pilot.** For heritage-sensitivity
+risk, 5 means the lowest sensitivity and consultation burden, 1 the highest.
+
+| direction | boundedness | data availability | falsifiability | physical reconstructability | heritage-sensitivity risk | total |
+| --- | --- | --- | --- | --- | --- | --- |
+| A. Bass Strait / coastal NSW wreck matching | 5 | 4 | 5 | 3 | 3 | **20** |
+| B. SS Koombana (1912) drift feasibility | 3 | 3 | 4 | 5 | 4 | 19 |
+| C. Harold Holt (1967) Cheviot Beach drift consistency | 2 | 3 | 3 | 4 | 2 | 14 |
+
+### A. Matching unidentified shipwrecks in Bass Strait / coastal NSW against registers and Trove loss reports
+
+- **Boundedness 5.** The candidate set is a finite register list. A loss report
+  narrows it by date, type, size and reported bearing.
+- **Data availability 4.** The Australian National Maritime Museum register,
+  state heritage registers and Trove are public. Some register fields are
+  incomplete or copied between entries.
+- **Falsifiability 5.** A candidate can be killed by a later loss date, an
+  incompatible type or size, or a position outside every defensible
+  uncertainty sector.
+- **Physical reconstructability 3.** Many reports give a bearing and distance
+  from a headland, but some give only "off the coast". Declination, rounding and
+  the bearing convention must be handled explicitly.
+- **Heritage-sensitivity risk 3.** Wrecks over 75 years old may be protected.
+  Some sites are war graves or have Aboriginal cultural heritage nearby.
+  Precise coordinates must be referred to the authority and withheld.
+
+### B. SS Koombana (1912) drift feasibility using March 1912 weather/current reconstruction
+
+- **Boundedness 3.** One vessel and one loss date, but a very large search area
+  and many unlocated debris reports.
+- **Data availability 3.** Trove has rich contemporary coverage. Historical
+  weather fields exist (20th Century Reanalysis), but marine current and wind
+  fields for 1912 are uncertain.
+- **Falsifiability 4.** A drift reconstruction can be inconsistent with dated
+  debris sightings, but "consistent" is weaker than a candidate match.
+- **Physical reconstructability 5.** This is the best case for the drift and
+  sensitivity machinery: cyclone winds, leeway, and a large possible area.
+- **Heritage-sensitivity risk 4.** No site is identified; the main sensitivity is
+  the loss of life. Human-remains work would need explicit care.
+
+### C. Harold Holt (1967) Cheviot Beach drift consistency check
+
+- **Boundedness 2.** The question is not a wreck-matching problem and has a
+  wide range of non-drifting explanations.
+- **Data availability 3.** Contemporary weather and tide records exist, but
+  the swimmer's exact entry point and time are uncertain.
+- **Falsifiability 3.** A drift model can be consistent or inconsistent, but it
+  cannot establish what happened.
+- **Physical reconstructability 4.** Surface drift for a swimmer is more
+  parameter-dependent than for a vessel.
+- **Heritage-sensitivity risk 2.** A recent death with living family, public
+  speculation, and no wreck to identify. High care required.
+
+## Recommendation: pilot A
+
+Start with direction A: a bounded wreck-matching case in Bass Strait or coastal
+NSW. It best fits the Vetamore-style pipeline (dated bearing and distance from a
+headland, then register candidates ranked with a visible score), has a finite
+candidate set, and produces a claim that evidence can kill. Its weakest axis is
+physical reconstruction, which the uncertainty sector and declination handling
+are designed for.
+
+Direction B is a strong second and should follow once the drift module has real
+weather imports. Direction C is not recommended as a first pilot: it is less
+bounded, less falsifiable, and more sensitive to a living family's grief.
+
+**What would change this recommendation:** if the chosen A case turns out to
+have no register positions (only a name and date), the boundedness advantage
+falls, and B becomes the better first pilot for the drift machinery.
+
+## How to start a case
+
+1. Copy `cases/001-pilot-template` to a new numbered directory.
+2. State the narrowest testable claim in `claim.md`.
+3. Write the falsifiers before searching.
+4. Add sources with `prompts/01-archivist.md`.
+5. Stop if Indigenous cultural heritage enters the scope.

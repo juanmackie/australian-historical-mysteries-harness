@@ -1,0 +1,63 @@
+{
+  "case_id": "000-synthetic-test-case",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "candidate_decimals": 2,
+    "model_decimals": 2
+  },
+  "reference": {
+    "name": "Cape Fictitious (fictional)",
+    "lat": -33.0,
+    "lon": 151.0
+  },
+  "observation": {
+    "date": "1911-06-14",
+    "bearing_deg": 245.0,
+    "bearing_type": "magnetic",
+    "bearing_uncertainty_deg": 5.0,
+    "distance_nm": 18.0,
+    "distance_uncertainty_km": 0.926
+  },
+  "declination": {
+    "value_deg": 8.5,
+    "uncertainty_deg": 0.5,
+    "source": "SYNTHETIC almanac note (fictional)",
+    "date": "1911-06-14",
+    "place": "Cape Fictitious (fictional)"
+  },
+  "evidence_profile": {
+    "event_date": "1911-06-14",
+    "vessel_type": "barque",
+    "length_m": 45.0,
+    "tonnage": 900.0,
+    "cargo_terms": ["wool"],
+    "materials": ["copper"]
+  },
+  "scoring_weights": {
+    "distance": 40.0,
+    "date": 20.0,
+    "type_size": 20.0,
+    "cargo": 10.0,
+    "contradiction_scale": 30.0,
+    "distance_scale_km": 15.0,
+    "date_tolerance_years": 2.0,
+    "date_scale_years": 5.0,
+    "postdate_allowance_years": 0.5,
+    "size_scale": 0.35,
+    "search_radius_km": 50.0
+  },
+  "drift": {
+    "start_time": "1911-06-14T04:00:00",
+    "duration_hours": 12,
+    "start_uncertainty_km": 5.0,
+    "environment_csv": "inputs/environment.csv",
+    "uncertainty_radius_km": 8.0,
+    "parameters": {
+      "leeway_fraction": 0.03,
+      "wind_factor": 1.0,
+      "current_factor": 1.0,
+      "object_label": "SYNTHETIC floating debris"
+    }
+  }
+}
