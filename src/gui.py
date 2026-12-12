@@ -96,13 +96,16 @@ def _factory_fields(
     result = ranked.get(case_name)
     if result is None:
         return dict(_UNRANKED)
+    # Excluded wins first: even a synthetic excluded case needs a human
+    # decision (that is the point of exclusion); the synthetic exemption
+    # only applies to the level rule below.
     needs_human = (
         result.excluded
         or (result.level >= 4 and not synthetic)
         or result.axes.get("ethics_risk", 0.0) >= ETHICS_EXCLUSION_THRESHOLD
     )
     return {
-        "priority": result.priority,
+        "priority": round(result.priority, 6),
         "excluded": result.excluded,
         "level": result.level,
         "needs_human": needs_human,

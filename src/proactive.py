@@ -49,7 +49,7 @@ When ``ledger_path`` is given, every iteration appends one JSON line
 (flushed and fsynced, parent directories created)::
 
     {"ts", "case_id", "iteration", "maturity_before", "maturity_after",
-     "stages", "progress", "ran", "stop_reason"}
+     "stages", "stage_details", "progress", "ran", "stop_reason"}
 
 ``stop_reason`` is null unless the iteration terminated the loop. A stop
 before iteration N (kill switch, exhausted budget, ``max_iterations``
@@ -59,7 +59,9 @@ so the ledger always ends with the reason for the stop.
 
 Solver seam
 -----------
-``solver(case_dir) -> dict[str, str]`` and ``assessor(case_dir) -> object``
+``solver(case_dir) -> dict[str, str]`` (or ``(stages, stage_details)``
+tuple, whose details dict is ledgered as ``stage_details``) and
+``assessor(case_dir) -> object``
 with a ``.level`` attribute are injectable. Future agent-role stages
 (Archivist, Mapper, Sceptic) become solver stages without changing this
 loop. The default assessor is :func:`src.maturity.assess_case`; the default
@@ -108,6 +110,7 @@ class IterationRecord:
     maturity_before: int
     maturity_after: int
     stages: dict[str, str] = field(default_factory=dict)
+    stage_details: dict[str, str] = field(default_factory=dict)
     progress: bool = False
     stop_reason: str | None = None
     ran: bool = True
@@ -139,6 +142,7 @@ def _append_ledger(ledger_path: Path, case_id: str, record: IterationRecord) -> 
         "maturity_before": record.maturity_before,
         "maturity_after": record.maturity_after,
         "stages": record.stages,
+        "stage_details": record.stage_details,
         "progress": record.progress,
         "ran": record.ran,
         "stop_reason": record.stop_reason,
@@ -183,7 +187,7 @@ def _run_stage(argv: list[str], cwd: Path, timeout: float | None = None) -> str:
 
 def _deterministic_solver(
     case_dir: str | Path, cwd: str | Path = ROOT, timeout: float | None = None
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict[str, str]]:
     """Default solver: the deterministic stages available in v1.
 
     ``validate`` checks the source table, ``run`` executes the type
@@ -213,14 +217,17 @@ def _deterministic_solver(
     quote_report = verify_case_quotes(case_path)
     stages["quotes"] = "pass" if quote_report.ok else "fail"
 
+    details: dict[str, str] = {}
     for name in DEFAULT_ADVISORY_STAGES:
         try:
-            result, _detail = ADVISORY_STAGES[name](case_path)
-        except Exception:  # noqa: BLE001 - advisory stages never crash the solver
+            result, detail = ADVISORY_STAGES[name](case_path)
+        except Exception as error:  # noqa: BLE001 - advisory stages never crash the solver
             stages[name] = "error"
+            details[name] = str(error)[:300]
         else:
             stages[name] = result
-    return stages
+            details[name] = detail
+    return stages, details
 
 
 def _stall_key(stages: dict[str, str]) -> dict[str, str]:
@@ -231,7 +238,7 @@ def _stall_key(stages: dict[str, str]) -> dict[str, str]:
     }
 
 
-def _call_solver(solver, case_path: Path, timeout_supplier) -> dict[str, str]:
+def _call_solver(solver, case_path: Path, timeout_supplier):
     """Call the injected solver, passing budget timeout only if it accepts it.
 
     The default (``solver=None``) deterministic solver receives the
@@ -312,11 +319,16 @@ def proactive_solve(
         iterations += 1
         before = level
         solver_failed = False
+        stage_details: dict[str, str] = {}
         def _timeout_supplier() -> float:
             return max(budget_seconds - (monotonic() - started), 0.1)
 
         try:
-            stages = dict(_call_solver(solver, case_path, _timeout_supplier))
+            raw_result = _call_solver(solver, case_path, _timeout_supplier)
+            if isinstance(raw_result, tuple):
+                stages, stage_details = dict(raw_result[0]), dict(raw_result[1])
+            else:
+                stages = dict(raw_result)
         except Exception as error:  # noqa: BLE001 - recorded, never fatal
             stages = {"error": str(error)}
             solver_failed = True
@@ -333,6 +345,7 @@ def proactive_solve(
                         maturity_before=before,
                         maturity_after=before,
                         stages={**stages, "error": str(error)},
+                        stage_details=stage_details,
                         progress=False,
                         stop_reason=ASSESSOR_ERROR,
                     ),
@@ -375,6 +388,7 @@ def proactive_solve(
                     maturity_before=before,
                     maturity_after=level,
                     stages=stages,
+                    stage_details=stage_details,
                     progress=progress,
                     stop_reason=iteration_stop,
                 ),

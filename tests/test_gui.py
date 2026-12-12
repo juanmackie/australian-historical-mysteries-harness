@@ -22,6 +22,7 @@ from src.gui import (  # noqa: E402
     resolve_case,
     run_action,
 )
+from src.triage import TriageResult  # noqa: E402
 
 
 class CaseResolutionTests(unittest.TestCase):
@@ -48,6 +49,31 @@ class CaseResolutionTests(unittest.TestCase):
 
 class FactoryBoardTests(unittest.TestCase):
     """The case list exposes read-only factory queue fields."""
+
+    def test_factory_fields_excluded_synthetic_needs_human(self):
+        # Exclusion wins over the synthetic-L4 exemption: an excluded
+        # case needs a human decision whatever its synthetic flag.
+        result = TriageResult(
+            case_id="x-synth",
+            priority=0.0,
+            excluded=True,
+            exclusion_reasons=("no_falsifier",),
+            axes={"ethics_risk": 0.0},
+            level=4,
+        )
+        fields = _factory_fields("x-synth", True, {"x-synth": result})
+        self.assertTrue(fields["needs_human"])
+        result = TriageResult(
+            case_id="y-synth",
+            priority=0.123456789,
+            excluded=False,
+            exclusion_reasons=(),
+            axes={"ethics_risk": 0.0},
+            level=4,
+        )
+        fields = _factory_fields("y-synth", True, {"y-synth": result})
+        self.assertFalse(fields["needs_human"])
+        self.assertEqual(fields["priority"], 0.123457)
 
     def test_factory_fields_for_representative_cases(self):
         cases = {item["name"]: item for item in list_cases()}

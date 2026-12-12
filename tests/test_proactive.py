@@ -39,6 +39,7 @@ LEDGER_KEYS = {
     "maturity_before",
     "maturity_after",
     "stages",
+    "stage_details",
     "progress",
     "ran",
     "stop_reason",
@@ -231,6 +232,38 @@ class ProactiveIntegrationTest(unittest.TestCase):
         self.assertIsNotNone(seen["timeout"])
         self.assertGreater(seen["timeout"], 0)
         self.assertLessEqual(seen["timeout"], 60)
+
+    def test_warn_advisory_does_not_block_target_and_details_ledger(self):
+        # A warn advisory (tuple-returning solver) still allows success,
+        # and its detail text is persisted in the ledger event.
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger.jsonl"
+
+            def solver(case_dir):
+                return (
+                    {**PASSING_STAGES, "reprints": "warn"},
+                    {"reprints": "1 reprint group(s): SRC-A/SRC-B"},
+                )
+
+            result = proactive_solve(
+                Path("unused"),
+                60,
+                solver=solver,
+                assessor=_assessor(4),
+                monotonic=lambda: 0.0,
+                ledger_path=ledger,
+            )
+            self.assertTrue(result.success)
+            events = [
+                json.loads(line)
+                for line in ledger.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(events[0]["stages"]["reprints"], "warn")
+            self.assertEqual(
+                events[0]["stage_details"]["reprints"],
+                "1 reprint group(s): SRC-A/SRC-B",
+            )
 
     def test_real_fixture_reaches_l4_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:

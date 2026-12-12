@@ -57,11 +57,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from src.claim_lint import scan_case
+from src.claim_lint import scan_file
 from src.harvest import load_harvest_csv
 from src.identity_sweep import find_identity_pairs, sweep_summary
 from src.reprint_detector import DEFAULT_THRESHOLD, find_reprint_groups
-from src.source_table import load_sources
+from src.source_table import ValidationReport, load_sources
 
 STAGE_RESULTS = ("pass", "warn", "fail", "skipped")
 
@@ -95,10 +95,13 @@ def reprint_stage(
     path = Path(case_dir) / "sources.csv"
     if not path.is_file():
         return ("skipped", "no sources.csv")
+    report = ValidationReport()
     try:
-        rows = load_sources(path)
+        rows = load_sources(path, report)
     except (OSError, csv.Error, UnicodeDecodeError) as error:
         return ("fail", _truncate(f"cannot read sources.csv: {error}"))
+    if report.errors:
+        return ("fail", _truncate(f"sources.csv invalid: {report.errors[0]}"))
     groups = find_reprint_groups(rows, threshold=threshold)
     if not groups:
         return ("pass", "no reprint groups")
@@ -109,26 +112,41 @@ def reprint_stage(
 def sceptic_stage(case_dir: str | Path) -> tuple[str, str]:
     """Advisory adversarial check v1: claim-language lint on the case prose.
 
-    Scans ``*.md`` files directly under ``case_dir`` with
-    :func:`src.claim_lint.scan_case`. Findings give
+    Scans ``*.md`` files directly under ``case_dir`` one file at a time
+    with :func:`src.claim_lint.scan_file`, so findings in readable files
+    survive an unreadable sibling. Findings give
     ``("warn", "<n> claim-language finding(s): path:line [label]; ...")``;
     no findings give ``("pass", "no claim-language findings")``. An
-    unreadable markdown file is ``("fail", ...)``.
+    unreadable file with findings elsewhere is ``warn`` (named in the
+    detail); with no findings it is ``("fail", ...)``.
 
     This is a deterministic lint, not the Sceptic agent: it checks for
     completed-discovery claims, not the whole adversarial review.
     """
-    try:
-        findings = scan_case(case_dir)
-    except (OSError, UnicodeDecodeError) as error:
-        return ("fail", _truncate(f"cannot scan case markdown: {error}"))
-    if not findings:
-        return ("pass", "no claim-language findings")
-    detail = "; ".join(
-        f"{finding.source_name}:{finding.line_number} [{finding.label}]"
-        for finding in findings
-    )
-    return ("warn", _truncate(f"{len(findings)} claim-language finding(s): {detail}"))
+    findings = []
+    unreadable: list[str] = []
+    for md_path in sorted(Path(case_dir).glob("*.md")):
+        try:
+            findings.extend(scan_file(md_path))
+        except (OSError, UnicodeDecodeError):
+            unreadable.append(md_path.name)
+    if findings:
+        detail = "; ".join(
+            f"{finding.source_name}:{finding.line_number} [{finding.label}]"
+            for finding in findings
+        )
+        if unreadable:
+            detail += f"; unreadable: {', '.join(unreadable)}"
+        return (
+            "warn",
+            _truncate(f"{len(findings)} claim-language finding(s): {detail}"),
+        )
+    if unreadable:
+        return (
+            "fail",
+            _truncate(f"cannot scan case markdown: {', '.join(unreadable)}"),
+        )
+    return ("pass", "no claim-language findings")
 
 
 def _register_specs(
@@ -142,7 +160,7 @@ def _register_specs(
     if register_inputs is not None:
         specs: Any = list(register_inputs)
         if not specs:
-            return (None, ("fail", "register_inputs is empty"))
+            return (None, ("skipped", "no registers configured"))
         return (specs, None)
     config_path = case_dir / "case-config.json"
     if not config_path.is_file():
@@ -202,9 +220,15 @@ def identity_stage(
             return ("fail", f"registers[{index}].source must be a non-empty string")
         if not isinstance(id_prefix, str):
             return ("fail", f"registers[{index}].id_prefix must be a string")
+        resolved = (case_path / path.strip()).resolve()
+        if not resolved.is_relative_to(case_path.resolve()):
+            return (
+                "fail",
+                f"registers[{index}].path escapes case directory: {path.strip()}",
+            )
         try:
             harvested = load_harvest_csv(
-                case_path / path.strip(), source.strip(), id_prefix=id_prefix
+                resolved, source.strip(), id_prefix=id_prefix
             )
         except (OSError, csv.Error, UnicodeDecodeError) as error:
             return (

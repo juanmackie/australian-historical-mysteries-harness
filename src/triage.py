@@ -214,11 +214,17 @@ def rank_cases(cases_dir: str | Path) -> list[TriageResult]:
     base = Path(cases_dir)
     if not base.is_dir():
         return []
-    results = [
-        triage_case(child)
-        for child in base.iterdir()
-        if child.is_dir()
-    ]
+    results = []
+    for child in sorted(base.iterdir(), key=lambda item: item.name):
+        if not child.is_dir() or child.name.startswith("."):
+            continue
+        try:
+            results.append(triage_case(child))
+        except (ValueError, OSError):
+            # Per-case isolation: a case removed mid-scan or with an
+            # unreadable file must not break ranking for every other
+            # case (callers such as the GUI surface it as unranked).
+            continue
     return sorted(
         results,
         key=lambda item: (item.excluded, item.level, -item.priority, item.case_id),
