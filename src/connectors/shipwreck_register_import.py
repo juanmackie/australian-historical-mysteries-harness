@@ -1,7 +1,8 @@
 """Import shipwreck-register CSVs into the candidates.csv schema.
 
-Sources this is designed for: the Australian National Maritime Museum
-shipwreck register and state heritage registers (NSW, Victoria, Western
+Sources this is designed for: the Australasian Underwater Cultural Heritage
+Database (AUCHD, the national register), Australian National Maritime Museum
+collection records, and state heritage registers (NSW, Victoria, Western
 Australia, Queensland, South Australia, Tasmania). The importer is a manual
 tool: download the register yourself, keep the raw file under ``raw/`` or
 ``cache/`` (gitignored), and record its provenance in sources.csv.

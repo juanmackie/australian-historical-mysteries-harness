@@ -22,7 +22,8 @@ methods and names the sources below.
 ## Australian data sources (not bundled)
 
 These are the sources a real case would use. No data from them is included in
-this repository.
+this repository. The verified entry points are catalogued with URLs and access
+notes in `references/australian-source-register.md`.
 
 - **Trove**, National Library of Australia: <https://trove.nla.gov.au/>.
   Digitised newspapers and archives. API key required for programmatic access.

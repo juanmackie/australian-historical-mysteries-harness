@@ -76,6 +76,8 @@ Open it in a browser.
     verify.py                 re-run Case 000, compare outputs, check sources/redaction
   references/
     upstream-audit.md         Vetamore, historical-findings-r1, X profile
+    australian-source-register.md  verified Australian archives, registers and data sources
+    australian-source-register.csv  the same register in machine-readable form
   prompts/
     01-archivist.md           evidence -> sources.csv
     02-mapper.md              uncertainty maps and redacted exports
@@ -165,7 +167,10 @@ The `prompts/01-archivist.md` prompt gives the full procedure.
 
 ## How to add candidates from an Australian register
 
-1. Download the register export yourself. Keep it under `raw/` (gitignored).
+1. Download the register export yourself. The national starting point is the
+   Australasian Underwater Cultural Heritage Database (AUCHD); state registers
+   are listed in `references/australian-source-register.md`. Keep the export
+   under `raw/` (gitignored).
 2. Inspect its columns. Do not guess a latitude sign or a unit.
 3. Run the importer:
 
