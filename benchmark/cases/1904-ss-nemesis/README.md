@@ -194,3 +194,60 @@ Fetched this session but **not** used as rows:
   and `tests/test_benchmark.py` (digit-dot-digit pattern): no matches.
 - Full test suite: `python -m unittest discover -s tests`, all passing
   (exact count in that run's own output).
+
+## Measurement: not measurable at v1
+
+Status: **no `model-input.json` is added.** No v1 measurement entry
+exists for this case, and none is forced.
+
+### Missing ingredient
+
+- **No bearing and distance statement.** No row gives a reference
+  point, a bearing and a distance to the vessel, so the
+  `bearing_distance` model has no observation to read.
+- **No route statement that one segment can represent.** The rows
+  give the voyage (Newcastle to Melbourne) and the last sighting (off
+  Wollongong), but no position, course, speed or leg. A steamship on
+  this voyage followed the coast. One straight segment between the
+  ports cuts inland and would measure the difference between a
+  great-circle model and a coastal track, not the evidence.
+- The label is not the blocker: "near Port Kembla/Wollongong" is a
+  coarse public locality that could be reduced to a coastal point with
+  a documented tolerance.
+
+### Why the candidate corridors are not meaningful measurements
+
+Public geography, using 2-dp coordinates from
+<https://en.wikipedia.org/wiki/Newcastle,_New_South_Wales>,
+<https://en.wikipedia.org/wiki/Wollongong> and
+<https://en.wikipedia.org/wiki/Port_Kembla,_New_South_Wales>:
+
+- Newcastle to Wollongong, the known leg, is about 185 km. The Port
+  Kembla label point is about 6 km beyond Wollongong, so any corridor
+  wider than the sighting uncertainty covers it.
+- Wollongong to Port Hacking, the "turned or driven back towards
+  Sydney" reading in SRC-NM01, is about 46 km, and the label point is
+  again about 6 km from the Wollongong end.
+- Newcastle to Melbourne is about 820 km as a straight segment, and
+  the label point is about 79 km from it. The 75 km corridor and 50 km
+  tolerance already used for Southern Cloud would cover that too. A
+  narrower width would only be chosen after seeing the miss.
+
+Every candidate is either trivially covered or an artefact of the
+straight-line model. None discriminates between the case hypotheses.
+
+### What would make it measurable at v2
+
+- A pre-cutoff record with a bearing and distance from a named point,
+  or a course, speed and time for the last leg.
+- A multi-waypoint coastal route. The current corridor model supports
+  one segment only.
+
+### Verification
+
+- `python -m src.benchmark --measure`: this case is
+  `measured=false`, `reason="no model-input.json"`, and the
+  `covered`, `miss_km`, `radius_km` and `predicted_centre` fields are
+  null.
+- `tests/test_benchmark.py` asserts this state explicitly.
+- No decimal coordinates are added to this directory.

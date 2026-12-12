@@ -146,3 +146,59 @@ Fetched or attempted this session but not used as rows:
 - Decimal-coordinate scan over this directory (grep for a digit, a
   literal dot, and a digit): no matches. Times of day from the sources
   are therefore not reproduced anywhere in this directory.
+
+## Measurement: not measurable at v1
+
+Status: **no `model-input.json` is added.** No v1 measurement entry
+exists for this case, and none is forced.
+
+### Missing ingredient
+
+- **No bearing and distance statement.** No row gives a reference
+  point, a bearing and a distance to the submarine, so the
+  `bearing_distance` model has no observation to read.
+- **No route statement with endpoints.** SRC-AE04 gives a patrol
+  order ("east of Cape Gazelle") and SRC-AE06 a return sighting
+  ("returning from patrol duty"), but no course, speed, leg or
+  turning point. The `route_corridor` model needs a segment. Only the
+  Rabaul to Cape Gazelle transit is directly implied, and that is not
+  the ordered patrol ground.
+- The label is not the blocker: "off the Duke of York Islands" is a
+  coarse public locality that could be reduced to an island coordinate
+  with a documented tolerance. There is simply no observation model to
+  compare it with.
+
+### Why the nearest corridor reading is not a meaningful measurement
+
+Public geography, using 2-dp coordinates from
+<https://en.wikipedia.org/wiki/Rabaul>,
+<https://en.wikipedia.org/wiki/Cape_Gazelle> and
+<https://en.wikipedia.org/wiki/Duke_of_York_Islands>, gives a Rabaul
+to Cape Gazelle segment of about 28 km. The Duke of York Islands point
+is about 19 km beyond Cape Gazelle, on the patrol side. The corridor
+half-widths the rows justify are much larger:
+
+- SRC-AE03 records a 1914 search of "30 miles" of neighbouring
+  waters, about 48 km; and
+- the whole Rabaul to Duke of York span is about 31 km.
+
+Any of these widths covers the label by construction, so the result
+would restate the width assumption rather than test the evidence.
+Narrowing the width until the result changes would be tuning on the
+label, which this case forbids.
+
+### What would make it measurable at v2
+
+- A pre-cutoff record with a bearing and distance from a named point,
+  or a course, speed and time for the patrol or return leg.
+- A sourced patrol-area polygon. The current corridor model supports
+  one segment only.
+
+### Verification
+
+- `python -m src.benchmark --measure`: this case is
+  `measured=false`, `reason="no model-input.json"`, and the
+  `covered`, `miss_km`, `radius_km` and `predicted_centre` fields are
+  null.
+- `tests/test_benchmark.py` asserts this state explicitly.
+- No decimal coordinates are added to this directory.

@@ -376,6 +376,28 @@ class MeasurementReportTests(unittest.TestCase):
         self.assertEqual(iron["label_tolerance_km"], 30.0)
         self.assertEqual(iron["closest_point"], iron["predicted_centre"])
 
+    def test_real_ae1_and_nemesis_are_not_measured(self):
+        # Both cases are documented as not measurable at v1: no
+        # bearing-distance observation and no route statement that one
+        # corridor segment can represent (see each case README). This
+        # test locks that finding in, so a future model input must be a
+        # deliberate change that updates it.
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entries = {entry["case_id"]: entry for entry in report["entries"]}
+        for case_id in ("1914-hmas-ae1", "1904-ss-nemesis"):
+            with self.subTest(case_id=case_id):
+                entry = entries[case_id]
+                self.assertFalse(entry["measured"])
+                self.assertEqual(entry["reason"], "no model-input.json")
+                self.assertIsNone(entry["covered"])
+                self.assertIsNone(entry["miss_km"])
+                self.assertIsNone(entry["radius_km"])
+                self.assertIsNone(entry["predicted_centre"])
+                self.assertNotIn("model", entry)
+                self.assertFalse(
+                    (CASES_DIR / case_id / "model-input.json").exists()
+                )
+
     def test_missing_model_input_is_not_measured(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest, cases_dir = self._write_fixture(tmp, None)
