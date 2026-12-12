@@ -103,9 +103,14 @@ python -m src.orchestrator --cases-dir cases --ledger runs/factory.jsonl \
   sibling of the queue ledger, one JSON line per iteration (same schema as
   the standalone proactive ledger).
 - Result mapping: a solve that reaches the target records `run` = `pass`;
-  every other stop (`budget_exhausted`, `stalled`, `max_iterations`,
-  `assessor_error`) records `run` = `fail` with the proactive stop reason.
-  The CLI exit code is unchanged: a proactive `fail` counts as a failed run.
+  every other stop (`budget_exhausted` with iterations run, `stalled`,
+  `max_iterations`, `assessor_error`) records `run` = `fail` with the
+  proactive stop reason. The CLI exit code is unchanged: a proactive
+  `fail` counts as a failed run. One exception: a zero-iteration
+  `budget_exhausted` stop (queue budget drained mid-case) is a queue
+  budget stop, not a run failure — `run` stays `not_run`, a global
+  `budget_exhausted` event is ledgered, and `stopped_reason` is
+  `budget_exhausted`.
 - Kill switch: when proactive stops on the kill switch, the case result is
   recorded with its provenance and the queue stops with `stopped_reason` =
   `kill_switch` (CLI exit 3) without running the remaining stages.

@@ -13,6 +13,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -40,6 +42,16 @@ def _hash_tree(root):
                 path.read_bytes()
             ).hexdigest()
     return hashes
+
+
+def _single_case_dir(tmp, name="001-pilot-template"):
+    cases_dir = Path(tmp) / "cases"
+    shutil.copytree(
+        CASES / name,
+        cases_dir / name,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return cases_dir
 
 
 class RunQueueTest(unittest.TestCase):
@@ -117,6 +129,60 @@ class RunQueueTest(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["stage"], "budget_exhausted")
             self.assertIsNone(events[0]["case_id"])
+
+    def test_proactive_kill_switch_records_global_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_dir = _single_case_dir(tmp)
+            ledger = Path(tmp) / "ledger.jsonl"
+            stop = Path(tmp) / "STOP"
+
+            def fake_proactive(case_dir, budget, **kwargs):
+                stop.write_text("stop\n", encoding="utf-8")
+                return SimpleNamespace(
+                    success=False, stop_reason="kill_switch",
+                    iterations=1, final_level=1,
+                )
+
+            with mock.patch("src.orchestrator.proactive_solve", fake_proactive):
+                summary = run_queue(
+                    cases_dir, ledger, kill_switch_path=stop,
+                    proactive_budget_seconds=60,
+                )
+            self.assertEqual(summary["stopped_reason"], "kill_switch")
+            entry = summary["results"][0]
+            self.assertEqual(entry["stages"]["run"], "fail")
+            self.assertEqual(entry["stages"]["verify"], "not_run")
+            events = read_ledger(ledger)
+            self.assertTrue(any(
+                e["case_id"] is None and e["stage"] == "kill_switch"
+                for e in events
+            ), events)
+
+    def test_proactive_zero_iteration_budget_is_queue_stop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_dir = _single_case_dir(tmp)
+            ledger = Path(tmp) / "ledger.jsonl"
+
+            def fake_proactive(case_dir, budget, **kwargs):
+                return SimpleNamespace(
+                    success=False, stop_reason="budget_exhausted",
+                    iterations=0, final_level=1,
+                )
+
+            with mock.patch("src.orchestrator.proactive_solve", fake_proactive):
+                summary = run_queue(
+                    cases_dir, ledger, kill_switch_path=Path(tmp) / "STOP",
+                    proactive_budget_seconds=60,
+                )
+            self.assertEqual(summary["stopped_reason"], "budget_exhausted")
+            entry = summary["results"][0]
+            self.assertEqual(entry["stages"]["run"], "not_run")
+            self.assertEqual(entry["stages"]["verify"], "not_run")
+            events = read_ledger(ledger)
+            self.assertTrue(any(
+                e["case_id"] is None and e["stage"] == "budget_exhausted"
+                for e in events
+            ), events)
 
     def test_missing_cases_dir_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

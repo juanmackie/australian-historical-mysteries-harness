@@ -5,12 +5,12 @@ pre-cutoff facts carried by the rows in `sources.csv`. Each states a
 falsifier before any benchmark run. Held-out label material is kept in
 `README.md` only and is not used in these statements.
 
-## H-001 · Navigator's dead-reckoning track first
+## H-001 · Dead-reckoning track first
 
 - **hypothesis_id:** H-001
 - **statement:** On pre-cutoff evidence alone, a first search
-  priority would follow the dead-reckoning track of 2nd Mate Gordon
-  Rippon, because the search director's pre-discovery diary placed a
+  priority would follow the dead-reckoning track centred on Gordon
+  Rippon's position, because the search director's pre-discovery diary placed a
   promising sonar target within a high-probability area centred on
   that position [S:SRC-CT03], and the 1943 catalogue framing gives a
   coastal-light bearing for the loss position [S:SRC-CT02].
@@ -23,7 +23,7 @@ falsifier before any benchmark run. Held-out label material is kept in
   settled by the rows.
 - **physical_requirements:** A ship hit at night and sunk within
   three minutes [S:SRC-CT05] limits post-sinking movement of the
-  wreck, so a navigator-based prior is physically reasonable; the
+  wreck, so a dead-reckoning prior is physically reasonable; the
   survivors' rafts, not the wreck, account for the 35 to 36 hour
   waits [S:SRC-CT01] [S:SRC-CT05].
 - **test_that_could_falsify_it:** A pre-cutoff navigation record

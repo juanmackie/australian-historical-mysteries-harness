@@ -80,8 +80,9 @@ claim.
 ## Limits
 
 - Desk benchmark material only. No site access follows from this
-  case, and no position is stated more precisely than the coarse
-  localities in the rows above.
+  case, and no coordinates or depth figures are recorded; SRC-CT02's
+  bearing-and-distance wording is reproduced as a coarse locality
+  framing, not a fix.
 - Six of the seven rows are provisional modern pages. Only one row is
   a dated pre-cutoff publication [S:SRC-CT04]. No 1943 primary
   record and no Trove newspaper row is included; Trove fetches

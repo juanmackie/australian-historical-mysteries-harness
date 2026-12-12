@@ -43,7 +43,9 @@ Label sources, for human confirmation of identifier kind:
 - Queensland Historical Atlas, Shipwrecks as graves:
   https://www.qhatlas.com.au/content/shipwrecks-graves
 
-No precise position, depth figure, or site-condition detail is
+No coordinates or depth figure is recorded (SRC-CT02's bearing-and-
+distance wording is a coarse locality framing, not a fix); no
+site-condition detail is
 recorded in this case directory. The seed note in
 `benchmark/retrodiction-seeds.md` (seed 3) records the same limits.
 
@@ -177,5 +179,5 @@ Fetched or attempted this session but **not** used as rows:
   `provisional_rows=6`, `dated_rows=1`, `freeze_check_rows=6`.
 - Decimal-coordinate scan over this directory, `benchmark/manifest.json`
   and `tests/test_benchmark.py` (digit-dot-digit pattern): no matches.
-- Full test suite: `python -m unittest discover -s tests`, 322 tests,
-  OK.
+- Full test suite: `python -m unittest discover -s tests`, all passing
+  (exact count in that run's own output).

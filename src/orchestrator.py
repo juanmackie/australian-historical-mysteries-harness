@@ -71,7 +71,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.maturity import assess_case
-from src.proactive import KILL_SWITCH as PROACTIVE_KILL_SWITCH, proactive_solve
+from src.proactive import (
+    BUDGET_EXHAUSTED as PROACTIVE_BUDGET_EXHAUSTED,
+    KILL_SWITCH as PROACTIVE_KILL_SWITCH,
+    proactive_solve,
+)
 from src.source_table import validate_case
 from src.triage import case_type, rank_cases
 from src.types import RUNNERS
@@ -253,6 +257,16 @@ def run_queue(
                 remaining = max(
                     budget_seconds - (time.monotonic() - started), 0.0
                 )
+                if remaining <= 0:
+                    _append_ledger(
+                        ledger,
+                        None,
+                        "budget_exhausted",
+                        "stop",
+                        f"queue budget exhausted before run stage for {case_id}",
+                    )
+                    summary["stopped_reason"] = "budget_exhausted"
+                    return summary
                 case_budget = min(case_budget, remaining)
             try:
                 proactive = proactive_solve(
@@ -275,7 +289,31 @@ def run_queue(
                         f"iterations={proactive.iterations} final={level}"
                     )
                     _append_ledger(ledger, case_id, "run", "pass", detail)
+                elif (
+                    proactive.stop_reason == PROACTIVE_BUDGET_EXHAUSTED
+                    and proactive.iterations == 0
+                ):
+                    # Queue budget drained mid-case: a budget stop, not a
+                    # run failure. Leave run/verify/maturity_after not_run.
+                    _append_ledger(
+                        ledger,
+                        None,
+                        "budget_exhausted",
+                        "stop",
+                        f"queue budget exhausted during {case_id} "
+                        "(proactive iterations=0)",
+                    )
+                    summary["stopped_reason"] = "budget_exhausted"
+                    return summary
                 elif proactive.stop_reason == PROACTIVE_KILL_SWITCH:
+                    if kill_switch_path is not None:
+                        _append_ledger(
+                            ledger,
+                            None,
+                            "kill_switch",
+                            "active",
+                            f"kill switch: {kill_switch_path}",
+                        )
                     stages["run"] = "fail"
                     detail = (
                         f"proactive kill_switch "
