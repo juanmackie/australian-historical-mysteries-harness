@@ -10,9 +10,10 @@ phrasing so a human (or CI) can reject it before it ships.
 Patterns (small, explicit, case-insensitive; see ``PATTERNS``):
     identified-the-object    identified + optional article + object noun
     object-passive-discovery object noun + was/is/has been ... +
-                             identified/located/found
+                             identified/located/found/discovered
     located-the-object       located + optional article + object noun
     found-the-object         found + optional article + object noun
+    discovered-the-object    discovered + optional article + object noun
     we-solved                we (+ have/had) solved
     case-solved              case is/was/has been solved
     solved-the-mystery       solved + the mystery
@@ -25,10 +26,13 @@ Deliberately NOT flagged (narrowness is the point):
 * Bare innocent uses with no object noun directly governed by the
   verb, e.g. a letter turning up in an archive, or a record being
   held by a library catalogue. ``found``/``located`` alone never flag.
-* Negated claims: suppression when a negation token (no, not, never,
-  or an ``n't`` contraction) appears within the six words preceding
-  the match. This covers README-style disclaimers such as a real
-  wreck never having been confirmed by this repository.
+* Directly negated claims only: suppression when ``not``/``never``/
+  an ``n't`` contraction directly precedes the match (at most one
+  word between), or a ``no ... has been <verb>`` phrase covers the
+  match. An unrelated earlier negation does not suppress, so a
+  confident claim with unrelated earlier words still flags. This
+  covers README-style disclaimers such as a real wreck never
+  having been confirmed by this repository.
 * Blockquoted lines (stripped line starts with ``>``): quoted source
   speech is attributed evidence, not an agent claim.
 
@@ -58,12 +62,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _MAX_SNIPPET = 200
-_NEGATION_WINDOW = 6
-_NEGATION_TOKENS = frozenset({"no", "not", "never", "cannot", "cant", "can't"})
+_DIRECT_NEGATION_RE = re.compile(r"(?:\bnot\b|\bnever\b|\w+n't)(?:\s+[a-z']+)?$")
+_NO_HAS_BEEN_RE = re.compile(
+    r"\bno\s+(?:\w+\s+){0,3}?(?:has|have|had)\s+been\s+"
+    r"(?:identified|located|found|discovered|solved)\b"
+)
 
 _OBJECT = r"(?:shipwreck|wreck|site|vessel|aircraft)"
 _ARTICLE = r"(?:(?:the|this|that)\s+)?"
-_AUX = r"(?:was|is|were|has\s+been|have\s+been|had\s+been)"
+_PASSIVE_AUX = (
+    r"(?:(?:was|is|were)\s+(?:now\s+)?"
+    r"|(?:has|have)\s+(?:now\s+)?been\s+"
+    r"|had\s+been\s+)"
+)
 _SOLVED_AUX = r"(?:is|was|has\s+been)"
 
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -74,7 +85,7 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "object-passive-discovery",
         re.compile(
-            r"\b" + _OBJECT + r"\s+" + _AUX + r"\s+(?:identified|located|found)\b",
+            r"\b" + _OBJECT + r"\s+" + _PASSIVE_AUX + r"(?:identified|located|found|discovered)\b",
             re.IGNORECASE,
         ),
     ),
@@ -85,6 +96,10 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "found-the-object",
         re.compile(r"\bfound\s+" + _ARTICLE + _OBJECT + r"\b", re.IGNORECASE),
+    ),
+    (
+        "discovered-the-object",
+        re.compile(r"\bdiscovered\s+" + _ARTICLE + _OBJECT + r"\b", re.IGNORECASE),
     ),
     (
         "we-solved",
@@ -134,12 +149,11 @@ class Finding:
         return f"{self.source_name}:{self.line_number}: [{self.pattern}] {self.snippet}"
 
 
-def _is_negated(line_lower: str, match_start: int) -> bool:
-    words = re.findall(r"[a-z']+", line_lower[:match_start])
-    for token in words[-_NEGATION_WINDOW:]:
-        if token in _NEGATION_TOKENS or token.endswith("n't"):
-            return True
-    return False
+def _is_negated(line_lower: str, match: re.Match[str]) -> bool:
+    prefix = line_lower[: match.start()].rstrip()
+    if _DIRECT_NEGATION_RE.search(prefix):
+        return True
+    return bool(_NO_HAS_BEEN_RE.search(line_lower[: match.end()]))
 
 
 def _snippet(line: str) -> str:
@@ -161,7 +175,7 @@ def scan_text(text: str, source_name: str = "") -> list[Finding]:
             match = pattern.search(line)
             if match is None:
                 continue
-            if _is_negated(line_lower, match.start()):
+            if _is_negated(line_lower, match):
                 continue
             findings.append(
                 Finding(
@@ -175,7 +189,8 @@ def scan_text(text: str, source_name: str = "") -> list[Finding]:
 
 
 def scan_file(path: str | Path) -> list[Finding]:
-    """Scan one UTF-8 file."""
+    """Scan one UTF-8 file. Raises OSError/UnicodeDecodeError; the CLI
+    reports those as exit 2 instead of a traceback."""
     path = Path(path)
     return scan_text(path.read_text(encoding="utf-8"), source_name=str(path))
 
@@ -212,7 +227,11 @@ def main(argv: list[str] | None = None) -> int:
         if not path.exists():
             print(f"claim_lint: no such path: {path}", file=sys.stderr)
             return 2
-        hits, count = _scan_path(path)
+        try:
+            hits, count = _scan_path(path)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"claim_lint: cannot read {path}: {exc}", file=sys.stderr)
+            return 2
         findings.extend(hits)
         files_scanned += count
 

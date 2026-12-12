@@ -163,13 +163,19 @@ def verify_quote(
 def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
     """Verify every quote in ``<case_dir>/sources.csv`` against its excerpt.
 
-    For each data row, the excerpt path is ``case_dir / url_or_reference``.
-    A row whose ``url_or_reference`` is empty, a remote URL, or otherwise
-    not an existing local file is a failure with
+    For each data row, the excerpt path is ``case_dir / url_or_reference``,
+    resolved and required to stay inside ``case_dir`` (a ``..`` or absolute
+    reference escaping the case is unverifiable). A row whose
+    ``url_or_reference`` is empty, a remote URL, escapes the case, or is
+    otherwise not an existing local file is a failure with
     ``"unverifiable: no local excerpt"`` — it is never silently passed,
     because provenance cannot be machine-checked without the excerpt.
-    Existing files are checked with :func:`verify_quote`, using the row's
-    ``file_hash_sha256`` when present.
+    Existing files are checked with :func:`verify_quote`. The row's
+    ``file_hash_sha256`` is REQUIRED here (unlike the direct
+    :func:`verify_quote` API): a blank hash is a failure
+    (``"missing file_hash_sha256"``), because the invariant is both the
+    substring check and hash equality. A ``sources.csv`` that is not
+    valid UTF-8 is reported as a failure, never raised.
 
     Header expectations are deliberately loose (columns are read by name
     with defaults); full schema validation stays in
@@ -200,8 +206,31 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         report.failures.append(check)
         return report
 
-    with sources_path.open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
+    try:
+        with sources_path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except UnicodeDecodeError as exc:
+        check = QuoteCheck(
+            source_id="",
+            ok=False,
+            errors=[f"sources.csv is not valid utf-8: {exc}"],
+            excerpt_path=None,
+        )
+        report.checks.append(check)
+        report.failures.append(check)
+        return report
+    except (csv.Error, OSError) as exc:
+        check = QuoteCheck(
+            source_id="",
+            ok=False,
+            errors=[f"sources.csv unreadable: {exc}"],
+            excerpt_path=None,
+        )
+        report.checks.append(check)
+        report.failures.append(check)
+        return report
+
+    base_resolved = base.resolve()
 
     for row in rows:
         values = [
@@ -215,15 +244,21 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         source_id = (row.get("source_id") or "").strip()
         quote = row.get("verbatim_quote") or ""
         reference = (row.get("url_or_reference") or "").strip()
-        expected = (row.get("file_hash_sha256") or "").strip() or None
+        expected_text = (row.get("file_hash_sha256") or "").strip()
+        expected = expected_text or None
 
         report.rows_checked += 1
-        local = base / reference if reference else None
-        if local is None or not local.is_file():
+        pre_errors = [] if expected_text else ["missing file_hash_sha256"]
+        local = (base / reference).resolve() if reference else None
+        if (
+            local is None
+            or not local.is_relative_to(base_resolved)
+            or not local.is_file()
+        ):
             check = QuoteCheck(
                 source_id=source_id,
                 ok=False,
-                errors=["unverifiable: no local excerpt"],
+                errors=pre_errors + ["unverifiable: no local excerpt"],
                 excerpt_path=reference or None,
             )
         else:
@@ -233,6 +268,9 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
                 expected_sha256=expected,
                 source_id=source_id,
             )
+            if pre_errors:
+                check.errors = pre_errors + check.errors
+                check.ok = False
         report.checks.append(check)
         if not check.ok:
             report.failures.append(check)

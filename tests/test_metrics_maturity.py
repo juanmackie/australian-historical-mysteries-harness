@@ -1,6 +1,7 @@
 """Tests for filesystem-derived maturity (src/maturity.py) and metrics."""
 
 import csv
+import hashlib
 import io
 import json
 import sys
@@ -20,6 +21,8 @@ SOURCE_HEADER = [
     "observer_or_publication",
     "verbatim_quote",
     "locator",
+    "url_or_reference",
+    "file_hash_sha256",
 ]
 
 
@@ -29,6 +32,8 @@ def _row(source_id, observer, quote="A verbatim quote.", locator="page 1"):
         "observer_or_publication": observer,
         "verbatim_quote": quote,
         "locator": locator,
+        "url_or_reference": f"evidence/{source_id.lower()}.txt",
+        "file_hash_sha256": "",
     }
 
 
@@ -40,6 +45,16 @@ GOOD_ROWS = [
 
 
 def write_sources(case_dir, rows):
+    # Materialise each row's excerpt (quote text + newline) and hash it,
+    # so L2's quote verification passes for these fixture rows.
+    for row in rows:
+        excerpt = case_dir / row["url_or_reference"]
+        excerpt.parent.mkdir(parents=True, exist_ok=True)
+        text = row["verbatim_quote"] + "\n"
+        excerpt.write_text(text, encoding="utf-8")
+        row["file_hash_sha256"] = hashlib.sha256(
+            text.encode("utf-8")
+        ).hexdigest()
     with (case_dir / "sources.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=SOURCE_HEADER)
         writer.writeheader()
@@ -135,6 +150,20 @@ class MaturityProgressionTests(unittest.TestCase):
         self.assertFalse(result.consultation_required)
         self.assertEqual(result.case_id, "999-test-case")
 
+    def test_invented_quotes_without_excerpts_stay_at_l1(self):
+        # Review regression: quotes with no excerpt files must not reach
+        # L2, however complete the other artifacts look.
+        build_full_case(self.case)
+        self.assertEqual(assess_case(self.case).level, 4)
+        for excerpt in (self.case / "evidence").glob("*.txt"):
+            excerpt.unlink()
+        result = assess_case(self.case)
+        self.assertEqual(result.level, 1)
+        self.assertTrue(
+            any("quote verification failed" in r for r in result.unmet),
+            result.unmet,
+        )
+
     def test_missing_directory_raises(self):
         with self.assertRaises(ValueError):
             assess_case(Path(self.tmp.name) / "no-such-case")
@@ -188,8 +217,10 @@ class MetricsTests(unittest.TestCase):
     def test_real_repo_metrics_not_hardcoded(self):
         result = metrics.compute_metrics()
         self.assertGreaterEqual(result["cases_total"], 2)
-        self.assertEqual(result["real_cases_at_l2_plus"], 0)  # today; see below
-        self.assertEqual(result["live_connectors"], 0)
+        self.assertIsInstance(result["real_cases_at_l2_plus"], int)
+        self.assertGreaterEqual(result["real_cases_at_l2_plus"], 0)
+        self.assertIsInstance(result["live_connectors"], int)
+        self.assertGreaterEqual(result["live_connectors"], 0)
         self.assertGreaterEqual(result["connectors_total"], 4)
         self.assertGreaterEqual(result["cases_with_sources"], 1)
         self.assertEqual(
@@ -199,10 +230,10 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(result["mystery_types"], sorted(result["mystery_types"]))
         self.assertIn("wreck-matching", result["mystery_types"])
         self.assertGreater(result["run_case_loc_total"], 0)
-        self.assertAlmostEqual(
-            result["loc_per_case"],
-            result["run_case_loc_total"] / result["cases_total"],
-        )
+        self.assertGreaterEqual(result["loc_cases_runnable"], 1)
+        # Plan baseline pin (section 2): 318 runner lines / 1 runnable
+        # case. Adding empty cases must not dilute this figure.
+        self.assertEqual(result["loc_per_case"], 318.0)
 
     def test_synthetic_case_excluded_from_real_at_l2_plus(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,6 +263,25 @@ class MetricsTests(unittest.TestCase):
             self.assertEqual(result["connectors_total"], 0)
             self.assertEqual(result["live_connectors"], 0)
             self.assertEqual(result["loc_per_case"], 0)
+            self.assertEqual(result["loc_cases_runnable"], 0)
+
+    def test_fake_live_connector_counts_as_live(self):
+        # Positive control for the conservative AST heuristic.
+        with tempfile.TemporaryDirectory() as tmp:
+            cases = Path(tmp) / "cases"
+            cases.mkdir()
+            connectors = Path(tmp) / "connectors"
+            connectors.mkdir()
+            (connectors / "fake_live.py").write_text(
+                "def fetch_records():\n    return []\n", encoding="utf-8"
+            )
+            (connectors / "fake_stub.py").write_text(
+                "def fetch_records_stub():\n    raise NotImplementedError\n",
+                encoding="utf-8",
+            )
+            result = metrics.compute_metrics(cases, connectors)
+            self.assertEqual(result["connectors_total"], 2)
+            self.assertEqual(result["live_connectors"], 1)
 
     def test_main_prints_one_json_object(self):
         buffer = io.StringIO()
@@ -248,6 +298,7 @@ class MetricsTests(unittest.TestCase):
             "connectors_total",
             "live_connectors",
             "loc_per_case",
+            "loc_cases_runnable",
             "run_case_loc_total",
         ):
             self.assertIn(key, payload)

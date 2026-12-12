@@ -19,8 +19,11 @@ Simplified v1 machine-checkable rules:
   capped at L0 and never advances past scoping.
 - L2 Sourced: at least 3 data rows in ``sources.csv``; at least 2
   distinct ``observer_or_publication`` values; non-empty
-  ``verbatim_quote`` and ``locator`` on every row. The distinct-count
-  is a v1 independence proxy only. Syndication detection is P2 work.
+  ``verbatim_quote`` and ``locator`` on every row; AND every quote
+  passes ``src.quote_verifier.verify_case_quotes`` (excerpt inside the
+  case dir, ``file_hash_sha256`` present and matching). Fabrication
+  cannot reach L2. The distinct-count is a v1 independence proxy only.
+  Syndication detection is P2 work.
 - L3 Modelled: ``results/ranked.csv`` exists with at least 1 data row
   and ``case-config.json`` exists and parses as JSON.
 - L4 Contested: ``verification/sceptic-report.md`` exists and is
@@ -43,6 +46,8 @@ import csv
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from src.quote_verifier import verify_case_quotes
 
 LEVEL_NAMES = (
     "Queued",       # L0
@@ -147,6 +152,19 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
             "L2 Sourced: every sources.csv row needs non-empty verbatim_quote "
             f"and locator (missing on: {', '.join(incomplete)})"
         )
+    if rows:
+        quote_report = verify_case_quotes(case_dir)
+        if not quote_report.ok:
+            first = quote_report.failures[0] if quote_report.failures else None
+            detail = ""
+            if first is not None:
+                label = first.source_id or "sources.csv"
+                first_error = first.errors[0] if first.errors else "failed"
+                detail = f" (first: {label}: {first_error})"
+            reasons[2].append(
+                "L2 Sourced: quote verification failed for "
+                f"{len(quote_report.failures)} row(s){detail}"
+            )
 
     # L3 Modelled
     if len(_data_rows(case_dir / "results" / "ranked.csv")) < 1:

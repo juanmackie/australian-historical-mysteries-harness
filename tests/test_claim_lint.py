@@ -41,6 +41,23 @@ class FlagPatternTests(unittest.TestCase):
     def test_found_the_object(self):
         self.assert_flagged("Divers found the site last year.", "found-the-object")
 
+    def test_discovered_the_object(self):
+        self.assert_flagged("They discovered the wreck in 2020.", "discovered-the-object")
+        self.assert_flagged(
+            "The wreck has been discovered.", "object-passive-discovery"
+        )
+
+    def test_passive_has_now_been_found(self):
+        self.assert_flagged(
+            "The site has now been found.", "object-passive-discovery"
+        )
+
+    def test_unrelated_leading_no_does_not_suppress(self):
+        # A confident claim stays flagged; only direct negation suppresses.
+        self.assert_flagged(
+            "No doubt the wreck was identified.", "object-passive-discovery"
+        )
+
     def test_we_solved(self):
         self.assert_flagged("We solved it at last.", "we-solved")
 
@@ -204,6 +221,15 @@ class CliTests(unittest.TestCase):
             bad.write_text("The case is solved.\n", encoding="utf-8")
             self.assertEqual(main([str(clean)]), 0)
             self.assertEqual(main([str(bad)]), 1)
+
+    def test_cli_binary_file_exits_two_without_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.md"
+            path.write_bytes(b"\xff\xfe not utf-8\x00")
+            result = self.run_cli(str(path))
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("cannot read", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":

@@ -40,8 +40,10 @@ Fields:
   ``NotImplementedError``, and ``shipwreck_register_import`` has no
   fetch/search/download function.
 - ``run_case_loc_total``: total lines in ``cases/*/run_case.py``.
-- ``loc_per_case``: ``run_case_loc_total / cases_total`` (0 if there
-  are no cases).
+- ``loc_cases_runnable``: number of cases containing a ``run_case.py``.
+- ``loc_per_case``: ``run_case_loc_total / loc_cases_runnable`` (0 if
+  no case has a runner). Per runnable case, matching the plan
+  baseline: adding an empty case must not dilute the figure.
 """
 
 from __future__ import annotations
@@ -140,13 +142,16 @@ def _is_live_connector(path: Path) -> bool:
     return False
 
 
-def _run_case_lines(case_dirs: list[Path]) -> int:
+def _run_case_lines(case_dirs: list[Path]) -> tuple[int, int]:
+    """Return (total runner lines, cases containing a runner)."""
     total = 0
+    runnable = 0
     for case_dir in case_dirs:
         runner = case_dir / "run_case.py"
         if runner.is_file():
+            runnable += 1
             total += len(_read_text(runner).splitlines())
-    return total
+    return total, runnable
 
 
 def compute_metrics(
@@ -181,7 +186,7 @@ def compute_metrics(
     )
 
     connectors = _connector_files(connectors_path)
-    loc_total = _run_case_lines(case_dirs)
+    loc_total, loc_runnable = _run_case_lines(case_dirs)
     cases_total = len(case_dirs)
 
     return {
@@ -195,7 +200,8 @@ def compute_metrics(
         "connectors_total": len(connectors),
         "live_connectors": sum(1 for p in connectors if _is_live_connector(p)),
         "run_case_loc_total": loc_total,
-        "loc_per_case": (loc_total / cases_total) if cases_total else 0,
+        "loc_cases_runnable": loc_runnable,
+        "loc_per_case": (loc_total / loc_runnable) if loc_runnable else 0,
     }
 
 

@@ -78,6 +78,13 @@ class QuoteMatchesTests(unittest.TestCase):
         self.assertFalse(quote_matches("", EXCERPT_TEXT))
         self.assertFalse(quote_matches("   \n\t ", EXCERPT_TEXT))
 
+    def test_case_difference_fails(self):
+        # Normalisation does not fold case: a case-different quote fails.
+        self.assertFalse(quote_matches("the quick brown fox", EXCERPT_TEXT))
+
+    def test_punctuation_difference_fails(self):
+        self.assertFalse(quote_matches("jumps over the lazy dog!", EXCERPT_TEXT))
+
 
 class VerifyQuoteTests(unittest.TestCase):
     def setUp(self):
@@ -152,7 +159,7 @@ class VerifyCaseQuotesTests(unittest.TestCase):
 
     def make_case(self, tmp, rows, excerpt_text=EXCERPT_TEXT):
         case = Path(tmp) / "999-test-case"
-        (case / "evidence").mkdir(parents=True)
+        (case / "evidence").mkdir(parents=True, exist_ok=True)
         excerpt = case / "evidence" / "note.txt"
         excerpt.write_text(excerpt_text, encoding="utf-8")
         with (case / "sources.csv").open("w", newline="", encoding="utf-8") as handle:
@@ -210,6 +217,63 @@ class VerifyCaseQuotesTests(unittest.TestCase):
             report = verify_case_quotes(case)
             self.assertEqual(report.rows_checked, 0)
             self.assertTrue(report.ok)
+
+    def test_missing_hash_fails_even_when_quote_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case, _excerpt = self.make_case(
+                tmp, [base_row(file_hash_sha256="")]
+            )
+            report = verify_case_quotes(case)
+            self.assertFalse(report.ok)
+            self.assertTrue(
+                any(
+                    "missing file_hash_sha256" in e
+                    for e in report.failures[0].errors
+                ),
+                report.failures[0].errors,
+            )
+
+    def test_excerpt_escaping_case_dir_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "outside.txt"
+            outside.write_text(EXCERPT_TEXT, encoding="utf-8")
+            digest = sha256_file(outside)
+            for reference in ("../outside.txt", str(outside)):
+                with self.subTest(reference=reference):
+                    case, _excerpt = self.make_case(
+                        tmp,
+                        [
+                            base_row(
+                                url_or_reference=reference,
+                                file_hash_sha256=digest,
+                            )
+                        ],
+                    )
+                    report = verify_case_quotes(case)
+                    self.assertFalse(report.ok, reference)
+                    self.assertTrue(
+                        any(
+                            "unverifiable: no local excerpt" in e
+                            for e in report.failures[0].errors
+                        ),
+                        report.failures[0].errors,
+                    )
+
+    def test_non_utf8_sources_csv_is_reported_not_raised(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case, _excerpt = self.make_case(tmp, [base_row()])
+            (case / "sources.csv").write_bytes(b"\xff\xfe not utf-8")
+            report = verify_case_quotes(case)
+            self.assertFalse(report.ok)
+            self.assertEqual(report.rows_checked, 0)
+            self.assertTrue(
+                any(
+                    "not valid utf-8" in e
+                    for check in report.failures
+                    for e in check.errors
+                ),
+                report.failures,
+            )
 
     def test_missing_sources_csv_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
