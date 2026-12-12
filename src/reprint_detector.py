@@ -159,13 +159,18 @@ def find_reprint_pairs(
     Pairwise O(n^2) over usable rows, with shingles computed once per
     row; fine at case scale. Each pair's ids are stored in sorted order
     and the result is sorted by (-similarity, source_a, source_b), so
-    output is deterministic regardless of input row order.
+    output is deterministic regardless of input row order. If rows
+    duplicate a ``source_id``, cross-pairs are deduplicated by
+    ``(source_a, source_b)`` keeping the maximum similarity, so each
+    id pair appears at most once. Note ``threshold=0.0`` includes every
+    usable pair, even disjoint quotes at similarity 0.0 (the ``>=``
+    rule); use a positive threshold for reprint detection.
     """
     _validate_threshold(threshold)
     _validate_shingle_size(shingle_size)
     entries = _usable_entries(rows, shingle_size)
 
-    pairs: list[ReprintPair] = []
+    best: dict[tuple[str, str], float] = {}
     for index, (id_a, shingles_a) in enumerate(entries):
         for id_b, shingles_b in entries[index + 1 :]:
             if id_a == id_b:
@@ -173,7 +178,12 @@ def find_reprint_pairs(
             score = jaccard(shingles_a, shingles_b)
             if score >= threshold:
                 first, second = (id_a, id_b) if id_a < id_b else (id_b, id_a)
-                pairs.append(ReprintPair(first, second, score))
+                key = (first, second)
+                if score > best.get(key, -1.0):
+                    best[key] = score
+    pairs = [
+        ReprintPair(first, second, score) for (first, second), score in best.items()
+    ]
     pairs.sort(key=lambda pair: (-pair.similarity, pair.source_a, pair.source_b))
     return pairs
 

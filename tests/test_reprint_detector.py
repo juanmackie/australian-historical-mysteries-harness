@@ -198,6 +198,17 @@ class FindReprintPairsTests(unittest.TestCase):
         rows = [row("SRC-A", LONG_TEXT), row("SRC-A", LONG_TEXT)]
         self.assertEqual(find_reprint_pairs(rows), [])
 
+    def test_duplicate_source_id_cross_pairs_are_deduplicated(self):
+        rows = [
+            row("SRC-A", LONG_TEXT),
+            row("SRC-A", LONG_TEXT),
+            row("SRC-B", LONG_TEXT),
+        ]
+        self.assertEqual(
+            find_reprint_pairs(rows),
+            [ReprintPair("SRC-A", "SRC-B", 1.0)],
+        )
+
     def test_output_independent_of_input_order(self):
         rows = [
             row("SRC-A", LONG_TEXT),
