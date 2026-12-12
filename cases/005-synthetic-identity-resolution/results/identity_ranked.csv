@@ -1,0 +1,3 @@
+rank,pair_id,source_a,entry_a,source_b,entry_b,name_similarity,contradictions,agreements,vessel_name_a,vessel_name_b
+1,REG-ALPHA:A-row-1~REG-BRAVO:B-01,REG-ALPHA,A-row-1,REG-BRAVO,B-01,1.0,year: 1905 vs 1911; tonnage: 900 vs 1500,name; type,SS Iron Crown,Iron Crown
+2,REG-ALPHA:A-row-2~REG-BRAVO:B-02,REG-ALPHA,A-row-2,REG-BRAVO,B-02,1.0,,name; year; tonnage; type,HMS Palara,Palara

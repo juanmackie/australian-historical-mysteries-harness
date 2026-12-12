@@ -1,0 +1,27 @@
+{
+  "case_id": "005-synthetic-identity-resolution",
+  "type": "identity-resolution",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "registers": [
+    {
+      "path": "inputs/register-alpha.csv",
+      "source": "REG-ALPHA",
+      "id_prefix": "A-"
+    },
+    {
+      "path": "inputs/register-bravo.csv",
+      "source": "REG-BRAVO",
+      "id_prefix": "B-"
+    }
+  ],
+  "sweep": {
+    "name_threshold": 0.8,
+    "max_year_diff": 2,
+    "max_tonnage_ratio": 1.2
+  }
+}

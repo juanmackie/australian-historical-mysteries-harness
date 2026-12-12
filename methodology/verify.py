@@ -11,8 +11,14 @@ Per case, checks: source validation, citations in the prose files that
 are present, per-row SHA-256 hashes, quote provenance, claim-language
 lint, a re-run comparison for runnable cases with published results
 (per-type file list in ``COMPARE_BY_TYPE``; otherwise a SKIP line, not
-a failure), SVG figure well-formedness,
-and redaction scans of ``results/`` when it exists.
+a failure), SVG figure well-formedness, and redaction scans of
+``results/`` when it exists.
+
+Figure comparison is per type: only the types in ``FIGURE_BY_TYPE``
+publish an SVG figure, so only they have ``figure_relpath`` resolved
+and byte-compared. A figure-less runnable type (``identity-resolution``)
+compares its results files and nothing else; the well-formedness scan
+still covers any ``figures/`` directory a case happens to carry.
 
 Exit status is 0 only if every check passes.
 """
@@ -73,11 +79,22 @@ AVIATION_COMPARE = (
     "results/ranked.md",
     "results/reconstruction.json",
 )
+IDENTITY_COMPARE = (
+    "results/identity_ranked.csv",
+    "results/identity_ranked.md",
+    "results/identity_report.json",
+)
 COMPARE_BY_TYPE = {
     "wreck-matching": COMPARE,
     "drift-reconstruction": DRIFT_COMPARE,
     "aviation-loss": AVIATION_COMPARE,
+    "identity-resolution": IDENTITY_COMPARE,
 }
+# Types whose outputs include an SVG figure at ``figure_relpath``.
+# ``identity-resolution`` has no coordinates and deliberately no figure.
+FIGURE_BY_TYPE = frozenset(
+    {"wreck-matching", "drift-reconstruction", "aviation-loss"}
+)
 
 
 class Checker:
@@ -222,7 +239,7 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
     compare_list = COMPARE_BY_TYPE.get(declared_type, ())
     fig_rel = None
     fig_error = None
-    if declared_type in COMPARE_BY_TYPE:
+    if declared_type in FIGURE_BY_TYPE:
         try:
             _config = json.loads(
                 (case_dir / "case-config.json").read_text(encoding="utf-8")
@@ -272,21 +289,22 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                         published.read_bytes() == recomputed.read_bytes(),
                         f"recomputed {relative} matches published",
                     )
-                if fig_error is not None:
-                    checker.check(False, "figure path from case-config", fig_error)
-                elif fig_rel is not None:
-                    published_fig = case_dir / fig_rel
-                    recomputed_fig = Path(tmp) / fig_rel
-                    if not published_fig.is_file():
-                        checker.check(False, f"published {fig_rel} exists")
-                    elif not recomputed_fig.is_file():
-                        checker.check(False, f"recomputed {fig_rel} exists")
-                    else:
-                        checker.check(
-                            published_fig.read_bytes()
-                            == recomputed_fig.read_bytes(),
-                            f"recomputed {fig_rel} matches published",
-                        )
+                if declared_type in FIGURE_BY_TYPE:
+                    if fig_error is not None:
+                        checker.check(False, "figure path from case-config", fig_error)
+                    elif fig_rel is not None:
+                        published_fig = case_dir / fig_rel
+                        recomputed_fig = Path(tmp) / fig_rel
+                        if not published_fig.is_file():
+                            checker.check(False, f"published {fig_rel} exists")
+                        elif not recomputed_fig.is_file():
+                            checker.check(False, f"recomputed {fig_rel} exists")
+                        else:
+                            checker.check(
+                                published_fig.read_bytes()
+                                == recomputed_fig.read_bytes(),
+                                f"recomputed {fig_rel} matches published",
+                            )
     else:
         print(f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)")
 

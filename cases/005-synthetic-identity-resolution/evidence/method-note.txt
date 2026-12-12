@@ -1,0 +1,6 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional method note invented for the identity-resolution pipeline test.
+
+The fictional note states:
+
+"Candidate pairs are rows from different registers with similar normalized names. Year and tonnage disagreements are reported as contradictions, and a same-name pair more than 25 years apart is treated as a different-era namesake."

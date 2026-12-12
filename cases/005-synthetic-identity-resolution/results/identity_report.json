@@ -1,0 +1,74 @@
+{
+  "case_id": "005-synthetic-identity-resolution",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "cross-register identity sweep (src.identity_sweep.find_identity_pairs): normalized-name token similarity, era rule-out, and year/tonnage/type agreement and contradiction",
+  "registers": [
+    {
+      "source": "REG-ALPHA",
+      "path": "inputs/register-alpha.csv",
+      "records": 3,
+      "skipped": 0,
+      "generated_ids": 3,
+      "unmatched_headers": []
+    },
+    {
+      "source": "REG-BRAVO",
+      "path": "inputs/register-bravo.csv",
+      "records": 3,
+      "skipped": 0,
+      "generated_ids": 0,
+      "unmatched_headers": [
+        "port"
+      ]
+    }
+  ],
+  "totals": {
+    "records": 6,
+    "pairs": 2,
+    "with_contradictions": 1,
+    "by_contradiction_kind": {
+      "tonnage": 1,
+      "year": 1
+    }
+  },
+  "pairs": [
+    {
+      "rank": 1,
+      "pair_id": "REG-ALPHA:A-row-1~REG-BRAVO:B-01",
+      "source_a": "REG-ALPHA",
+      "entry_a": "A-row-1",
+      "source_b": "REG-BRAVO",
+      "entry_b": "B-01",
+      "vessel_name_a": "SS Iron Crown",
+      "vessel_name_b": "Iron Crown",
+      "name_similarity": 1.0,
+      "contradictions": [
+        "year: 1905 vs 1911",
+        "tonnage: 900 vs 1500"
+      ],
+      "agreements": [
+        "name",
+        "type"
+      ]
+    },
+    {
+      "rank": 2,
+      "pair_id": "REG-ALPHA:A-row-2~REG-BRAVO:B-02",
+      "source_a": "REG-ALPHA",
+      "entry_a": "A-row-2",
+      "source_b": "REG-BRAVO",
+      "entry_b": "B-02",
+      "vessel_name_a": "HMS Palara",
+      "vessel_name_b": "Palara",
+      "name_similarity": 1.0,
+      "contradictions": [],
+      "agreements": [
+        "name",
+        "year",
+        "tonnage",
+        "type"
+      ]
+    }
+  ]
+}
