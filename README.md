@@ -50,7 +50,7 @@ python -m pip install -r requirements.txt      # no third-party packages
 python -m unittest discover -s tests -v        # all tests pass
 python cases/000-synthetic-test-case/run_case.py
 python methodology/verify.py                  # PASS: ... 0 failed
-python -m src.gui                            # optional local GUI at 127.0.0.1:8765
+./start.sh                                   # one-click GUI (same as python -m src.gui)
 ```
 
 If `venv` reports that `ensurepip` is unavailable (some Debian/Ubuntu
@@ -61,9 +61,13 @@ Python 3.13 with `virtualenv` for this reason.
 ## Local GUI
 
 ```sh
-python -m src.gui            # http://127.0.0.1:8765
-python -m src.gui --port 9000 --no-browser
+./start.sh                   # http://127.0.0.1:8765
+./start.sh --port 9000 --no-browser
 ```
+
+`start.sh` is the one-click launcher. It uses `.venv/bin/python` when present,
+otherwise `$PYTHON` or `python3`. You can also run `python -m src.gui`
+directly.
 
 The GUI is a small local web app built from the Python standard library
 (`http.server`) with no CDN and no build step. It lets you:
@@ -87,6 +91,7 @@ Open it in a browser.
 /
   README.md
   CASEBOOK.md                 case status and pilot direction assessment
+  start.sh                    one-click GUI launcher
   .env.example                TROVE_API_KEY placeholder
   .gitignore                  secrets, caches, raw downloads, private coordinates
   requirements.txt            no third-party runtime dependencies
