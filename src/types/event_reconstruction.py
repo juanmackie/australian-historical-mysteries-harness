@@ -105,13 +105,14 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Iterator
 
 from src.geo_output import assert_public_safe, write_csv, write_json
-from src.source_table import validate_case
+from src.source_table import load_sources, validate_case
 from src.types.common import _optional_config_string, synthetic_label
 
 EVENT_FIELDS = ("event_id", "label", "datetime", "actor", "source_ids", "notes")
@@ -483,6 +484,40 @@ def _write_timeline_markdown(
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def _validate_source_references(
+    events: list[Event], relations: list[Relation], case_dir: Path
+) -> None:
+    """Reject source_ids tokens absent from sources.csv.
+
+    ``validate_case`` checks prose citations, not these CSV cells;
+    without this cross-check a timeline would publish unresolvable
+    citations verbatim (same rule as the dating plugin).
+    """
+    known = {
+        row.get("source_id", "") for row in load_sources(case_dir / "sources.csv")
+    }
+    known.discard("")
+
+    def tokens(cell: str) -> list[str]:
+        return [token for token in re.split(r"[;,\s]+", cell or "") if token]
+
+    for event in events:
+        for token in tokens(event.source_ids):
+            if token not in known:
+                raise ValueError(
+                    f"event {event.event_id!r} cites unknown source_id "
+                    f"{token!r} (not in sources.csv)"
+                )
+    for relation in relations:
+        for token in tokens(relation.source_ids):
+            if token not in known:
+                raise ValueError(
+                    f"relation {relation.from_event!r} -> "
+                    f"{relation.to_event!r} ({relation.kind}) cites unknown "
+                    f"source_id {token!r} (not in sources.csv)"
+                )
+
+
 def _run_event_reconstruction(case_dir: Path, output_dir: Path) -> int:
     output = output_dir
     results_dir = output / "results"
@@ -515,6 +550,7 @@ def _run_event_reconstruction(case_dir: Path, output_dir: Path) -> int:
     events = _read_events(events_path)
     moments = {event.event_id: event.when for event in events}
     relations = _read_relations(relations_path, set(moments))
+    _validate_source_references(events, relations, case_dir)
     satisfied = [relation.satisfied(moments) for relation in relations]
 
     violation_counts = {event_id: 0 for event_id in moments}

@@ -193,6 +193,22 @@ class EventConfigRejectionTests(unittest.TestCase):
             self.assertEqual(code, 2, err.getvalue())
             self.assertIn("duplicate event_id", err.getvalue())
 
+    def test_unknown_source_id_in_event_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_fixture(tmp)
+
+            def mutate(rows):
+                rows[0]["source_ids"] = "SRC-UNKNOWN"
+
+            _rewrite_csv(case_dir / "inputs" / "events.csv", mutate)
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                code = run_main(
+                    [str(case_dir), "--output-dir", str(Path(tmp) / "out")]
+                )
+            self.assertEqual(code, 2, err.getvalue())
+            self.assertIn("SRC-UNKNOWN", err.getvalue())
+
     def test_events_path_outside_case_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = _copy_fixture(tmp)

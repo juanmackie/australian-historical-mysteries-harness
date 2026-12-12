@@ -16,7 +16,8 @@ a failure), SVG figure well-formedness, and redaction scans of
 
 Figure comparison is per type: only the types in ``FIGURE_BY_TYPE``
 publish an SVG figure, so only they have ``figure_relpath`` resolved
-and byte-compared. A figure-less runnable type (``identity-resolution``)
+and byte-compared. A figure-less runnable type (``identity-resolution``,
+``dating-provenance``, ``event-reconstruction``)
 compares its results files and nothing else; the well-formedness scan
 still covers any ``figures/`` directory a case happens to carry.
 
