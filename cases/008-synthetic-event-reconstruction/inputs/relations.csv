@@ -1,0 +1,7 @@
+from_event,to_event,kind,source_ids,note
+E2,E1,before,SRC-E001,Signal sighting asserted before the log entry
+E3,E4,before,SRC-E002,Telegram asserted before the newspaper report
+E4,E5,before,SRC-E002,Report asserted before the deposition
+E5,E3,before,SRC-E003,Deposition asserted before the telegram
+E1,E6,before,SRC-E003,Log entry asserted before the consul despatch
+E6,E2,after,SRC-E003,Consul despatch asserted after the sighting

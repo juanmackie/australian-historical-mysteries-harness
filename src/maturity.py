@@ -214,6 +214,7 @@ def _level_reasons(
         "identity-resolution": "results/identity_ranked.csv",
         "dating-provenance": "results/dating_ranked.csv",
         "overland-expedition": "results/ranked.csv",
+        "event-reconstruction": "results/events_ranked.csv",
     }.get((config_data or {}).get("type"))
     if expected_ranked is not None:
         if len(_data_rows(case_dir / expected_ranked)) < 1:

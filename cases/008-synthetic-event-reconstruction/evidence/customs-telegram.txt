@@ -1,0 +1,6 @@
+FICTIONAL CUSTOMS OFFICE TELEGRAM (SYNTHETIC EXCERPT)
+
+Sent 1889-03-04 08:00. Received by the newspaper office 1889-03-04 09:15.
+The deposition was filed the next day, 1889-03-05.
+
+Invented for the event-reconstruction pipeline test; not a real record.

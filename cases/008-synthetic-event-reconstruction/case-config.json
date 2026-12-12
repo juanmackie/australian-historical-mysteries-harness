@@ -1,0 +1,12 @@
+{
+  "case_id": "008-synthetic-event-reconstruction",
+  "type": "event-reconstruction",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "events_csv": "inputs/events.csv",
+  "relations_csv": "inputs/relations.csv"
+}

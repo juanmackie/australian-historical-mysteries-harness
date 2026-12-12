@@ -1,0 +1,263 @@
+{
+  "case_id": "008-synthetic-event-reconstruction",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "timeline consistency check: each relation asserts a strict or equal order between two recorded event datetimes; unsatisfied relations and cycles in the strict precedence graph are reported",
+  "events": [
+    {
+      "rank": 1,
+      "event_id": "E1",
+      "label": "Harbourmaster log entry",
+      "datetime": "1889-03-04T06:30:00",
+      "actor": "Harbourmaster",
+      "source_ids": "SRC-E001",
+      "notes": "First record of the signal report",
+      "violation_count": 1,
+      "cycle_member": false,
+      "relations_checked": [
+        {
+          "index": 0,
+          "role": "to",
+          "from_event": "E2",
+          "to_event": "E1",
+          "kind": "before",
+          "satisfied": false
+        },
+        {
+          "index": 4,
+          "role": "from",
+          "from_event": "E1",
+          "to_event": "E6",
+          "kind": "before",
+          "satisfied": true
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "event_id": "E2",
+      "label": "Signal station sighting",
+      "datetime": "1889-03-04T07:10:00",
+      "actor": "Signal keeper",
+      "source_ids": "SRC-E001",
+      "notes": "Steamer seen off the heads",
+      "violation_count": 1,
+      "cycle_member": false,
+      "relations_checked": [
+        {
+          "index": 0,
+          "role": "from",
+          "from_event": "E2",
+          "to_event": "E1",
+          "kind": "before",
+          "satisfied": false
+        },
+        {
+          "index": 5,
+          "role": "to",
+          "from_event": "E6",
+          "to_event": "E2",
+          "kind": "after",
+          "satisfied": true
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "event_id": "E3",
+      "label": "Customs office telegram",
+      "datetime": "1889-03-04T08:00:00",
+      "actor": "Customs clerk",
+      "source_ids": "SRC-E002",
+      "notes": "Telegraph time stamp",
+      "violation_count": 1,
+      "cycle_member": true,
+      "relations_checked": [
+        {
+          "index": 1,
+          "role": "from",
+          "from_event": "E3",
+          "to_event": "E4",
+          "kind": "before",
+          "satisfied": true
+        },
+        {
+          "index": 3,
+          "role": "to",
+          "from_event": "E5",
+          "to_event": "E3",
+          "kind": "before",
+          "satisfied": false
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "event_id": "E4",
+      "label": "Newspaper report received",
+      "datetime": "1889-03-04T09:15:00",
+      "actor": "Newspaper editor",
+      "source_ids": "SRC-E002",
+      "notes": "Editor's received stamp",
+      "violation_count": 0,
+      "cycle_member": true,
+      "relations_checked": [
+        {
+          "index": 1,
+          "role": "to",
+          "from_event": "E3",
+          "to_event": "E4",
+          "kind": "before",
+          "satisfied": true
+        },
+        {
+          "index": 2,
+          "role": "from",
+          "from_event": "E4",
+          "to_event": "E5",
+          "kind": "before",
+          "satisfied": true
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "event_id": "E6",
+      "label": "Consul despatch",
+      "datetime": "1889-03-04T12:00:00",
+      "actor": "Consul",
+      "source_ids": "SRC-E003",
+      "notes": "Written in local time (UTC+11)",
+      "violation_count": 0,
+      "cycle_member": false,
+      "relations_checked": [
+        {
+          "index": 4,
+          "role": "to",
+          "from_event": "E1",
+          "to_event": "E6",
+          "kind": "before",
+          "satisfied": true
+        },
+        {
+          "index": 5,
+          "role": "from",
+          "from_event": "E6",
+          "to_event": "E2",
+          "kind": "after",
+          "satisfied": true
+        }
+      ]
+    },
+    {
+      "rank": 6,
+      "event_id": "E5",
+      "label": "Police court deposition",
+      "datetime": "1889-03-05T00:00:00",
+      "actor": "Police clerk",
+      "source_ids": "SRC-E003",
+      "notes": "Date-only entry",
+      "violation_count": 1,
+      "cycle_member": true,
+      "relations_checked": [
+        {
+          "index": 2,
+          "role": "to",
+          "from_event": "E4",
+          "to_event": "E5",
+          "kind": "before",
+          "satisfied": true
+        },
+        {
+          "index": 3,
+          "role": "from",
+          "from_event": "E5",
+          "to_event": "E3",
+          "kind": "before",
+          "satisfied": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "index": 0,
+      "from_event": "E2",
+      "to_event": "E1",
+      "kind": "before",
+      "satisfied": false,
+      "from_datetime": "1889-03-04T07:10:00",
+      "to_datetime": "1889-03-04T06:30:00",
+      "source_ids": "SRC-E001",
+      "note": "Signal sighting asserted before the log entry"
+    },
+    {
+      "index": 1,
+      "from_event": "E3",
+      "to_event": "E4",
+      "kind": "before",
+      "satisfied": true,
+      "from_datetime": "1889-03-04T08:00:00",
+      "to_datetime": "1889-03-04T09:15:00",
+      "source_ids": "SRC-E002",
+      "note": "Telegram asserted before the newspaper report"
+    },
+    {
+      "index": 2,
+      "from_event": "E4",
+      "to_event": "E5",
+      "kind": "before",
+      "satisfied": true,
+      "from_datetime": "1889-03-04T09:15:00",
+      "to_datetime": "1889-03-05T00:00:00",
+      "source_ids": "SRC-E002",
+      "note": "Report asserted before the deposition"
+    },
+    {
+      "index": 3,
+      "from_event": "E5",
+      "to_event": "E3",
+      "kind": "before",
+      "satisfied": false,
+      "from_datetime": "1889-03-05T00:00:00",
+      "to_datetime": "1889-03-04T08:00:00",
+      "source_ids": "SRC-E003",
+      "note": "Deposition asserted before the telegram"
+    },
+    {
+      "index": 4,
+      "from_event": "E1",
+      "to_event": "E6",
+      "kind": "before",
+      "satisfied": true,
+      "from_datetime": "1889-03-04T06:30:00",
+      "to_datetime": "1889-03-04T12:00:00",
+      "source_ids": "SRC-E003",
+      "note": "Log entry asserted before the consul despatch"
+    },
+    {
+      "index": 5,
+      "from_event": "E6",
+      "to_event": "E2",
+      "kind": "after",
+      "satisfied": true,
+      "from_datetime": "1889-03-04T12:00:00",
+      "to_datetime": "1889-03-04T07:10:00",
+      "source_ids": "SRC-E003",
+      "note": "Consul despatch asserted after the sighting"
+    }
+  ],
+  "cycles": [
+    [
+      "E3",
+      "E4",
+      "E5"
+    ]
+  ],
+  "totals": {
+    "events": 6,
+    "relations": 6,
+    "violated": 2,
+    "cycles": 1
+  }
+}

@@ -1,0 +1,6 @@
+FICTIONAL HARBOURMASTER'S LOG (SYNTHETIC EXCERPT)
+
+1889-03-04 06:30 - Harbourmaster records the signal report as received.
+1889-03-04 07:10 - Signal keeper reports a steamer off the heads.
+
+Invented for the event-reconstruction pipeline test; not a real record.

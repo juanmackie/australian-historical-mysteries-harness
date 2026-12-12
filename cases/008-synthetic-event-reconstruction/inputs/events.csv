@@ -1,0 +1,7 @@
+event_id,label,datetime,actor,source_ids,notes
+E1,Harbourmaster log entry,1889-03-04T06:30:00,Harbourmaster,SRC-E001,First record of the signal report
+E2,Signal station sighting,1889-03-04T07:10:00,Signal keeper,SRC-E001,Steamer seen off the heads
+E3,Customs office telegram,1889-03-04T08:00:00,Customs clerk,SRC-E002,Telegraph time stamp
+E4,Newspaper report received,1889-03-04T09:15:00,Newspaper editor,SRC-E002,Editor's received stamp
+E5,Police court deposition,1889-03-05,Police clerk,SRC-E003,Date-only entry
+E6,Consul despatch,1889-03-04T23:00:00+11:00,Consul,SRC-E003,Written in local time (UTC+11)

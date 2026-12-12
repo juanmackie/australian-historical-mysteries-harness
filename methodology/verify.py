@@ -94,6 +94,11 @@ OVERLAND_COMPARE = (
     "results/ranked.md",
     "results/reconstruction.json",
 )
+EVENT_COMPARE = (
+    "results/events_ranked.csv",
+    "results/timeline.md",
+    "results/timeline_report.json",
+)
 COMPARE_BY_TYPE = {
     "wreck-matching": COMPARE,
     "drift-reconstruction": DRIFT_COMPARE,
@@ -101,10 +106,11 @@ COMPARE_BY_TYPE = {
     "identity-resolution": IDENTITY_COMPARE,
     "dating-provenance": DATING_COMPARE,
     "overland-expedition": OVERLAND_COMPARE,
+    "event-reconstruction": EVENT_COMPARE,
 }
 # Types whose outputs include an SVG figure at ``figure_relpath``.
-# ``identity-resolution`` and ``dating-provenance`` have no coordinates
-# and deliberately no figure.
+# ``identity-resolution``, ``dating-provenance`` and
+# ``event-reconstruction`` have no coordinates and deliberately no figure.
 FIGURE_BY_TYPE = frozenset(
     {
         "wreck-matching",
