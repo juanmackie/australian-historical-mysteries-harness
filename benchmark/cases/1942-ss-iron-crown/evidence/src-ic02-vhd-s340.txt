@@ -1,0 +1,22 @@
+Short excerpt captured 2026-12-12 via web fetch from
+http://vhd.heritage.vic.gov.au/shipwrecks/result_detail/340
+Victorian Heritage Database (Heritage Victoria), shipwreck entry S340,
+SS Iron Crown. Selected register fields only, in page order; intervening
+fields omitted. Short fair-dealing snippet only.
+
+Location
+Bass Strait, 44 miles SSW of Gabo Island
+VHR Number
+S340
+Date lost
+04/06/1942
+Voyage
+from Whyalla, SA to Newcastle, NSW
+Cargo
+Manganese ore, iron ore
+Cause of Loss
+Torpedoed by the Japanese submarine I- 24
+Weather conditions
+dusk, clear
+Number of Crew Members
+43
