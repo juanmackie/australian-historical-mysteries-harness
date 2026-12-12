@@ -128,5 +128,74 @@ class RunQueueTest(unittest.TestCase):
                 )
 
 
+class ProactiveQueueTest(unittest.TestCase):
+    """Proactive mode: the run stage becomes src.proactive.proactive_solve."""
+
+    def _copy_case(self, tmp, case_id):
+        cases_copy = Path(tmp) / "cases"
+        cases_copy.mkdir()
+        shutil.copytree(
+            CASES / case_id,
+            cases_copy / case_id,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        return cases_copy
+
+    def test_proactive_target_reached_on_a_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_copy = self._copy_case(tmp, "002-synthetic-drift-reconstruction")
+            before = _hash_tree(CASES)
+            ledger = Path(tmp) / "ledger.jsonl"
+            summary = run_queue(
+                cases_copy,
+                ledger,
+                kill_switch_path=Path(tmp) / "STOP",
+                max_cases=1,
+                proactive_budget_seconds=120,
+            )
+            self.assertEqual(summary["processed"], 1)
+            self.assertEqual(summary["stopped_reason"], "complete")
+            entry = summary["results"][0]
+            self.assertEqual(entry["case_id"], "002-synthetic-drift-reconstruction")
+            self.assertEqual(entry["stages"]["run"], "pass")
+            self.assertEqual(entry["stages"]["verify"], "pass")
+
+            proactive_ledger = Path(str(ledger) + ".proactive")
+            self.assertTrue(proactive_ledger.exists())
+            lines = read_ledger(proactive_ledger)
+            self.assertGreaterEqual(len(lines), 1)
+            self.assertEqual(lines[-1]["stop_reason"], "target_reached")
+
+            # The real tracked tree was never rewritten by the test run.
+            self.assertEqual(_hash_tree(CASES), before)
+
+    def test_proactive_typeless_case_stalls_with_failed_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cases_copy = self._copy_case(tmp, "001-pilot-template")
+            ledger = Path(tmp) / "ledger.jsonl"
+            summary = run_queue(
+                cases_copy,
+                ledger,
+                kill_switch_path=Path(tmp) / "STOP",
+                proactive_budget_seconds=120,
+            )
+            self.assertEqual(summary["processed"], 1)
+            self.assertEqual(summary["stopped_reason"], "complete")
+            entry = summary["results"][0]
+            self.assertEqual(entry["case_id"], "001-pilot-template")
+            self.assertEqual(entry["stages"]["run"], "fail")
+            lines = read_ledger(Path(str(ledger) + ".proactive"))
+            self.assertEqual(lines[-1]["stop_reason"], "stalled")
+
+    def test_proactive_zero_budget_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                run_queue(
+                    CASES,
+                    Path(tmp) / "ledger.jsonl",
+                    proactive_budget_seconds=0,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

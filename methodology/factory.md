@@ -84,6 +84,42 @@ Append-only JSONL, one object per event:
   kill switch resolve against the project root, not the caller's cwd; a
   missing cases directory is an error (exit 2), never a silent no-op.
 
+### Proactive queue mode
+
+`--proactive-budget-seconds` (default off) replaces the `run` stage with
+`src.proactive.proactive_solve` for every non-excluded case, so one CLI run
+keeps advancing cases within the budget the user dictates:
+
+```sh
+python -m src.orchestrator --cases-dir cases --ledger runs/factory.jsonl \
+    --proactive-budget-seconds 600 [--proactive-max-iterations 10]
+```
+
+- Per-case budget: each case gets the proactive budget capped by the
+  remaining queue budget when `--budget-seconds` is also set. The queue
+  budget check before the case still wins, so an exhausted queue budget
+  stops the queue (`budget_exhausted`) instead of starting another case.
+- Iteration ledger: proactive iterations append to `<ledger>.proactive`, a
+  sibling of the queue ledger, one JSON line per iteration (same schema as
+  the standalone proactive ledger).
+- Result mapping: a solve that reaches the target records `run` = `pass`;
+  every other stop (`budget_exhausted`, `stalled`, `max_iterations`,
+  `assessor_error`) records `run` = `fail` with the proactive stop reason.
+  The CLI exit code is unchanged: a proactive `fail` counts as a failed run.
+- Kill switch: when proactive stops on the kill switch, the case result is
+  recorded with its provenance and the queue stops with `stopped_reason` =
+  `kill_switch` (CLI exit 3) without running the remaining stages.
+- No `skipped_no_runner` shortcut: the proactive solver decides per case
+  (it reports `skipped_no_runner` internally). A typeless or low-maturity
+  case typically stalls below the target and is recorded as a failed run.
+- The proactive budget must be positive. `run_queue` raises `ValueError` for
+  `0` or less; the CLI rejects it with exit 2.
+
+v1 honesty: deterministic stages converge in one iteration or stall, so a
+case is typically target-in-1 or stalled. The budget is a cap, not a promise
+of progress; the mode pays off when agent-role solver stages can make
+progress across iterations.
+
 ## Proactive solving
 
 `src.proactive` keeps working one case for a time block the user dictates

@@ -12,7 +12,9 @@ Stage order per case:
 1. ``validate`` -- :func:`src.source_table.validate_case` is ok.
 2. ``maturity_before`` -- :func:`src.maturity.assess_case` level before work.
 3. ``run`` -- ``python -m src.run <case_id>``, only when the configured type
-   is in :data:`src.types.RUNNERS`; otherwise ``skipped_no_runner``.
+   is in :data:`src.types.RUNNERS`; otherwise ``skipped_no_runner``. In
+   proactive mode (``proactive_budget_seconds`` set) this stage is replaced
+   by :func:`src.proactive.proactive_solve` for every non-excluded case.
 4. ``verify`` -- ``python methodology/verify.py --case <case_id>``.
 5. ``maturity_after`` -- :func:`src.maturity.assess_case` level after verify.
 
@@ -36,6 +38,22 @@ timeout bounded by the remaining budget, so a hung case cannot ignore
 the budget. On stop the ledger gets a ``budget_exhausted`` event and
 ``stopped_reason`` is ``budget_exhausted``.
 
+Proactive mode: when ``proactive_budget_seconds`` is set (> 0), the ``run``
+stage becomes :func:`src.proactive.proactive_solve` on the case directory
+with ``target_level=4`` and ``proactive_max_iterations``, writing its
+iteration ledger to ``<ledger>.proactive`` (a sibling file). The per-case
+proactive budget is ``proactive_budget_seconds`` capped by the remaining
+queue budget when ``budget_seconds`` is set; the queue budget check before
+the case still wins, so a drained queue budget stops the queue instead of
+starting a case. There is no ``skipped_no_runner`` shortcut in this mode:
+the proactive solver decides (it reports ``skipped_no_runner`` internally,
+and a typeless case typically stalls below the target). A successful solve
+records ``run`` as ``pass``; any other stop records ``fail`` with the
+proactive stop reason. A proactive kill-switch stop also stops the queue
+with ``stopped_reason`` ``kill_switch`` (CLI exit 3). v1 is deterministic,
+so a case typically reaches the target in one iteration or stalls; the
+budget is a cap, not a promise of progress.
+
 ``stopped_reason`` is ``complete`` when the queue drained (or ``max_cases``
 was reached), ``budget_exhausted`` or ``kill_switch`` otherwise. ``excluded``
 counts every excluded case in the ranking, whether or not it was reached.
@@ -53,6 +71,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.maturity import assess_case
+from src.proactive import KILL_SWITCH as PROACTIVE_KILL_SWITCH, proactive_solve
 from src.source_table import validate_case
 from src.triage import case_type, rank_cases
 from src.types import RUNNERS
@@ -128,18 +147,32 @@ def run_queue(
     kill_switch_path: str | Path | None = None,
     max_cases: int | None = None,
     budget_seconds: float | None = None,
+    proactive_budget_seconds: float | None = None,
+    proactive_max_iterations: int = 10,
     root: str | Path | None = None,
 ) -> dict:
     """Run the deterministic queue and return the summary dict.
 
     ``root`` is the project root used as the subprocess working directory
     (default: this checkout). It is not the cases directory.
+
+    ``proactive_budget_seconds`` (default ``None``) keeps the single-pass
+    behaviour. When set it must be positive (``ValueError`` otherwise) and
+    the ``run`` stage of every non-excluded case becomes
+    :func:`src.proactive.proactive_solve` with that per-case budget cap,
+    ``target_level=4`` and ``proactive_max_iterations``.
     """
     project_root = Path(root) if root is not None else ROOT
     cases_path = Path(cases_dir).resolve()
     if not cases_path.is_dir():
         raise ValueError(f"cases directory does not exist: {cases_path}")
+    if proactive_budget_seconds is not None and proactive_budget_seconds <= 0:
+        raise ValueError(
+            "proactive_budget_seconds must be > 0 "
+            f"(got {proactive_budget_seconds})"
+        )
     ledger = Path(ledger_path)
+    proactive_ledger = Path(str(ledger) + ".proactive")
     ranked = rank_cases(cases_path)
     summary = {
         "processed": 0,
@@ -214,28 +247,75 @@ def run_queue(
             _append_ledger(ledger, case_id, "maturity_before", "error", str(error))
 
         # run
-        configured_type = case_type(case_dir)
-        if configured_type not in RUNNERS:
-            stages["run"] = "skipped_no_runner"
-            _append_ledger(
-                ledger,
-                case_id,
-                "run",
-                "skipped",
-                f"type {configured_type!r} has no runner",
-            )
-        else:
-            try:
-                result, detail = _subprocess_stage(
-                    [sys.executable, "-m", "src.run", str(case_dir)],
-                    project_root,
-                    timeout=_remaining_timeout(),
+        if proactive_budget_seconds is not None:
+            case_budget = proactive_budget_seconds
+            if budget_seconds is not None:
+                remaining = max(
+                    budget_seconds - (time.monotonic() - started), 0.0
                 )
-                stages["run"] = result
-                _append_ledger(ledger, case_id, "run", result, detail)
-            except Exception as error:  # noqa: BLE001
+                case_budget = min(case_budget, remaining)
+            try:
+                proactive = proactive_solve(
+                    case_dir,
+                    case_budget,
+                    target_level=4,
+                    max_iterations=proactive_max_iterations,
+                    ledger_path=proactive_ledger,
+                    kill_switch_path=kill_switch_path,
+                )
+            except Exception as error:  # noqa: BLE001 - recorded, never fatal
                 stages["run"] = "error"
                 _append_ledger(ledger, case_id, "run", "error", str(error))
+            else:
+                level = f"L{proactive.final_level}"
+                if proactive.success:
+                    stages["run"] = "pass"
+                    detail = (
+                        f"proactive target_reached "
+                        f"iterations={proactive.iterations} final={level}"
+                    )
+                    _append_ledger(ledger, case_id, "run", "pass", detail)
+                elif proactive.stop_reason == PROACTIVE_KILL_SWITCH:
+                    stages["run"] = "fail"
+                    detail = (
+                        f"proactive kill_switch "
+                        f"iterations={proactive.iterations} final={level}"
+                    )
+                    if kill_switch_path is not None:
+                        detail += f" (kill switch: {kill_switch_path})"
+                    _append_ledger(ledger, case_id, "run", "fail", detail)
+                    summary["stopped_reason"] = "kill_switch"
+                    return summary
+                else:
+                    stages["run"] = "fail"
+                    detail = (
+                        f"proactive {proactive.stop_reason} "
+                        f"iterations={proactive.iterations} final={level}"
+                    )
+                    _append_ledger(ledger, case_id, "run", "fail", detail)
+        else:
+            configured_type = case_type(case_dir)
+            if configured_type not in RUNNERS:
+                stages["run"] = "skipped_no_runner"
+                _append_ledger(
+                    ledger,
+                    case_id,
+                    "run",
+                    "skipped",
+                    f"type {configured_type!r} has no runner",
+                )
+            else:
+                try:
+                    result, detail = _subprocess_stage(
+                        [sys.executable, "-m", "src.run", str(case_dir)],
+                        project_root,
+                        timeout=_remaining_timeout(),
+                    )
+                    stages["run"] = result
+                    _append_ledger(ledger, case_id, "run", result, detail)
+                except Exception as error:  # noqa: BLE001
+                    stages["run"] = "error"
+                    _append_ledger(ledger, case_id, "run", "error", str(error))
 
         # verify
         try:
@@ -289,10 +369,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kill-switch", default=str(ROOT / "STOP"))
     parser.add_argument("--max-cases", type=int, default=None)
     parser.add_argument("--budget-seconds", type=float, default=None)
+    parser.add_argument("--proactive-budget-seconds", type=float, default=None)
+    parser.add_argument("--proactive-max-iterations", type=int, default=10)
     options = parser.parse_args(argv)
 
     if not Path(options.cases_dir).is_dir():
         print(f"error: cases directory does not exist: {options.cases_dir}", file=sys.stderr)
+        return 2
+    if (
+        options.proactive_budget_seconds is not None
+        and options.proactive_budget_seconds <= 0
+    ):
+        print(
+            "error: --proactive-budget-seconds must be > 0 "
+            f"(got {options.proactive_budget_seconds})",
+            file=sys.stderr,
+        )
         return 2
     summary = run_queue(
         cases_dir=options.cases_dir,
@@ -300,6 +392,8 @@ def main(argv: list[str] | None = None) -> int:
         kill_switch_path=options.kill_switch,
         max_cases=options.max_cases,
         budget_seconds=options.budget_seconds,
+        proactive_budget_seconds=options.proactive_budget_seconds,
+        proactive_max_iterations=options.proactive_max_iterations,
     )
     print(json.dumps(summary, sort_keys=True))
     if summary["stopped_reason"] == "kill_switch":
