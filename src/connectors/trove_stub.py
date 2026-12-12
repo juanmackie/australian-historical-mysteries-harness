@@ -1,8 +1,13 @@
 """Trove search planning and an API-ready stub.
 
 Trove is the National Library of Australia's discovery service. This module
-builds a documented search plan and checks for an API key, but the MVP does
-not call the live API and never returns invented results.
+builds a documented search plan and checks for an API key, but it does not
+call the live API and never returns invented results.
+
+The live implementation is :mod:`src.connectors.trove_client` (Trove API v3,
+rate-limited, cached, key in the ``X-API-KEY`` header only). ``search`` here
+stays an explicit stub for callers that only need the plan or the credential
+check.
 
 Set ``TROVE_API_KEY`` in the environment or in a local ``.env`` file
 (``.env.example`` shows the name). The key is never written to outputs.
