@@ -117,6 +117,7 @@ Open it in a browser.
     source_table.py           sources.csv validation and citation checks
     geo_output.py             CSV/GeoJSON export, redaction, SVG map
     gui.py                    lightweight local web GUI (stdlib only)
+    gui_template.html         the GUI's single HTML/CSS/JS page
     connectors/
       trove_stub.py           Trove search plan; API-ready stub
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)

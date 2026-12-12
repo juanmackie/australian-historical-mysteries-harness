@@ -39,6 +39,8 @@ class CaseResolutionTests(unittest.TestCase):
         self.assertIn("001-pilot-template", cases)
         self.assertTrue(cases[DEFAULT_CASE]["has_runner"])
         self.assertFalse(cases["001-pilot-template"]["has_runner"])
+        self.assertTrue(cases[DEFAULT_CASE]["synthetic"])
+        self.assertFalse(cases["001-pilot-template"]["synthetic"])
 
 
 class ResultsTests(unittest.TestCase):
@@ -47,6 +49,8 @@ class ResultsTests(unittest.TestCase):
         self.assertEqual(len(data["ranked"]), 5)
         self.assertEqual(data["reconstruction"]["true_bearing_deg"], 253.5)
         self.assertIn("/api/map", data["map"])
+        self.assertEqual(data["sources"], 6)
+        self.assertTrue(data["synthetic"])
         self.assertNotIn("position_lat", json.dumps(data))
 
     def test_map_file_is_resolved_by_name(self):
@@ -119,6 +123,22 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("http://", INDEX_HTML)
         self.assertNotIn("https://", INDEX_HTML)
         self.assertIn("<!doctype html>", INDEX_HTML)
+
+    def test_redesign_has_one_system_and_motion_guard(self):
+        self.assertIn("The harness ledger", INDEX_HTML)
+        self.assertIn("Why this score", INDEX_HTML)
+        self.assertIn("prefers-reduced-motion", INDEX_HTML)
+        self.assertIn(":focus-visible", INDEX_HTML)
+        self.assertIn("skip", INDEX_HTML)
+        self.assertIn("role=\"status\"", INDEX_HTML)
+        self.assertNotIn("violet", INDEX_HTML.lower())
+
+    def test_every_referenced_element_id_exists(self):
+        import re
+        referenced = set(re.findall(r"\$\('([a-z0-9-]+)'\)", INDEX_HTML))
+        declared = set(re.findall(r'id="([a-z0-9-]+)"', INDEX_HTML))
+        self.assertTrue(referenced)
+        self.assertEqual(referenced - declared, set())
 
 
 if __name__ == "__main__":

@@ -1,0 +1,527 @@
+<!doctype html>
+<!--
+  Design direction follows the published ideas of the Taste Skill
+  (github.com/Leonxlnx/taste-skill, MIT): one system, equal edges, real
+  content, restrained motion for a non-tech subject, accessible controls.
+  The skill is not installed and none of its code or assets are used.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Local GUI for the Australian Historical Mysteries Harness: run a case, read its ledger, check its map and verify its outputs.">
+<title>AHM Harness · Case ledger</title>
+<style>
+  :root {
+    --paper: #f3efe5;
+    --surface: #fffdf8;
+    --ink: #1d1b16;
+    --muted: #6d675a;
+    --rule: #d8d1c0;
+    --rule-strong: #b9b09b;
+    --accent: #1f4e5a;
+    --accent-deep: #173f49;
+    --accent-soft: #e4ecec;
+    --stamp: #8e2f24;
+    --ok: #2f6b4f;
+    --code-bg: #1d1b16;
+    --code-ink: #ece7d9;
+    --r: 4px;
+    --sans: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.5 var(--sans);
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .skip {
+    position: absolute; left: -9999px; top: 0; z-index: 20;
+    background: var(--ink); color: var(--surface);
+    padding: 10px 14px; font-size: 13px;
+  }
+  .skip:focus { left: 12px; top: 12px; }
+  .wrap { width: min(100% - 40px, 1280px); margin-inline: auto; }
+
+  /* Masthead */
+  .masthead { border-bottom: 1px solid var(--rule); }
+  .masthead-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 0; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    font: 600 11px/1 var(--mono); letter-spacing: .08em;
+    border: 1px solid var(--ink); padding: 5px 6px;
+  }
+  .brand-name { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; }
+  .masthead-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .stamp {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .14em;
+    border: 1px solid currentColor; padding: 3px 7px; color: var(--stamp);
+  }
+  .stamp.neutral { color: var(--muted); }
+  .host { font: 11px var(--mono); color: var(--muted); }
+
+  /* Intro */
+  .intro { padding: 34px 0 22px; max-width: 800px; }
+  h1 {
+    font: 500 clamp(30px, 4.2vw, 46px)/1.05 var(--serif);
+    letter-spacing: -.02em; margin: 0 0 12px;
+  }
+  .lede { margin: 0; color: var(--muted); font-size: 16px; max-width: 62ch; }
+
+  /* Workspace */
+  .workspace {
+    display: grid; grid-template-columns: 300px minmax(0, 1fr);
+    gap: 20px; align-items: start; padding-bottom: 28px;
+  }
+  .stack { display: grid; gap: 20px; min-width: 0; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--rule);
+    border-radius: var(--r); padding: 18px; min-width: 0;
+  }
+  .rail .panel + .panel { margin-top: 20px; }
+  .panel-title {
+    font: 600 10px/1 var(--sans); text-transform: uppercase;
+    letter-spacing: .14em; color: var(--muted); margin: 0;
+  }
+  .panel-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rule);
+    margin-bottom: 14px;
+  }
+  .panel-kicker {
+    font: 10px var(--mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: .08em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Controls */
+  .field-label {
+    display: block; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .1em; color: var(--muted); margin: 14px 0 6px;
+  }
+  select {
+    width: 100%; padding: 9px 10px; font: inherit; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--rule-strong);
+    border-radius: var(--r);
+  }
+  select:hover { border-color: var(--accent); }
+  .actions { display: grid; gap: 8px; margin-top: 16px; }
+  .btn {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 10px 12px; font: 500 13px/1.2 var(--sans); text-align: left;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--rule-strong); border-radius: var(--r);
+    cursor: pointer;
+    transition: transform .15s ease, border-color .15s ease,
+                background .15s ease, box-shadow .15s ease;
+  }
+  .btn::after {
+    content: "\2192"; margin-left: auto; color: var(--muted);
+    opacity: 0; transform: translateX(-3px);
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 1px 0 var(--rule); }
+  .btn:hover::after { opacity: 1; transform: none; }
+  .btn:active { transform: translateY(0); box-shadow: none; background: var(--accent-soft); }
+  .btn:disabled { opacity: .45; cursor: progress; transform: none; box-shadow: none; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fffdf8; }
+  .btn-primary::after { opacity: .8; transform: none; }
+  .btn-primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+  .btn-primary:active { background: #12333b; }
+  .status { margin: 14px 0 0; font-size: 12px; color: var(--muted); min-height: 18px; }
+  .status.busy { color: var(--accent); }
+  .status.ok { color: var(--ok); }
+  .status.fail { color: var(--stamp); }
+
+  .note-panel p { margin: 0 0 10px; font-size: 13px; }
+  .note-panel p:last-child { margin-bottom: 0; }
+  .fine { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+
+  /* Facts */
+  .facts {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 14px 18px; margin: 0 0 18px;
+  }
+  .facts > div { border-left: 2px solid var(--rule); padding-left: 10px; }
+  .facts dt {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted);
+  }
+  .facts dd { margin: 3px 0 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+
+  /* Table */
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  caption {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .1em; color: var(--muted);
+    padding: 8px 10px; border-bottom: 1px solid var(--ink); white-space: nowrap;
+  }
+  td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tbody tr { transition: background .15s ease; }
+  tbody tr:hover { background: #f7f3e8; }
+  tr.is-eliminated td { color: var(--muted); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip {
+    display: inline-block; font-size: 9px; text-transform: uppercase;
+    letter-spacing: .1em; border: 1px solid; padding: 2px 6px;
+    border-radius: 2px; white-space: nowrap;
+  }
+  .chip.ranked { color: var(--ok); }
+  .chip.elim { color: var(--stamp); }
+  details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+  details summary:hover { text-decoration: underline; text-underline-offset: 2px; }
+  details ul { margin: 8px 0 0; padding-left: 16px; color: var(--muted); font-size: 12px; }
+  details li { margin: 2px 0; }
+  .empty {
+    margin: 0; padding: 14px; border: 1px dashed var(--rule-strong);
+    color: var(--muted); font-size: 13px;
+  }
+
+  /* Map */
+  .map-frame {
+    margin: 0; border: 1px solid var(--rule); border-radius: var(--r);
+    overflow: hidden; background: #fff;
+  }
+  .map-frame[hidden] { display: none; }
+  .map-frame img { display: block; width: 100%; height: auto; }
+
+  /* Log */
+  .panel-dark { background: var(--code-bg); border-color: var(--code-bg); color: var(--code-ink); }
+  .panel-dark .panel-title, .panel-dark .panel-kicker { color: #a39d8d; }
+  .panel-dark .panel-head { border-bottom-color: #3a372f; }
+  #log {
+    margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+    font: 12px/1.55 var(--mono); max-height: 300px; overflow: auto;
+  }
+
+  /* Footer */
+  .foot {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 18px 0 40px; border-top: 1px solid var(--rule);
+    color: var(--muted); font-size: 11px;
+  }
+
+  /* Motion: one entrance, quiet hovers, nothing on scroll */
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .masthead { animation: enter .4s ease-out both; }
+  main { animation: enter .55s .05s ease-out both; }
+
+  @media (max-width: 920px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .wrap { width: min(100% - 28px, 1280px); }
+    .intro { padding-top: 24px; }
+    .btn { min-height: 44px; }
+    .panel { padding: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-row">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">AHM</span>
+      <span class="brand-name">Australian Historical Mysteries</span>
+    </div>
+    <div class="masthead-meta">
+      <span class="stamp" id="stamp" title="This case is synthetic or has not been verified">Synthetic</span>
+      <span class="host">127.0.0.1</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="intro">
+    <h1>The harness ledger</h1>
+    <p class="lede">Run a case, read its sources, and check the outputs. A rank is a
+      hypothesis with its arithmetic shown, not an identification.</p>
+  </section>
+
+  <div class="workspace">
+    <aside class="rail" aria-label="Case controls">
+      <section class="panel">
+        <h2 class="panel-title">Case file</h2>
+        <label class="field-label" for="case">Working case</label>
+        <select id="case"></select>
+        <div class="actions">
+          <button id="btn-run" class="btn btn-primary" type="button">Run case</button>
+          <button id="btn-validate" class="btn" type="button">Check sources</button>
+          <button id="btn-tests" class="btn" type="button">Run tests</button>
+          <button id="btn-verify" class="btn" type="button">Verify outputs</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite">Ready.</p>
+      </section>
+
+      <section class="panel note-panel">
+        <h2 class="panel-title">Reading this</h2>
+        <p>A rank orders candidates under the case's stated weights. It is not an
+          identification. Open <em>Why this score</em> in the table to see every
+          contribution and every contradiction.</p>
+        <p class="fine">Local only. No external assets, no telemetry, no precise
+          coordinates in this interface.</p>
+      </section>
+    </aside>
+
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Ledger</h2>
+          <span class="panel-kicker" id="case-kicker"></span>
+        </div>
+        <dl id="summary" class="facts"></dl>
+        <div id="ranked" class="table-scroll"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Map</h2>
+          <span class="panel-kicker">Public-safe · rounded coordinates</span>
+        </div>
+        <figure class="map-frame" id="map-frame" hidden>
+          <img id="map" alt="Case map showing the reconstructed search area, the reference point and candidate positions">
+        </figure>
+        <p class="fine" id="map-empty">No figure exists for this case yet.</p>
+      </section>
+
+      <section class="panel panel-dark">
+        <div class="panel-head">
+          <h2 class="panel-title">Action log</h2>
+          <span class="panel-kicker">stdout + stderr</span>
+        </div>
+        <pre id="log" tabindex="0" aria-label="Action log">No action yet.</pre>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <span>AHM Harness · local web GUI · Python standard library</span>
+  <span>Model outputs are hypotheses, not discoveries.</span>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ACTION_LABELS = {
+  'run-case': 'Run case',
+  'validate-sources': 'Check sources',
+  'tests': 'Run tests',
+  'verify': 'Verify outputs',
+};
+let busy = false;
+let caseList = [];
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || response.statusText);
+  return payload;
+}
+
+function selectedCase() {
+  return caseList.find((item) => item.name === $('case').value) || null;
+}
+
+function syncControls() {
+  const item = selectedCase();
+  $('btn-run').disabled = busy || !item || !item.has_runner;
+  $('btn-run').title = item && !item.has_runner ? 'This case has no run_case.py yet.' : '';
+  const stamp = $('stamp');
+  const synthetic = Boolean(item && item.synthetic);
+  stamp.textContent = synthetic ? 'Synthetic' : 'Unverified';
+  stamp.classList.toggle('neutral', !synthetic);
+  stamp.title = synthetic
+    ? 'This case is synthetic and is not a real claim'
+    : 'This case has no verified real-world result';
+  $('case-kicker').textContent = item ? item.name : '';
+}
+
+async function loadCases() {
+  const { cases } = await api('/api/cases');
+  caseList = cases;
+  const select = $('case');
+  select.innerHTML = '';
+  for (const item of cases) {
+    const option = document.createElement('option');
+    option.value = item.name;
+    option.textContent = item.name + (item.has_runner ? '' : ' (no runner)');
+    select.appendChild(option);
+  }
+  const names = cases.map((item) => item.name);
+  select.value = names.includes('000-synthetic-test-case') ? '000-synthetic-test-case' : (names[0] || '');
+  syncControls();
+  await refresh();
+}
+
+function addFact(list, key, value) {
+  const box = document.createElement('div');
+  const dt = document.createElement('dt');
+  dt.textContent = key;
+  const dd = document.createElement('dd');
+  dd.textContent = value;
+  box.append(dt, dd);
+  list.appendChild(box);
+}
+
+async function refresh() {
+  const name = $('case').value;
+  if (!name) return;
+  const data = await api('/api/results?case=' + encodeURIComponent(name));
+
+  const summary = $('summary');
+  summary.innerHTML = '';
+  const view = data.reconstruction || {};
+  if (view.observation && view.observation.date) addFact(summary, 'Reported', view.observation.date);
+  if (view.true_bearing_deg != null) addFact(summary, 'True bearing', view.true_bearing_deg + '\u00b0');
+  if (view.uncertainty_radius_km != null) addFact(summary, 'Search radius', view.uncertainty_radius_km + ' km');
+  addFact(summary, 'Source records', String(data.sources));
+  addFact(summary, 'Candidates', String(data.ranked.length));
+  const lead = data.ranked.find((row) => row.eliminated !== 'yes');
+  if (lead) addFact(summary, 'Leading', lead.candidate_id + ' \u00b7 ' + Number(lead.total).toFixed(2));
+  if (data.drift && data.drift.max_distance_from_baseline_km != null) {
+    addFact(summary, 'Drift spread', data.drift.max_distance_from_baseline_km + ' km');
+  }
+
+  const ranked = $('ranked');
+  ranked.innerHTML = '';
+  if (!data.ranked.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = 'No ranked results yet. Fill the case template, then run the case.';
+    ranked.appendChild(empty);
+  } else {
+    const table = document.createElement('table');
+    const caption = document.createElement('caption');
+    caption.textContent = 'Ranked candidates with score breakdown';
+    table.appendChild(caption);
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const label of ['Rank', 'Candidate', 'Total', 'State', 'Why this score']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    for (const row of data.ranked) {
+      const tr = document.createElement('tr');
+      const eliminated = row.eliminated === 'yes';
+      if (eliminated) tr.className = 'is-eliminated';
+
+      const rank = document.createElement('td');
+      rank.className = 'num';
+      rank.textContent = row.rank;
+      const candidate = document.createElement('td');
+      candidate.textContent = row.candidate_id;
+      const total = document.createElement('td');
+      total.className = 'num';
+      total.textContent = Number(row.total).toFixed(2);
+      const state = document.createElement('td');
+      const chip = document.createElement('span');
+      chip.className = 'chip ' + (eliminated ? 'elim' : 'ranked');
+      chip.textContent = eliminated ? 'Eliminated' : 'Ranked';
+      state.appendChild(chip);
+
+      const why = document.createElement('td');
+      const details = document.createElement('details');
+      const summaryLine = document.createElement('summary');
+      summaryLine.textContent = 'Why this score';
+      details.appendChild(summaryLine);
+      const list = document.createElement('ul');
+      for (const part of String(row.breakdown || '').split(' | ')) {
+        if (!part.trim()) continue;
+        const item = document.createElement('li');
+        item.textContent = part;
+        list.appendChild(item);
+      }
+      details.appendChild(list);
+      why.appendChild(details);
+
+      tr.append(rank, candidate, total, state, why);
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    ranked.appendChild(table);
+  }
+
+  const frame = $('map-frame');
+  if (data.map) {
+    $('map').src = data.map + '&t=' + Date.now();
+    frame.hidden = false;
+    $('map-empty').hidden = true;
+  } else {
+    $('map').removeAttribute('src');
+    frame.hidden = true;
+    $('map-empty').hidden = false;
+  }
+}
+
+async function act(action) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll('.btn').forEach((button) => { button.disabled = true; });
+  const label = ACTION_LABELS[action] || action;
+  const status = $('status');
+  status.className = 'status busy';
+  status.textContent = label + '...';
+  $('log').textContent = '';
+  try {
+    const result = await api('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, case: $('case').value }),
+    });
+    $('log').textContent = result.output;
+    status.className = 'status ' + (result.ok ? 'ok' : 'fail');
+    status.textContent = (result.ok ? 'Done: ' : 'Failed: ') + label;
+    await refresh();
+  } catch (error) {
+    $('log').textContent = String(error);
+    status.className = 'status fail';
+    status.textContent = 'Failed: ' + label;
+  } finally {
+    busy = false;
+    document.querySelectorAll('.btn').forEach((button) => { button.disabled = false; });
+    syncControls();
+  }
+}
+
+$('case').addEventListener('change', () => { syncControls(); refresh().catch(showError); });
+$('btn-run').addEventListener('click', () => act('run-case'));
+$('btn-validate').addEventListener('click', () => act('validate-sources'));
+$('btn-tests').addEventListener('click', () => act('tests'));
+$('btn-verify').addEventListener('click', () => act('verify'));
+
+function showError(error) {
+  const status = $('status');
+  status.className = 'status fail';
+  status.textContent = String(error);
+}
+
+loadCases().catch(showError);
+</script>
+</body>
+</html>
