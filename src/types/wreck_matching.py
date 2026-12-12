@@ -7,7 +7,7 @@ except the three Case-000 strings now read from optional config keys
 
 Required config keys (missing or malformed values raise
 ``KeyError``/``TypeError``/``ValueError``/``OSError``, which ``src.run``
-converts to exit 2): ``case_id``;
+converts to exit 2):
 ``public_precision`` (``model_decimals``, ``candidate_decimals``);
 ``reference``; ``declination``; ``observation`` (``bearing_deg``,
 ``distance_nm``, ``bearing_type``, ``bearing_uncertainty_deg``,
@@ -28,6 +28,14 @@ string, else ``ValueError``):
 - ``figure_stem``: stem for ``figures/<figure_stem>.svg`` (no extension,
   no path separator). Default: sanitised ``case_id`` / directory name
   plus ``"_map"``.
+- ``synthetic`` (bool) and ``label``: a synthetic case publishes
+  ``"synthetic": true`` and shows its ``label`` (default the synthetic
+  banner) in the ranked title, reconstruction, and map subtitle. A
+  non-synthetic case publishes ``false`` and shows ``label`` only if
+  configured (default empty). ``case_id`` itself is optional: the
+  directory name is the fallback everywhere it is needed.
+- ``compass_label``: map ray label for the uncorrected observation
+  bearing. Default: ``"compass <bearing_deg>° (uncorrected)"``.
 
 Case 000 sets ``runner_title="Case 000"``,
 ``map_title="Case 000 · reconstructed position and candidates"`` and
@@ -83,7 +91,7 @@ from src.scoring import (
 from src.source_table import validate_case
 
 
-LABEL = "SYNTHETIC - NOT A REAL CLAIM"
+SYNTHETIC_LABEL_DEFAULT = "SYNTHETIC - NOT A REAL CLAIM"
 
 
 def read_rows(path: Path) -> list[dict[str, str]]:
@@ -91,9 +99,10 @@ def read_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def write_ranked_markdown(path: Path, breakdowns) -> None:
+def write_ranked_markdown(path: Path, breakdowns, label: str = "") -> None:
+    title = f"# Ranked candidates · {label}" if label else "# Ranked candidates"
     lines = [
-        f"# Ranked candidates · {LABEL}",
+        title,
         "",
         "Scores are case policy, not truth. The breakdown column shows every",
         "weighted contribution and contradiction.",
@@ -125,6 +134,22 @@ def _default_figure_stem(case_id: str) -> str:
     return f"{slug}_map"
 
 
+def figure_relpath(config: dict, case_dir: Path) -> str:
+    """Expected figure path relative to the case/output root.
+
+    Single source of truth for the figure filename, shared by the
+    runner and ``methodology/verify.py`` byte comparison. Raises
+    ``ValueError`` for a ``figure_stem`` containing a path separator
+    or a non-string/empty optional value.
+    """
+    raw_case_id = config.get("case_id")
+    case_id = str(raw_case_id) if raw_case_id else case_dir.name
+    stem = _optional_config_string(config, "figure_stem", _default_figure_stem(case_id))
+    if "/" in stem or "\\" in stem:
+        raise ValueError("case-config 'figure_stem' must be a bare file stem, not a path")
+    return f"figures/{stem}.svg"  
+
+
 def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
     output = output_dir
     results_dir = output / "results"
@@ -142,13 +167,16 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
     map_title = _optional_config_string(
         config, "map_title", f"{runner_title} · reconstructed position and candidates"
     )
-    figure_stem = _optional_config_string(
-        config, "figure_stem", _default_figure_stem(case_id_for_defaults)
-    )
-    if "/" in figure_stem or "\\" in figure_stem:
-        raise ValueError("case-config 'figure_stem' must be a bare file stem, not a path")
+    figure_rel = figure_relpath(config, case_dir)
 
-    print(f"{runner_title} · {LABEL}")
+    synthetic = config.get("synthetic") is True
+    raw_label = config.get("label")
+    if raw_label is not None and not isinstance(raw_label, str):
+        raise ValueError("case-config 'label' must be a string")
+    label = (raw_label or "").strip() or (
+        SYNTHETIC_LABEL_DEFAULT if synthetic else ""
+    )
+    print(f"{runner_title} · {label}" if label else runner_title)
     source_report = validate_case(case_dir)
     print(f"Source validation: {source_report.summary()}")
     if not source_report.ok:
@@ -184,12 +212,12 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
 
     ranked_rows = [item.to_row() for item in breakdowns]
     write_csv(results_dir / "ranked.csv", ranked_rows, list(ranked_rows[0].keys()))
-    write_ranked_markdown(results_dir / "ranked.md", breakdowns)
+    write_ranked_markdown(results_dir / "ranked.md", breakdowns, label)
 
     reconstruction = {
-        "case_id": config["case_id"],
-        "synthetic": True,
-        "label": LABEL,
+        "case_id": case_id_for_defaults,
+        "synthetic": synthetic,
+        "label": label,
         "method": position.method,
         "reference": {
             "name": reference.name,
@@ -214,7 +242,13 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
         "public_center_lat": round(position.lat, decimals),
         "public_center_lon": round(position.lon, decimals),
         "uncertainty_radius_km": round(position.uncertainty_radius_km, 3),
-        "note": "Search-priority area reconstructed from a synthetic report. Not a discovered location.",
+        "note": (
+            "Search-priority area reconstructed from a synthetic report. "
+            "Not a discovered location."
+            if synthetic
+            else "Search-priority area reconstructed from the case "
+            "observation. Not a discovered location."
+        ),
     }
     assert_public_safe(reconstruction, max_decimals=decimals)
     write_json(results_dir / "reconstruction.json", reconstruction)
@@ -314,9 +348,9 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
             )
         )
     write_svg_map(
-        figures_dir / f"{figure_stem}.svg",
+        output / figure_rel,
         title=map_title,
-        subtitle=LABEL,
+        subtitle=label,
         center_lat=position.lat,
         center_lon=position.lon,
         extent_km=45,
@@ -329,7 +363,7 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
             )
         ],
         rays=[
-            MapRay(reference.lat, reference.lon, observation.bearing_deg, 45, "compass 245° (uncorrected)"),
+            MapRay(reference.lat, reference.lon, observation.bearing_deg, 45, _optional_config_string(config, "compass_label", f"compass {observation.bearing_deg:g}° (uncorrected)")),
             MapRay(
                 reference.lat, reference.lon, position.true_bearing_deg, 45,
                 f"true {position.true_bearing_deg:.1f}° (declination {declination.value_deg:+.1f}°)",
@@ -338,6 +372,9 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
         caption=(
             "SYNTHETIC data, not a real place or wreck. The shaded area is a search-priority "
             "area, not a discovered location. Public coordinates are rounded."
+            if synthetic
+            else "The shaded area is a search-priority area, not a discovered "
+            "location. Public coordinates are rounded."
         ),
     )
 

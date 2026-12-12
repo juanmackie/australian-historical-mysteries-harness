@@ -40,6 +40,7 @@ from src.geo_output import (  # noqa: E402
 )
 from src.quote_verifier import verify_case_quotes  # noqa: E402
 from src.run import RUNNERS  # noqa: E402
+from src.types.wreck_matching import figure_relpath  # noqa: E402
 from src.source_table import (  # noqa: E402
     extract_citations,
     load_sources,
@@ -234,6 +235,29 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                         published.read_bytes() == recomputed.read_bytes(),
                         f"recomputed {relative} matches published",
                     )
+                if declared_type == "wreck-matching":
+                    try:
+                        config = json.loads(
+                            (case_dir / "case-config.json").read_text(
+                                encoding="utf-8"
+                            )
+                        )
+                        fig_rel = figure_relpath(config, case_dir)
+                    except (OSError, ValueError) as error:
+                        checker.check(False, "figure path from case-config", str(error))
+                    else:
+                        published_fig = case_dir / fig_rel
+                        recomputed_fig = Path(tmp) / fig_rel
+                        if not published_fig.is_file():
+                            checker.check(False, f"published {fig_rel} exists")
+                        elif not recomputed_fig.is_file():
+                            checker.check(False, f"recomputed {fig_rel} exists")
+                        else:
+                            checker.check(
+                                published_fig.read_bytes()
+                                == recomputed_fig.read_bytes(),
+                                f"recomputed {fig_rel} matches published",
+                            )
     else:
         print(f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)")
 

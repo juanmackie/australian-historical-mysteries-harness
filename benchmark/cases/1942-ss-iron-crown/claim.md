@@ -2,7 +2,9 @@
 
 ## Narrowest question
 
-Using only evidence whose content predates the 2019-04-23 cutoff,
+Using only the evidence listed below, screened against the
+2019-04-23 cutoff (two rows carry version-date caveats requiring
+human confirmation before freeze; see the IC02/IC03 notes below),
 where would a search for the resting place of SS *Iron Crown*, lost on
 1942-06-04 on a voyage from Whyalla, have been prioritised first, and
 how wide an area do the pre-cutoff sources jointly justify?
@@ -28,7 +30,10 @@ handling is recorded only in `README.md` and is not part of this claim.
   notes and `README.md`).
 - A reference summary citing Stone (2006), page 436, places the
   sinking 44 nautical miles off Gabo Island, with five crew survived
-  and the remaining 37 died [S:SRC-IC03].
+  and the remaining 37 died [S:SRC-IC03]. The summary page as
+  accessed in 2026 states no publication or update date, so this
+  row is provisional pending sighting of Stone (2006) page 436
+  itself (see `sources.csv` reliability notes).
 - An Australian War Memorial photograph record states that SS
   *Mulbera* picked up survivors from *Iron Crown*, sunk by a Japanese
   submarine on 1942-06-04 [S:SRC-IC04].
