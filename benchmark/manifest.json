@@ -85,6 +85,30 @@
         "Trove fetches were blocked (HTTP 418); no 1943 newspaper row is included. Retrieve at freeze time from a scan.",
         "Record the war-grave and heritage gate check: Centaur is a protected war grave of 268 people; desk benchmark only."
       ]
+    },
+    {
+      "case_id": "1904-ss-nemesis",
+      "title": "SS Nemesis",
+      "cutoff_date": "2022-05",
+      "label_coarse": "SS Nemesis - 73-metre iron steamship lost in July 1904 with 32 lives on a voyage from Newcastle to Melbourne; a wreck off the NSW coast near Port Kembla/Wollongong (as sourced), reported to Heritage NSW after the May 2022 seabed survey, with the identification announced by Heritage NSW in February 2024.",
+      "label_source_urls": [
+        "https://subsea.com.au/projects/ss-nemesis.html",
+        "https://www.environment.nsw.gov.au/maritimeheritageapp/ViewSiteDetail.aspx?siteid=890",
+        "https://www.environment.nsw.gov.au/news/ss-nemesis-120-year-old-shipwreck-mystery-solved-and-search-for-relatives-begins",
+        "https://www.csiro.au/en/news/All/News/2024/February/Solving-the-maritime-mystery-of-the-SS-Nemesis"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Confirm the register entry's version date, or replace it with an archived pre-cutoff copy; the page as currently served describes 2022-2024 survey work.",
+        "Resolve or preserve the 8 versus 9 July 1904 day discrepancy from a primary record; three rows say 8 July and one says 9 July.",
+        "Sight the 1984 Fred Matson notes originals behind SRC-NM03; the 2022 compilation was not checked against them.",
+        "Trove fetches returned HTTP 418; no July 1904 newspaper row is included. Retrieve at freeze time from a scan.",
+        "Sight the CSIRO voyage report and the Heritage NSW identification report; the sourced identifier basis is dimensions, layout, and damage matching, not a nameplate.",
+        "The exact May 2022 contact day is not sourced; keep the 2022-05 month bound unless a primary record gives the day.",
+        "Record the heritage and war-grave gate check: 32 lives were lost and the site is protected under the Underwater Cultural Heritage Act 2018; desk benchmark only."
+      ]
     }
   ]
 }
