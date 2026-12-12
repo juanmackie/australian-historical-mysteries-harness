@@ -20,10 +20,17 @@ flag is only a review-readiness signal: it does not freeze anything. A human
 reviewer owns the freeze, so ``freeze_status`` is copied from the manifest
 unchanged and ``summary.frozen`` stays 0.
 
-Provisional rows are rows that are not yet safe to freeze: their
-``reliability_notes`` start with ``PROVISIONAL`` or
-``MODERN SUMMARY (PROVISIONAL)``, or the notes explicitly name a check that
-must happen "before freeze". ``dated_rows`` is every other row.
+Two distinct row counters are reported, and are not conflated:
+
+- ``provisional_rows``: rows whose ``reliability_notes`` start with
+  ``PROVISIONAL`` or ``MODERN SUMMARY (PROVISIONAL)`` (the strict
+  machine-readable prefix a cutoff filter must exclude).
+  ``dated_rows`` is every row without that prefix, so
+  provisional + dated = total rows.
+- ``freeze_check_rows``: rows (provisional or dated) whose notes
+  explicitly name a check that must happen "before freeze". This
+  overlaps both counters above; it measures human-review load,
+  not datedness.
 """
 
 from __future__ import annotations
@@ -57,25 +64,37 @@ MEASUREMENT_DETAIL = (
 
 
 def is_provisional_row(row: dict[str, str]) -> bool:
-    """True iff a sources.csv row is not yet safe to freeze."""
+    """True iff the row carries the strict provisional prefix.
+
+    This prefix is the machine-readable cutoff marker: automated
+    filters must exclude these rows regardless of the ``date``
+    column. Freeze-check mentions are counted separately (see
+    :func:`is_freeze_check_row`).
+    """
     notes = (row.get("reliability_notes") or "").strip()
-    if notes.startswith(PROVISIONAL_PREFIXES):
-        return True
+    return notes.startswith(PROVISIONAL_PREFIXES)
+
+
+def is_freeze_check_row(row: dict[str, str]) -> bool:
+    """True iff the row's notes explicitly require a before-freeze check."""
+    notes = row.get("reliability_notes") or ""
     return bool(_FREEZE_PENDING_RE.search(notes))
 
 
-def count_source_rows(case_dir: str | Path) -> tuple[int, int]:
-    """Return ``(provisional_rows, dated_rows)`` for a case's sources.csv.
+def count_source_rows(case_dir: str | Path) -> tuple[int, int, int]:
+    """Return ``(provisional_rows, dated_rows, freeze_check_rows)``.
 
     Wholly blank rows are skipped, matching
     :func:`src.quote_verifier.verify_case_quotes`. A missing sources.csv
-    yields ``(0, 0)``; the quote verifier reports the missing file.
+    yields ``(0, 0, 0)``; the quote verifier reports the missing file.
+    ``freeze_check_rows`` overlaps the other two counters.
     """
     path = Path(case_dir) / "sources.csv"
     provisional = 0
     dated = 0
+    freeze_check = 0
     if not path.is_file():
-        return provisional, dated
+        return provisional, dated, freeze_check
     with path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             if not any((value or "").strip() for value in row.values()):
@@ -84,7 +103,9 @@ def count_source_rows(case_dir: str | Path) -> tuple[int, int]:
                 provisional += 1
             else:
                 dated += 1
-    return provisional, dated
+            if is_freeze_check_row(row):
+                freeze_check += 1
+    return provisional, dated, freeze_check
 
 
 def _entry_report(entry: dict, cases_dir: Path) -> dict:
@@ -101,7 +122,7 @@ def _entry_report(entry: dict, cases_dir: Path) -> dict:
     assessment = assess_case(case_dir, quote_report=quotes)
     validation = validate_case(case_dir)
     findings = scan_case(case_dir)
-    provisional_rows, dated_rows = count_source_rows(case_dir)
+    provisional_rows, dated_rows, freeze_check_rows = count_source_rows(case_dir)
 
     quotes_ok = quotes.ok
     validate_ok = validation.ok
@@ -125,6 +146,7 @@ def _entry_report(entry: dict, cases_dir: Path) -> dict:
         "claim_lint_clean": claim_lint_clean,
         "provisional_rows": provisional_rows,
         "dated_rows": dated_rows,
+        "freeze_check_rows": freeze_check_rows,
         "ready_for_freeze_review": ready,
     }
 

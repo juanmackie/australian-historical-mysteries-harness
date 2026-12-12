@@ -74,11 +74,20 @@ class BuildReportTests(unittest.TestCase):
                 self.assertTrue(entry["ready_for_freeze_review"])
 
     def test_provisional_counts(self):
+        # Strict prefix counter: Southern Cloud all-provisional; Iron
+        # Crown carries no prefix (its freeze checks are counted
+        # separately below); AE1 mixes three prefixed rows with three
+        # dated rows.
         self.assertEqual(self.entries["1931-southern-cloud"]["provisional_rows"], 3)
+        self.assertEqual(self.entries["1942-ss-iron-crown"]["provisional_rows"], 0)
+        self.assertEqual(self.entries["1914-hmas-ae1"]["provisional_rows"], 3)
+        self.assertEqual(self.entries["1914-hmas-ae1"]["dated_rows"], 3)
         self.assertGreaterEqual(
-            self.entries["1942-ss-iron-crown"]["provisional_rows"], 1
+            self.entries["1942-ss-iron-crown"]["freeze_check_rows"], 1
         )
-        self.assertGreaterEqual(self.entries["1914-hmas-ae1"]["provisional_rows"], 1)
+        self.assertGreaterEqual(
+            self.entries["1914-hmas-ae1"]["freeze_check_rows"], 1
+        )
         for entry in self.entries.values():
             self.assertEqual(
                 entry["provisional_rows"] + entry["dated_rows"],
