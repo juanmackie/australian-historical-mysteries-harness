@@ -30,6 +30,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 from src.run import RUNNERS
+from src.triage import ETHICS_EXCLUSION_THRESHOLD, TriageResult, rank_cases
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = ROOT / "cases"
@@ -69,22 +70,69 @@ def _case_type(path: Path) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+_UNRANKED = {
+    "priority": None,
+    "excluded": False,
+    "level": None,
+    "needs_human": False,
+}
+
+
+def _factory_fields(
+    case_name: str, synthetic: bool, ranked: dict[str, TriageResult]
+) -> dict[str, object]:
+    """Read-only factory queue annotations for one case.
+
+    ``needs_human`` is True when the triage queue excludes the case
+    (consultation gate or no falsifier), when a real case is already at
+    the L4 auto cap (L5 and L6 are human gates), or when the ethics axis
+    is at the consultation threshold. Synthetic cases at L4 are finished
+    fixtures, not human-needed work, so the level rule skips them.
+
+    A case missing from the ranking (it should not happen: both walk the
+    same direct children of ``cases/``) gets ``priority`` and ``level``
+    of None instead of a misleading zero, and no flags.
+    """
+    result = ranked.get(case_name)
+    if result is None:
+        return dict(_UNRANKED)
+    needs_human = (
+        result.excluded
+        or (result.level >= 4 and not synthetic)
+        or result.axes.get("ethics_risk", 0.0) >= ETHICS_EXCLUSION_THRESHOLD
+    )
+    return {
+        "priority": result.priority,
+        "excluded": result.excluded,
+        "level": result.level,
+        "needs_human": needs_human,
+    }
+
+
 def list_cases() -> list[dict[str, object]]:
     """Return case directories with their type and synthetic flags.
 
     ``runnable`` is True only when the type names a known runner
     (``src.run.RUNNERS``); an unknown type is not runnable.
+
+    Each item also carries read-only factory fields from one triage pass
+    over ``cases/``: ``priority`` (float or None), ``excluded`` (bool),
+    ``level`` (int or None) and ``needs_human`` (bool; see
+    :func:`_factory_fields`).
     """
+    ranked = {result.case_id: result for result in rank_cases(CASES_DIR)}
     cases = []
     for path in sorted(CASES_DIR.iterdir()):
         if path.is_dir() and not path.name.startswith("."):
             case_type = _case_type(path)
+            synthetic = _is_synthetic(path)
             cases.append(
                 {
                     "name": path.name,
                     "type": case_type,
                     "runnable": case_type in RUNNERS,
-                    "synthetic": _is_synthetic(path),
+                    "synthetic": synthetic,
+                    **_factory_fields(path.name, synthetic, ranked),
                 }
             )
     return cases

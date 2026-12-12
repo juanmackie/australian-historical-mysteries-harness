@@ -343,6 +343,22 @@ function selectedCase() {
   return caseList.find((item) => item.name === $('case').value) || null;
 }
 
+// Factory fields come from /api/cases (src.triage). Older or unranked
+// entries may miss them, so every field falls back to a neutral label.
+function levelLabel(item) {
+  return item && item.level != null ? 'L' + item.level : 'L?';
+}
+
+function priorityLabel(item) {
+  return item && typeof item.priority === 'number'
+    ? 'p ' + item.priority.toFixed(3)
+    : 'p ?';
+}
+
+function factoryLabel(item) {
+  return levelLabel(item) + ' \u00b7 ' + priorityLabel(item);
+}
+
 function syncControls() {
   const item = selectedCase();
   $('btn-run').disabled = busy || !item || !item.runnable;
@@ -354,7 +370,17 @@ function syncControls() {
   stamp.title = synthetic
     ? 'This case is synthetic and is not a real claim'
     : 'This case has no verified real-world result';
-  $('case-kicker').textContent = item ? item.name : '';
+  const kicker = $('case-kicker');
+  kicker.textContent = '';
+  if (item) {
+    kicker.append(item.name + ' \u00b7 ' + factoryLabel(item));
+    if (item.needs_human) {
+      const chip = document.createElement('span');
+      chip.className = 'chip elim';
+      chip.textContent = 'Needs human';
+      kicker.append(' ', chip);
+    }
+  }
 }
 
 async function loadCases() {
@@ -365,7 +391,9 @@ async function loadCases() {
   for (const item of cases) {
     const option = document.createElement('option');
     option.value = item.name;
-    option.textContent = item.name + (item.runnable ? '' : ' (no runner)');
+    option.textContent = item.name + (item.runnable ? '' : ' (no runner)')
+      + ' \u00b7 ' + factoryLabel(item)
+      + (item.needs_human ? ' \u00b7 human' : '');
     select.appendChild(option);
   }
   const names = cases.map((item) => item.name);

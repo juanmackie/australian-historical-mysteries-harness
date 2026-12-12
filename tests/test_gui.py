@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from src.gui import (  # noqa: E402
     DEFAULT_CASE,
     INDEX_HTML,
+    _factory_fields,
     list_cases,
     load_results,
     make_server,
@@ -43,6 +44,36 @@ class CaseResolutionTests(unittest.TestCase):
         self.assertFalse(cases["001-pilot-template"]["runnable"])
         self.assertTrue(cases[DEFAULT_CASE]["synthetic"])
         self.assertFalse(cases["001-pilot-template"]["synthetic"])
+
+
+class FactoryBoardTests(unittest.TestCase):
+    """The case list exposes read-only factory queue fields."""
+
+    def test_factory_fields_for_representative_cases(self):
+        cases = {item["name"]: item for item in list_cases()}
+        # 000 is the finished synthetic fixture: L4 but no human needed.
+        synthetic = cases[DEFAULT_CASE]
+        self.assertEqual(synthetic["level"], 4)
+        self.assertIsInstance(synthetic["priority"], float)
+        self.assertFalse(synthetic["excluded"])
+        self.assertFalse(synthetic["needs_human"])
+        for name in ("001-pilot-template", "004-bass-strait-wreck-matching"):
+            with self.subTest(name=name):
+                item = cases[name]
+                self.assertIsInstance(item["level"], int)
+                self.assertIsInstance(item["priority"], float)
+                self.assertIsInstance(item["excluded"], bool)
+                self.assertIsInstance(item["needs_human"], bool)
+                self.assertGreater(item["priority"], 0.0)
+                self.assertFalse(item["excluded"])
+                self.assertFalse(item["needs_human"])
+
+    def test_unranked_case_gets_neutral_defaults(self):
+        fields = _factory_fields("no-such-case", synthetic=False, ranked={})
+        self.assertEqual(
+            fields,
+            {"priority": None, "excluded": False, "level": None, "needs_human": False},
+        )
 
 
 class ResultsTests(unittest.TestCase):
@@ -104,6 +135,13 @@ class ServerTests(unittest.TestCase):
         with urlopen(self.base + "/api/results?case=" + DEFAULT_CASE, timeout=5) as response:
             results = json.loads(response.read())
         self.assertEqual(len(results["ranked"]), 5)
+
+    def test_cases_endpoint_includes_factory_fields(self):
+        with urlopen(self.base + "/api/cases", timeout=5) as response:
+            cases = {item["name"]: item for item in json.loads(response.read())["cases"]}
+        self.assertEqual(cases[DEFAULT_CASE]["level"], 4)
+        self.assertIn("priority", cases[DEFAULT_CASE])
+        self.assertIn("needs_human", cases[DEFAULT_CASE])
 
     def test_map_endpoint_serves_svg(self):
         with urlopen(
