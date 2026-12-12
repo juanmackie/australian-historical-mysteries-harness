@@ -159,6 +159,57 @@ Fetched or attempted this session but **not** used as rows:
   assembled this session, and writing a row without those fields
   would invent entries.
 
+## Measurement (v1, indicative)
+
+Verdict: **not measurable at v1.** No `model-input.json` is written for
+this case, so `python -m src.benchmark --measure` reports `measured`
+false with reason `no model-input.json`.
+
+### Candidate observations reviewed
+
+- SRC-SY01: "120 nautical miles west of Shark Bay, Western Australia".
+  This is where Detmers' account places the action, not where Sydney
+  came to rest. Sydney was hit, steamed slowly south for hours, was
+  last seen about ten miles away, and was gone from view by midnight.
+  Reading the battle position as the sinking position would misstate
+  the row.
+- SRC-SY02: the CSIRO and Bureau of Meteorology drift analysis. This
+  is method evidence produced in the lead-up to the 2008 search, and
+  its conclusion concerns where Kormoran's rafts probably launched,
+  not where Sydney lies. Using it as the observation would import
+  label-side search method into the evidence side.
+- SRC-SY06: the Trocas raft recovery "west-north-west of Carnarvon".
+  It recovered Kormoran survivors and does not locate Sydney.
+- SRC-SY03 and SRC-SY05: a search recommendation and the provenance of
+  Detmers' action report. Neither gives a position.
+
+### Missing ingredients
+
+1. A pre-cutoff absolute position, bearing-and-distance line, or route
+   for Sydney's resting place. None is in the frozen rows.
+2. A label point and tolerance. The held-out label is coast-scale
+   ("off the Western Australian coast"), so it names no point. Choosing
+   one now would tune on the 16 March 2008 discovery.
+
+A human would have to set a coarse label point and a tolerance
+independent of the discovery, and a pre-cutoff primary row would have
+to supply the observation, before this case could be measured.
+
+### Paired independence
+
+This verdict uses no Kormoran discovery material: not the 12 March
+2008 find, its position, its depth, or its imagery. Detmers' reported
+battle position is admissible pre-cutoff evidence in both cases, but
+this case does not use it as a Sydney observation (see above), and it
+would not identify a resting place if it did. The same independence
+check is recorded in the Kormoran README.
+
+### No model input written
+
+No `model-input.json` is written because both ingredients are missing.
+An input with an invented label point would produce a number, not a
+measurement.
+
 ## Verification run this session (accessed 2026-12-12)
 
 - Quote verifier, library call `verify_case_quotes` on this

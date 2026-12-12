@@ -541,5 +541,52 @@ class CliTests(unittest.TestCase):
         self.assertIn("gone", err.getvalue())
 
 
+# --- Paired Sydney II / Kormoran measurement verdicts (P3, tranche 18) ---
+# Kept as a separate class at the end of the file so a parallel lane that
+# edits this file can be merged without touching these assertions.
+
+
+class PairedSydneyKormoranMeasurementTests(unittest.TestCase):
+    """The paired 1941 cases are honestly not measurable at v1.
+
+    Each case README records why: Sydney II has no pre-cutoff
+    observation of its resting place, and neither case has a label
+    point (the held-out label is coast-scale). No model-input.json is
+    written, so the report must say measured=false instead of carrying
+    a forced number.
+    """
+
+    CASE_IDS = ("1941-hmas-sydney-ii", "1941-hsk-kormoran")
+
+    @classmethod
+    def setUpClass(cls):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        cls.entries = {entry["case_id"]: entry for entry in report["entries"]}
+
+    def _assert_not_measured(self, case_id: str) -> None:
+        entry = self.entries[case_id]
+        self.assertFalse(entry["measured"])
+        self.assertIsNone(entry["covered"])
+        self.assertIsNone(entry["miss_km"])
+        self.assertIsNone(entry["radius_km"])
+        self.assertIsNone(entry["predicted_centre"])
+        self.assertEqual(entry["reason"], "no model-input.json")
+        self.assertFalse((CASES_DIR / case_id / "model-input.json").exists())
+
+    def test_sydney_ii_is_not_measured_at_v1(self):
+        self._assert_not_measured("1941-hmas-sydney-ii")
+
+    def test_kormoran_is_not_measured_at_v1(self):
+        self._assert_not_measured("1941-hsk-kormoran")
+
+    def test_both_readmes_record_the_verdict(self):
+        for case_id in self.CASE_IDS:
+            with self.subTest(case_id=case_id):
+                readme = (CASES_DIR / case_id / "README.md").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn("not measurable at v1", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

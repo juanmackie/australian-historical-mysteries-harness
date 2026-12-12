@@ -159,6 +159,69 @@ Fetched or attempted this session but **not** used as rows:
   assembled this session, and writing a row without those fields
   would invent entries.
 
+## Measurement (v1, indicative)
+
+Verdict: **not measurable at v1.** No `model-input.json` is written for
+this case, so `python -m src.benchmark --measure` reports `measured`
+false with reason `no model-input.json`.
+
+### Candidate observation reviewed
+
+The Western Australian Museum's Finding Sydney page gives the position
+that Detmers provided during RAN interrogation in 1941 as an absolute
+position in degrees and minutes. It adds that the researchers "found
+no reason to doubt Detmers' claim that the battle had taken place
+near" that position. This is a genuine pre-cutoff absolute position,
+not discovery information, and it is the strongest observation
+available.
+
+It is not in the frozen rows: SRC-KO02 quotes other paragraphs of the
+same page. Using it would require extending that excerpt, recomputing
+`file_hash_sha256`, and a human freeze check. That step is not taken
+because the case still fails on the label below.
+
+### Missing ingredients
+
+1. A label point and tolerance. The held-out label is coast-scale
+   ("off the Western Australian coast"). It names no town, island, or
+   other point, so no point can be derived from it without inventing
+   one. A point chosen near the evidence, or near the 12 March 2008
+   find, would tune the label.
+2. A documented uncertainty for the interrogation position. Detmers
+   gave a remembered position under interrogation. Any uncertainty in
+   kilometres would be a v1 assumption, and it must be documented as
+   one.
+
+The wreck is also where Kormoran was abandoned and scuttled after the
+action, not exactly the battle position. No row bounds the drift
+between them, so the interrogation position is a prior on the battle,
+not a fix on the wreck.
+
+### What would make it measurable
+
+A human-set coarse label point and tolerance, independent of the 2008
+discovery coordinates, plus the documented interrogation uncertainty.
+With those, a new `absolute_position` model (`lat`, `lon`,
+`uncertainty_km`, measured against the label point) would be the
+natural fit: the existing `bearing_distance` model can express an
+absolute position only through an arbitrary reference point. That
+model is not added now because no case can be measured with it, and an
+unexercised model is untested surface.
+
+### Paired independence
+
+This verdict uses no Sydney discovery material: not the 16 March 2008
+find, its position, its depth, or its imagery. Detmers' reported
+battle position is admissible pre-cutoff evidence in both cases and is
+cited independently in each. The same independence check is recorded
+in the Sydney II README.
+
+### No model input written
+
+No `model-input.json` is written because both ingredients are missing.
+An input with an invented label point would produce a number, not a
+measurement.
+
 ## Verification run this session (accessed 2026-12-12)
 
 - Quote verifier, library call `verify_case_quotes` on this
