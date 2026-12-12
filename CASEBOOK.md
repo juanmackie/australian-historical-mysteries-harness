@@ -86,8 +86,16 @@ falls, and B becomes the better first pilot for the drift machinery.
 
 ## How to start a case
 
-1. Copy `cases/001-pilot-template` to a new numbered directory.
-2. State the narrowest testable claim in `claim.md`.
-3. Write the falsifiers before searching.
-4. Add sources with `prompts/01-archivist.md`.
-5. Stop if Indigenous cultural heritage enters the scope.
+```sh
+python -m src.wizard "VHR S766"        # questions
+python -m src.wizard "VHR S766" --yes  # no questions
+python -m src.wizard --next 002-vhr-s766
+```
+
+The wizard creates the numbered case, records the register URL and open
+questions, and writes header-only source and candidate tables. It never invents
+a source or a coordinate. If it reports `CONSULTATION REQUIRED`, stop.
+
+To start by hand, copy `cases/001-pilot-template` to a new numbered directory,
+state the narrowest testable claim in `claim.md`, and write the falsifiers
+before searching.

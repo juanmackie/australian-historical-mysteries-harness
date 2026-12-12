@@ -110,12 +110,14 @@ Open it in a browser.
     03-physicist.md           navigation, drift, assumptions, sensitivity
     04-sceptic.md             attack the leading hypothesis
     05-verifier.md            re-run, check links, hashes and redaction
+    06-intake-wizard.md       start and work through a case
   src/
     navigation.py             bearings, declination, destination, ranking, ranges
     scoring.py                transparent multi-factor scoring
     drift.py                  time-stepped drift and sensitivity interface
     source_table.py           sources.csv validation and citation checks
     geo_output.py             CSV/GeoJSON export, redaction, SVG map
+    wizard.py                 case intake and next-step wizard
     gui.py                    lightweight local web GUI (stdlib only)
     gui_template.html         the GUI's single HTML/CSS/JS page
     connectors/
@@ -139,6 +141,7 @@ Open it in a browser.
     test_drift.py
     test_connectors.py
     test_gui.py
+    test_wizard.py
 ```
 
 Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`
@@ -166,14 +169,27 @@ dependency.
 
 ## How to start a new case
 
-1. Copy `cases/001-pilot-template` to `cases/002-your-case`.
-2. In `claim.md`, write the narrowest testable question. Do not write a
+The intake wizard creates a numbered case from a short reference:
+
+```sh
+python -m src.wizard "VHR S766"        # asks a few questions
+python -m src.wizard "VHR S766" --yes  # no questions (agent mode)
+python -m src.wizard --next 002-vhr-s766
+```
+
+It records the register URL and the open questions, writes header-only source
+and candidate tables, and never invents a source or a coordinate. If it reports
+`CONSULTATION REQUIRED`, stop.
+
+You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
+
+1. In `claim.md`, write the narrowest testable question. Do not write a
    conclusion.
-3. In `hypotheses.md`, write each hypothesis with its falsifier before
+2. In `hypotheses.md`, write each hypothesis with its falsifier before
    searching.
-4. Keep `sources.csv` and `candidates.csv` headers unchanged.
-5. Add a `case-config.json` and a runner only when you have real inputs.
-6. Stop if Indigenous cultural heritage enters the scope (see below).
+3. Keep `sources.csv` and `candidates.csv` headers unchanged.
+4. Add a `case-config.json` and a runner only when you have real inputs.
+5. Stop if Indigenous cultural heritage enters the scope (see below).
 
 ## How to add a source
 
