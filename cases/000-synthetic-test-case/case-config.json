@@ -3,6 +3,9 @@
   "type": "wreck-matching",
   "synthetic": true,
   "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "runner_title": "Case 000",
+  "map_title": "Case 000 · reconstructed position and candidates",
+  "figure_stem": "case000_map",
   "public_precision": {
     "candidate_decimals": 2,
     "model_decimals": 2

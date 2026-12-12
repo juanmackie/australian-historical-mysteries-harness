@@ -1,0 +1,20 @@
+"""Mystery-type plugin registry.
+
+Plugin contract: a case's ``case-config.json`` carries a non-empty
+string ``"type"`` that selects a runner from :data:`RUNNERS`. A runner
+is a callable ``fn(case_dir, output_dir) -> int`` that reads only the
+case directory and writes only under the output directory, returning a
+process-style exit code (0 on success). Malformed config inside a
+runner raises ``KeyError``/``TypeError``/``ValueError``/``OSError``,
+which ``src.run`` converts to exit 2; runners must not catch those
+for config errors. Unknown or missing types also exit 2 in ``src.run``.
+
+``src.run`` re-exports :data:`RUNNERS` so existing
+``from src.run import RUNNERS`` consumers (GUI, verifier) keep working.
+"""
+
+from .wreck_matching import _run_wreck_matching
+
+RUNNERS = {"wreck-matching": _run_wreck_matching}
+
+__all__ = ["RUNNERS"]

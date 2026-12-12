@@ -33,6 +33,7 @@ def _load_compare():
 
 
 COMPARE = _load_compare()
+FIGURE = "figures/case000_map.svg"
 
 
 class RunByteIdenticalTests(unittest.TestCase):
@@ -42,7 +43,7 @@ class RunByteIdenticalTests(unittest.TestCase):
             with redirect_stdout(out):
                 code = run_main(["000-synthetic-test-case", "--output-dir", tmp])
             self.assertEqual(code, 0, out.getvalue())
-            for relative in COMPARE:
+            for relative in (*COMPARE, FIGURE):
                 published = (CASE_DIR / relative).read_bytes()
                 recomputed = (Path(tmp) / relative).read_bytes()
                 self.assertEqual(recomputed, published, relative)
