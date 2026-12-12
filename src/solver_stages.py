@@ -28,11 +28,16 @@ Stages
 - :func:`identity_stage` (``identity``): cross-register candidate pairs
   from the registers configured in ``case-config.json``, using
   :mod:`src.harvest` and :func:`src.identity_sweep.find_identity_pairs`.
+- :func:`file_stage` (``agent``): the file-backed agent seam. It reads
+  ``<case_dir>/agent/stage-results.json``, written by an external agent or
+  a human between proactive runs, and aggregates its stage tokens.
 
 ``ADVISORY_STAGES`` maps those names to the functions.
 ``DEFAULT_ADVISORY_STAGES`` is what the default proactive solver runs:
-``("reprints", "sceptic")``. ``identity`` is available but needs register
-inputs configured, so it is not in the default set.
+``("reprints", "sceptic", "agent")``. ``identity`` is available but needs
+register inputs configured, so it is not in the default set. ``agent`` is
+in the default set because an absent stage-results file is a harmless
+``skipped`` token; the stage activates only when the file exists.
 
 Missing versus unreadable inputs
 -------------------------------
@@ -249,10 +254,102 @@ def identity_stage(
     )
 
 
+def file_stage(case_dir: str | Path) -> tuple[str, str]:
+    """Advisory agent seam backed by ``agent/stage-results.json``.
+
+    External agent or human writes ``<case_dir>/agent/stage-results.json``
+    between proactive runs; the proactive loop re-reads it each iteration.
+    Expected shape::
+
+        {"stages": {"<name>": {"result": "pass|warn|fail|skipped",
+                               "detail": "..."}},
+         "agent": "...", "summary": "..."}
+
+    ``agent`` and ``summary`` are optional strings and per-stage ``detail``
+    is optional. A missing file is ``("skipped", "no agent
+    stage-results.json")``. Bad JSON, a wrong shape, an unknown result
+    token or a missing/empty ``stages`` object is ``("fail", reason)``.
+
+    The aggregate is ``fail`` if any file stage failed, else ``warn`` if
+    any warned, else ``pass`` (every stage passed or skipped). The detail
+    is ``summary`` when present, else the stage list; both are truncated
+    with :func:`_truncate`.
+
+    Trust boundary: this file is case-directory data, not harness code.
+    Treat it as untrusted input: this function validates its shape and
+    token vocabulary only. It never executes its content, and a ``pass``
+    here is the external agent's claim, not independent evidence. The
+    stage is advisory: a ``fail`` does not block ``target_reached``.
+    """
+    path = Path(case_dir) / "agent" / "stage-results.json"
+    if not path.is_file():
+        return ("skipped", "no agent stage-results.json")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return (
+            "fail",
+            _truncate(f"cannot read agent stage-results.json: {error}"),
+        )
+    if not isinstance(raw, dict):
+        return ("fail", "agent stage-results.json is not an object")
+    stages = raw.get("stages")
+    if not isinstance(stages, dict):
+        return ("fail", "agent stage-results.json has no stages object")
+    if not stages:
+        return ("fail", "agent stage-results.json lists no stages")
+    for field_name in ("agent", "summary"):
+        value = raw.get(field_name)
+        if value is not None and not isinstance(value, str):
+            return (
+                "fail",
+                _truncate(
+                    f"agent stage-results.json {field_name} is not a string"
+                ),
+            )
+    tokens: dict[str, str] = {}
+    for name, entry in stages.items():
+        if not isinstance(entry, dict):
+            return (
+                "fail",
+                _truncate(f"agent stage {name!r} is not an object"),
+            )
+        result = entry.get("result")
+        if result not in STAGE_RESULTS:
+            return (
+                "fail",
+                _truncate(
+                    f"agent stage {name!r} has unknown result: {result!r}"
+                ),
+            )
+        detail = entry.get("detail")
+        if detail is not None and not isinstance(detail, str):
+            return (
+                "fail",
+                _truncate(f"agent stage {name!r} detail is not a string"),
+            )
+        tokens[name] = result
+    if "fail" in tokens.values():
+        aggregate = "fail"
+    elif "warn" in tokens.values():
+        aggregate = "warn"
+    else:
+        aggregate = "pass"
+    summary = raw.get("summary")
+    if summary:
+        detail_text = summary
+    else:
+        detail_text = "; ".join(
+            f"{name}={result}" for name, result in tokens.items()
+        )
+    return (aggregate, _truncate(detail_text))
+
+
 ADVISORY_STAGES = {
     "reprints": reprint_stage,
     "sceptic": sceptic_stage,
     "identity": identity_stage,
+    "agent": file_stage,
 }
 
-DEFAULT_ADVISORY_STAGES = ("reprints", "sceptic")
+DEFAULT_ADVISORY_STAGES = ("reprints", "sceptic", "agent")

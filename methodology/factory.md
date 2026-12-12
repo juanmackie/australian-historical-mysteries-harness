@@ -1,6 +1,7 @@
 # Factory v1: triage and deterministic orchestrator
 
-Status: v1. Stdlib only, no network, no LLM or agent-role stages. The factory
+Status: v1. Stdlib only, no network, no LLM calls. Agent roles enter only
+through the file-backed advisory seam (see Proactive solving). The factory
 orders cases and re-runs the existing deterministic pipeline. It does not
 think.
 
@@ -177,6 +178,43 @@ not gates: `target_reached` is unchanged and still needs only `validate`,
 `quotes` and the maturity level. `identity` (cross-register candidate
 pairs from the registers in `case-config.json`) is available in
 `src.solver_stages.ADVISORY_STAGES` but is not in the default set.
+
+### Agent stages (file seam)
+
+An external agent or a human leaves stage results in
+`<case_dir>/agent/stage-results.json`. The `agent` advisory stage is in the
+default set and re-reads the file on every iteration, so a file written
+between runs (or changed during one) is picked up by the next iteration. A
+missing file is a harmless `skipped` token.
+
+```json
+{
+  "agent": "sceptic-role",
+  "summary": "sceptic pass: 2 findings, none fatal",
+  "stages": {
+    "source-audit": {"result": "pass", "detail": "3 rows checked"},
+    "hypothesis-attack": {"result": "warn", "detail": "one alternative fits"}
+  }
+}
+```
+
+`stages` is required and must be a non-empty object. Each entry needs a
+`result` of `pass`, `warn`, `fail` or `skipped` (optional `detail`). `agent`
+and `summary` are optional strings. The stage aggregates to `fail` if any
+file stage failed, else `warn` if any warned, else `pass` (all passed or
+skipped). Bad JSON, a wrong shape, an unknown result token or a missing or
+empty `stages` object is `fail` with a truncated reason. The ledger records
+the aggregate as `stages.agent` and the summary (or stage list) as
+`stage_details.agent`.
+
+The file is untrusted case-directory data: the harness validates its shape
+and token vocabulary only, never executes it, and a `pass` is the external
+agent's claim rather than independent evidence.
+
+The success gate is unchanged: `agent=fail` is ledgered but does not block
+`target_reached` (which still needs `validate`, `quotes` and the target
+level). Gating progress on an agent failure is a future policy decision,
+not something v1 silently implies.
 
 v1 honesty: deterministic stages converge in one iteration or stall, so
 the loop mostly proves the case is already as far as code can take it. It

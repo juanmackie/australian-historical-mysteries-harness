@@ -67,9 +67,12 @@ with a ``.level`` attribute are injectable. Future agent-role stages
 loop. The default assessor is :func:`src.maturity.assess_case`; the default
 solver validates the source table, runs ``python -m src.run`` when the
 configured type has a runner, verifies the case quotes in-process, and
-records advisory stages (``reprints``, ``sceptic``) from
+records advisory stages (``reprints``, ``sceptic``, ``agent``) from
 :mod:`src.solver_stages`. Advisory results never affect success: the
-``target_reached`` gate is still ``validate`` + ``quotes`` + level.
+``target_reached`` gate is still ``validate`` + ``quotes`` + level. The
+``agent`` stage is the file-backed seam over
+``<case_dir>/agent/stage-results.json``; it is ``skipped`` when no agent
+file exists, so the default solver does not need an agent to run.
 """
 
 from __future__ import annotations
@@ -195,11 +198,13 @@ def _deterministic_solver(
     checks quote provenance. All stages except ``run`` are in-process.
 
     Advisory stages from :data:`src.solver_stages.DEFAULT_ADVISORY_STAGES`
-    (``reprints``, ``sceptic``) are recorded after ``quotes``. Their values
-    are ``pass``/``warn``/``fail``/``skipped``; an exception becomes
-    ``error`` and never crashes the solver. They are ledgered evidence
-    only: success still requires only ``validate``, ``quotes`` and the
-    target level.
+    (``reprints``, ``sceptic``, ``agent``) are recorded after ``quotes``.
+    Their values are ``pass``/``warn``/``fail``/``skipped``; an exception
+    becomes ``error`` and never crashes the solver. ``agent`` reads the
+    optional ``agent/stage-results.json`` file, so it is ``skipped`` when
+    no external agent has written one. Advisory results are ledgered
+    evidence only: success still requires only ``validate``, ``quotes``
+    and the target level.
     """
     case_path = Path(case_dir)
     stages: dict[str, str] = {}

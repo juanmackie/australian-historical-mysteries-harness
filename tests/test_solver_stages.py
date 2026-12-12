@@ -21,6 +21,7 @@ from src.proactive import TARGET_REACHED, proactive_solve  # noqa: E402
 from src.solver_stages import (  # noqa: E402
     ADVISORY_STAGES,
     DEFAULT_ADVISORY_STAGES,
+    file_stage,
     identity_stage,
     reprint_stage,
     sceptic_stage,
@@ -83,6 +84,16 @@ def write_config(case_dir, config):
     (Path(case_dir) / "case-config.json").write_text(
         json.dumps(config), encoding="utf-8"
     )
+
+
+def write_agent_results(case_dir, payload):
+    path = Path(case_dir) / "agent" / "stage-results.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(payload, str):
+        path.write_text(payload, encoding="utf-8")
+    else:
+        path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
 
 
 class ReprintStageTests(unittest.TestCase):
@@ -260,9 +271,113 @@ class IdentityStageTests(unittest.TestCase):
         self.assertIn("no identity pairs across 2 record(s)", detail)
 
 
+class FileStageTests(unittest.TestCase):
+    def test_absent_file_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(
+                file_stage(tmp), ("skipped", "no agent stage-results.json")
+            )
+
+    def test_all_pass_passes_with_summary_detail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {
+                    "agent": "sceptic-role",
+                    "summary": "two stages checked",
+                    "stages": {
+                        "source-audit": {"result": "pass"},
+                        "quote-check": {"result": "skipped"},
+                    },
+                },
+            )
+            result, detail = file_stage(tmp)
+
+        self.assertEqual(result, "pass")
+        self.assertIn("two stages checked", detail)
+
+    def test_warn_dominates_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {
+                    "stages": {
+                        "source-audit": {"result": "pass"},
+                        "hypothesis-attack": {
+                            "result": "warn",
+                            "detail": "alternative fits",
+                        },
+                    }
+                },
+            )
+            result, detail = file_stage(tmp)
+
+        self.assertEqual(result, "warn")
+        self.assertIn("hypothesis-attack=warn", detail)
+
+    def test_fail_dominates_warn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {
+                    "stages": {
+                        "source-audit": {"result": "warn"},
+                        "quote-check": {"result": "fail"},
+                    }
+                },
+            )
+            self.assertEqual(file_stage(tmp)[0], "fail")
+
+    def test_malformed_json_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(tmp, "{not json")
+            result, detail = file_stage(tmp)
+
+        self.assertEqual(result, "fail")
+        self.assertIn("cannot read agent stage-results.json", detail)
+
+    def test_unknown_result_token_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp, {"stages": {"source-audit": {"result": "maybe"}}}
+            )
+            result, detail = file_stage(tmp)
+
+        self.assertEqual(result, "fail")
+        self.assertIn("unknown result", detail)
+
+    def test_missing_stages_object_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(tmp, {"agent": "sceptic-role"})
+            result, detail = file_stage(tmp)
+
+        self.assertEqual(result, "fail")
+        self.assertIn("no stages object", detail)
+
+    def test_empty_stages_object_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(tmp, {"stages": {}})
+            self.assertEqual(file_stage(tmp)[0], "fail")
+
+    def test_non_object_stage_entry_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(tmp, {"stages": {"source-audit": "pass"}})
+            self.assertEqual(file_stage(tmp)[0], "fail")
+
+    def test_non_string_summary_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {"summary": 3, "stages": {"source-audit": {"result": "pass"}}},
+            )
+            self.assertEqual(file_stage(tmp)[0], "fail")
+
+
 class AdvisoryRegistryTests(unittest.TestCase):
     def test_default_stages_are_registered(self):
-        self.assertEqual(DEFAULT_ADVISORY_STAGES, ("reprints", "sceptic"))
+        self.assertEqual(
+            DEFAULT_ADVISORY_STAGES, ("reprints", "sceptic", "agent")
+        )
         for name in DEFAULT_ADVISORY_STAGES:
             self.assertIn(name, ADVISORY_STAGES)
         self.assertIn("identity", ADVISORY_STAGES)
@@ -299,6 +414,43 @@ class ProactiveAdvisoryIntegrationTest(unittest.TestCase):
         for name in DEFAULT_ADVISORY_STAGES:
             self.assertIn(name, stages)
             self.assertIn(stages[name], STAGE_RESULTS | {"error"})
+
+    def test_default_solver_ledgers_agent_warn_without_blocking_success(self):
+        summary = "sceptic pass: one weak finding"
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            write_agent_results(
+                copy,
+                {
+                    "agent": "sceptic-role",
+                    "summary": summary,
+                    "stages": {
+                        "source-audit": {"result": "pass"},
+                        "hypothesis-attack": {"result": "warn"},
+                    },
+                },
+            )
+            ledger = Path(tmp) / "proactive.jsonl"
+            result = proactive_solve(copy, 120, target_level=4, ledger_path=ledger)
+            events = self._events(ledger)
+
+        self.assertTrue(result.success)
+        self.assertEqual(result.stop_reason, TARGET_REACHED)
+        self.assertEqual(events[0]["stages"]["agent"], "warn")
+        self.assertIn(summary, events[0]["stage_details"]["agent"])
+
+    def test_agent_fail_is_ledgered_but_does_not_block_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            write_agent_results(
+                copy, {"stages": {"quote-check": {"result": "fail"}}}
+            )
+            ledger = Path(tmp) / "proactive.jsonl"
+            result = proactive_solve(copy, 120, target_level=4, ledger_path=ledger)
+            events = self._events(ledger)
+
+        self.assertTrue(result.success)
+        self.assertEqual(events[0]["stages"]["agent"], "fail")
 
     def test_advisory_exception_is_ledgered_as_error_not_raised(self):
         def boom(case_dir):
