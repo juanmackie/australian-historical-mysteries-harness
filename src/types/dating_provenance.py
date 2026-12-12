@@ -99,7 +99,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.geo_output import assert_public_safe, write_csv, write_json
-from src.source_table import validate_case
+from src.source_table import load_sources, validate_case
 from src.types.common import _optional_config_string, synthetic_label
 
 ITEM_FIELDS = (
@@ -451,8 +451,48 @@ def _write_ranked_markdown(
         "proven dates. An empty interval means the constraints as recorded "
         "cannot all hold."
     )
+    lines.append(
+        "Ranked by interval width (narrowest first), then item_id; "
+        "infeasible items rank last. When constraints conflict, the named "
+        "row is the first that empties the running interval in file order; "
+        "reordering rows can change which row is named."
+    )
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def _validate_source_references(
+    items: list[Item], constraints: list[Constraint], case_dir: Path
+) -> None:
+    """Reject source_ids tokens in items/constraints absent from sources.csv.
+
+    ``validate_case`` checks the source table and prose citations, not
+    these CSV cells; without this cross-check a provenance runner would
+    publish unresolvable citations verbatim.
+    """
+    known = {
+        row.get("source_id", "") for row in load_sources(case_dir / "sources.csv")
+    }
+    known.discard("")
+
+    def tokens(cell: str) -> list[str]:
+        return [token for token in re.split(r"[;,\s]+", cell or "") if token]
+
+    for item in items:
+        for token in tokens(item.source_ids):
+            if token not in known:
+                raise ValueError(
+                    f"item {item.item_id!r} cites unknown source_id {token!r} "
+                    "(not in sources.csv)"
+                )
+    for constraint in constraints:
+        for token in tokens(constraint.source_ids):
+            if token not in known:
+                raise ValueError(
+                    f"constraint for item {constraint.item_id!r} "
+                    f"(line {constraint.line}) cites unknown source_id "
+                    f"{token!r} (not in sources.csv)"
+                )
 
 
 def _run_dating_provenance(case_dir: Path, output_dir: Path) -> int:
@@ -486,6 +526,7 @@ def _run_dating_provenance(case_dir: Path, output_dir: Path) -> int:
     items = _read_items(items_path)
     item_ids = {item.item_id for item in items}
     constraints = _read_constraints(constraints_path, item_ids)
+    _validate_source_references(items, constraints, case_dir)
     by_item: dict[str, list[Constraint]] = {item_id: [] for item_id in item_ids}
     for constraint in constraints:
         by_item[constraint.item_id].append(constraint)
@@ -546,6 +587,8 @@ def _run_dating_provenance(case_dir: Path, output_dir: Path) -> int:
             "infeasible": len(ranked) - feasible_count,
         },
     }
+    # Schema consistency only: this report has no coordinate-like keys,
+    # so the public-safety walk proves nothing about the year values.
     assert_public_safe(report, max_decimals=model_decimals)
     write_json(results_dir / "dating_report.json", report)
 

@@ -209,5 +209,25 @@ class VerifyRegistryTests(unittest.TestCase):
         )
 
 
+class DatingSourceReferenceTests(unittest.TestCase):
+    def test_unknown_constraint_source_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / CASE_NAME
+            shutil.copytree(CASE_DIR, case_dir)
+            path = case_dir / "inputs" / "constraints.csv"
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("SRC-D002", text)
+            path.write_text(
+                text.replace("SRC-D002", "SRC-D999"), encoding="utf-8"
+            )
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                code = run_main(
+                    [str(case_dir), "--output-dir", str(Path(tmp) / "out")]
+                )
+            self.assertEqual(code, 2, err.getvalue())
+            self.assertIn("SRC-D999", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

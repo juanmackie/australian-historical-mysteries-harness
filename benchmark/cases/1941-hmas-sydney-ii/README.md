@@ -178,6 +178,6 @@ Fetched or attempted this session but **not** used as rows:
 - Decimal-coordinate scan over this directory,
   `benchmark/manifest.json` and `tests/test_benchmark.py`
   (digit-dot-digit pattern): no matches.
-- Full test suite: `python -m unittest discover -s tests`, 333
-  tests, all passing (count unchanged; benchmark assertions
-  updated for 7 cases).
+- Full test suite: `python -m unittest discover -s tests`, all passing
+  (exact count in that run's own output; benchmark assertions updated
+  for 7 cases).
