@@ -181,3 +181,65 @@ Fetched or attempted this session but **not** used as rows:
   and `tests/test_benchmark.py` (digit-dot-digit pattern): no matches.
 - Full test suite: `python -m unittest discover -s tests`, all passing
   (exact count in that run's own output).
+
+## Model input (measurement v1, indicative)
+
+`model-input.json` (bearing_distance, the default model) records one
+indicative measurement. It is a cross-source consistency check, not a
+frozen benchmark score, and it must not be tuned on.
+
+### Derivation
+
+- Observation, SRC-CT02 only: "Point Lookout, on Stradbroke Island,
+  bearing W.S.W distant twenty four miles". The reference point is the
+  Point Lookout town centre. W.S.W. is read as 247.5 degrees true and
+  the distance 24 nautical miles is read as 44.45 km.
+- Label: the held-out coarse locality "off North Stradbroke Island"
+  from this README and the manifest. The label point is the public
+  coordinate of North Stradbroke Island, not a wreck position.
+
+### Assumptions (documented, not measured)
+
+- W.S.W. = 247.5 degrees true: the centre of the west-south-west point
+  on the 16-point compass (22.5 degree points). No magnetic correction
+  is applied: the source does not say which bearing type it is.
+- 24 nautical miles = 44.45 km: maritime context, 1 nmi = 1852 m.
+  24 statute miles would be 38.62 km.
+- `bearing_uncertainty_deg` = 22.5: half of a 45 degree compass octant,
+  for a bearing given to one compass point.
+- `distance_uncertainty_km` = 10.0: a rounded whole-mile figure plus a
+  night visual range estimate. It is about 22 percent of the range,
+  the same relative scale as the Iron Crown v1 input (20 km at 92.6 km).
+- `tolerance_km` = 50: the island envelope (about 38 km long and 11 km
+  wide) plus the ambiguity of "off" the island.
+- Coordinates are public geography at 2 decimal places: Point Lookout
+  town centre 27.43 S, 153.54 E; North Stradbroke Island
+  27.58 S, 153.47 E (Wikipedia pages fetched this session).
+
+### Measured result
+
+`python -m src.benchmark --measure` reports for this case: `measured`
+true, `covered` true, `miss_km` 34.17, `radius_km` 19.73,
+`label_tolerance_km` 50, `predicted_centre` -27.58, 153.12 (2 dp).
+
+The predicted centre is 34.17 km from the island-scale label point.
+The radius (19.73 km) alone does not cover it; the 50 km label
+tolerance does. That is the expected outcome of comparing a
+point-scale bearing statement with an island-scale locality.
+
+### Leakage and circularity caveats
+
+- SRC-CT02 is PROVISIONAL and undated (see `sources.csv`). Its
+  description is a later summary of 1943 facts, and a human must
+  confirm a pre-cutoff version before freeze.
+- The label locality is island-scale and coarse. The observation is
+  independent of it: the label point is not derived from the bearing
+  statement. The measurement tests whether two frozen framings agree;
+  it does not test the discovery position.
+- The locality wording also appears in SRC-CT07, a modern summary that
+  mentions the December 2009 find. That row is provisional, and the
+  label remains held-out material.
+- The bearing and the distance are single-source and unverified. A
+  copied or miscopied catalogue description would move the predicted
+  centre.
+- Public geography only: no wreck coordinate and no depth is recorded.

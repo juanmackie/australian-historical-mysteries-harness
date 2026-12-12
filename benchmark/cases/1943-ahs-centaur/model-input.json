@@ -1,0 +1,35 @@
+{
+  "source_id": "SRC-CT02",
+  "observation": {
+    "reference_name": "Point Lookout, North Stradbroke Island, Queensland",
+    "reference_lat": -27.43,
+    "reference_lon": 153.54,
+    "bearing_deg_true": 247.5,
+    "bearing_basis": "SRC-CT02: 'Point Lookout, on Stradbroke Island, bearing W.S.W distant twenty four miles'. W.S.W. is read as 247.5 degrees true, the centre of the west-south-west point on the 16-point compass (22.5 degree points). The source does not say whether the bearing is true or magnetic; v1 applies no magnetic correction.",
+    "distance_km": 44.45,
+    "distance_basis": "24 nautical miles = 44.45 km (1 nmi = 1852 m). The nautical reading is chosen for a ship at sea and is documented, not measured. 24 statute miles would be 38.62 km.",
+    "bearing_uncertainty_deg": 22.5,
+    "distance_uncertainty_km": 10.0
+  },
+  "label": {
+    "source_id": "SRC-CT07",
+    "locality_text": "Off North Stradbroke Island, Queensland (held-out coarse locality from README.md and the manifest; SRC-CT07 records the same locality wording)",
+    "point_lat": -27.58,
+    "point_lon": 153.47,
+    "tolerance_km": 50.0
+  },
+  "provenance": {
+    "reference_coords_url": "https://en.wikipedia.org/wiki/Point_Lookout,_Queensland",
+    "label_coords_url": "https://en.wikipedia.org/wiki/North_Stradbroke_Island",
+    "notes": [
+      "Coordinates are public headland and island geography, rounded to 2 decimal places (the repo public-coordinate rule, about 1 km). No wreck-site coordinate and no depth is recorded.",
+      "Point Lookout town centre is 27.43 S, 153.54 E; North Stradbroke Island is 27.58 S, 153.47 E (2 dp; Wikipedia pages fetched in this session).",
+      "bearing_uncertainty_deg = 22.5 is a documented assumption: half of a 45 degree compass octant, for a visual bearing stated to one compass point.",
+      "distance_uncertainty_km = 10.0 is a documented assumption: 24 miles is a rounded whole-mile figure, and a night visual range estimate is uncertain. 10 km is about 22 percent of the range, the same relative scale as the Iron Crown v1 input (20 km at 92.6 km).",
+      "The label point is the public coordinate of North Stradbroke Island (island scale), not a wreck position. tolerance_km = 50 covers the island envelope (about 38 km long and 11 km wide) plus the ambiguity of 'off' the island. It is a documented assumption, not a measurement.",
+      "Circularity guard: the label locality is island-scale and comes from held-out README material. The observation is the independent SRC-CT02 bearing and distance statement. The measurement checks whether the two frozen framings agree, not where the wreck was found. The label point is not derived from the bearing statement.",
+      "SRC-CT02 is a PROVISIONAL undated catalogue page (see sources.csv); a human must confirm a pre-cutoff version before freeze.",
+      "This measurement is indicative only. It is a cross-source consistency check between SRC-CT02 and the coarse label, not a frozen benchmark score, and it must not be tuned on."
+    ]
+  }
+}

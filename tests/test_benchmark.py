@@ -418,6 +418,28 @@ class MeasurementReportTests(unittest.TestCase):
         self.assertFalse(entry["covered"])
         self.assertGreaterEqual(report["coverage"]["measured"], 1)
 
+    def test_real_centaur_is_measured_with_public_safe_numbers(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entries = {entry["case_id"]: entry for entry in report["entries"]}
+        entry = entries["1943-ahs-centaur"]
+        self.assertTrue(entry["measured"])
+        self.assertEqual(entry["model"], "bearing_distance")
+        self.assertTrue(entry["covered"])
+        self.assertEqual(entry["label_tolerance_km"], 50.0)
+        self.assertIsInstance(entry["miss_km"], float)
+        self.assertIsInstance(entry["radius_km"], float)
+        self.assertGreater(entry["miss_km"], 0.0)
+        self.assertGreater(entry["radius_km"], 0.0)
+        centre = entry["predicted_centre"]
+        self.assertEqual(centre["lat"], round(centre["lat"], 2))
+        self.assertEqual(centre["lon"], round(centre["lon"], 2))
+        # Deterministic v1 inputs: miss 34.17 km is greater than the
+        # radius 19.73 km but inside radius plus the 50 km label
+        # tolerance, so the island-scale label is covered.
+        self.assertEqual(entry["miss_km"], 34.17)
+        self.assertEqual(entry["radius_km"], 19.73)
+        self.assertEqual(centre, {"lat": -27.58, "lon": 153.12})
+
 
 class CliTests(unittest.TestCase):
     def test_main_prints_report_json_and_exits_0(self):
