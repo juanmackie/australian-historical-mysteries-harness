@@ -1,0 +1,71 @@
+{
+  "case_id": "003-synthetic-aviation-loss",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "route-corridor and endurance scoring; planar cross-track approximation in the local tangent plane on a spherical Earth",
+  "last_known": {
+    "public_lat": -34.2,
+    "public_lon": 150.8,
+    "time": "1931-04-02T06:15:00"
+  },
+  "route": {
+    "from": {
+      "public_lat": -34.2,
+      "public_lon": 150.8
+    },
+    "to": {
+      "public_lat": -33.4,
+      "public_lon": 151.6
+    }
+  },
+  "aircraft": {
+    "cruise_speed_kmh": 140.0,
+    "endurance_hours": 3.0,
+    "corridor_width_km": 25.0
+  },
+  "max_range_km": 420.0,
+  "corridor_width_km": 25.0,
+  "weights": {
+    "corridor": 40.0,
+    "range": 40.0,
+    "along_track": 20.0,
+    "corridor_scale_km": 20.0,
+    "range_scale_km": 40.0
+  },
+  "candidates": [
+    {
+      "candidate_id": "CAND-A001",
+      "rank": 1,
+      "total": 93.33,
+      "eliminated": false,
+      "elimination_reason": "",
+      "dist_lastknown_km": 70.0,
+      "perp_corridor_km": 0.0,
+      "public_lat": -33.72,
+      "public_lon": 151.29
+    },
+    {
+      "candidate_id": "CAND-A002",
+      "rank": 2,
+      "total": 50.0,
+      "eliminated": false,
+      "elimination_reason": "",
+      "dist_lastknown_km": 105.2,
+      "perp_corridor_km": 55.0,
+      "public_lat": -33.89,
+      "public_lon": 151.88
+    },
+    {
+      "candidate_id": "CAND-A003",
+      "rank": 3,
+      "total": 40.0,
+      "eliminated": true,
+      "elimination_reason": "beyond endurance range",
+      "dist_lastknown_km": 460.0,
+      "perp_corridor_km": 0.0,
+      "public_lat": -30.99,
+      "public_lon": 153.9
+    }
+  ],
+  "note": "Search-priority scoring from a synthetic last-known position and route. Not a discovered location."
+}

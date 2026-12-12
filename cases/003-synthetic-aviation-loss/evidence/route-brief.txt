@@ -1,0 +1,8 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional route brief invented for the aviation-loss pipeline test.
+It does not describe any real aircraft, place, person, or event.
+
+The fictional service was planned from Cape Invented to Port Fictitious on 2 April 1931, with a last known report at the fictional position 34.20 S 150.80 E at 06:15.
+
+The imaginary aircraft never arrived. No wreckage, survivor or log was recovered
+in this invented story, and the route and position are invented inputs.

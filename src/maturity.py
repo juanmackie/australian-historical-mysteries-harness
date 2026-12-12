@@ -210,6 +210,7 @@ def _level_reasons(
     expected_ranked = {
         "drift-reconstruction": "results/sightings_ranked.csv",
         "wreck-matching": "results/ranked.csv",
+        "aviation-loss": "results/ranked.csv",
     }.get((config_data or {}).get("type"))
     if expected_ranked is not None:
         if len(_data_rows(case_dir / expected_ranked)) < 1:

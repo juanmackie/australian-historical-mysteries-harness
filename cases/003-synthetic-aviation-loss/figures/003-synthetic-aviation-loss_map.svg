@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" font-family="Helvetica, Arial, sans-serif">
+<rect width="760" height="560" fill="#fbfaf7"/>
+<rect x="38" y="38" width="684" height="484" fill="none" stroke="#d8d3c8"/>
+<line x1="166.7" y1="56" x2="166.7" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="76.7" x2="704" y2="76.7" stroke="#e7e2d8" stroke-width="1"/>
+<text x="169.7" y="518" font-size="10" fill="#8a8578">-300 km E</text>
+<text x="16" y="73.7" font-size="10" fill="#8a8578">-300 km N</text>
+<line x1="202.2" y1="56" x2="202.2" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="112.2" x2="704" y2="112.2" stroke="#e7e2d8" stroke-width="1"/>
+<text x="205.2" y="518" font-size="10" fill="#8a8578">-250 km E</text>
+<text x="16" y="109.2" font-size="10" fill="#8a8578">-250 km N</text>
+<line x1="237.8" y1="56" x2="237.8" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="147.8" x2="704" y2="147.8" stroke="#e7e2d8" stroke-width="1"/>
+<text x="240.8" y="518" font-size="10" fill="#8a8578">-200 km E</text>
+<text x="16" y="144.8" font-size="10" fill="#8a8578">-200 km N</text>
+<line x1="273.3" y1="56" x2="273.3" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="183.3" x2="704" y2="183.3" stroke="#e7e2d8" stroke-width="1"/>
+<text x="276.3" y="518" font-size="10" fill="#8a8578">-150 km E</text>
+<text x="16" y="180.3" font-size="10" fill="#8a8578">-150 km N</text>
+<line x1="308.9" y1="56" x2="308.9" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="218.9" x2="704" y2="218.9" stroke="#e7e2d8" stroke-width="1"/>
+<text x="311.9" y="518" font-size="10" fill="#8a8578">-100 km E</text>
+<text x="16" y="215.9" font-size="10" fill="#8a8578">-100 km N</text>
+<line x1="344.4" y1="56" x2="344.4" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="254.4" x2="704" y2="254.4" stroke="#e7e2d8" stroke-width="1"/>
+<text x="347.4" y="518" font-size="10" fill="#8a8578">-50 km E</text>
+<text x="16" y="251.4" font-size="10" fill="#8a8578">-50 km N</text>
+<line x1="380.0" y1="56" x2="380.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="290.0" x2="704" y2="290.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="383.0" y="518" font-size="10" fill="#8a8578">+0 km E</text>
+<text x="16" y="287.0" font-size="10" fill="#8a8578">+0 km N</text>
+<line x1="415.6" y1="56" x2="415.6" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="325.6" x2="704" y2="325.6" stroke="#e7e2d8" stroke-width="1"/>
+<text x="418.6" y="518" font-size="10" fill="#8a8578">+50 km E</text>
+<text x="16" y="322.6" font-size="10" fill="#8a8578">+50 km N</text>
+<line x1="451.1" y1="56" x2="451.1" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="361.1" x2="704" y2="361.1" stroke="#e7e2d8" stroke-width="1"/>
+<text x="454.1" y="518" font-size="10" fill="#8a8578">+100 km E</text>
+<text x="16" y="358.1" font-size="10" fill="#8a8578">+100 km N</text>
+<line x1="486.7" y1="56" x2="486.7" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="396.7" x2="704" y2="396.7" stroke="#e7e2d8" stroke-width="1"/>
+<text x="489.7" y="518" font-size="10" fill="#8a8578">+150 km E</text>
+<text x="16" y="393.7" font-size="10" fill="#8a8578">+150 km N</text>
+<line x1="522.2" y1="56" x2="522.2" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="432.2" x2="704" y2="432.2" stroke="#e7e2d8" stroke-width="1"/>
+<text x="525.2" y="518" font-size="10" fill="#8a8578">+200 km E</text>
+<text x="16" y="429.2" font-size="10" fill="#8a8578">+200 km N</text>
+<line x1="557.8" y1="56" x2="557.8" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="467.8" x2="704" y2="467.8" stroke="#e7e2d8" stroke-width="1"/>
+<text x="560.8" y="518" font-size="10" fill="#8a8578">+250 km E</text>
+<text x="16" y="464.8" font-size="10" fill="#8a8578">+250 km N</text>
+<line x1="593.3" y1="56" x2="593.3" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="503.3" x2="704" y2="503.3" stroke="#e7e2d8" stroke-width="1"/>
+<text x="596.3" y="518" font-size="10" fill="#8a8578">+300 km E</text>
+<text x="16" y="500.3" font-size="10" fill="#8a8578">+300 km N</text>
+<polygon points="276.7,119.0 314.7,121.4 352.1,129.2 388.8,141.0 423.4,157.5 456.1,178.0 485.5,203.1 512.1,231.4 534.8,262.9 553.5,296.7 567.5,333.7 576.8,370.6 580.8,409.9 580.2,448.5 574.2,487.0 562.8,524.0 546.2,559.3 525.5,592.4 499.5,623.0 468.8,649.0 435.4,671.8 398.8,689.9 359.4,702.4 318.1,710.3 276.7,713.4 235.4,710.3 194.0,702.4 154.7,689.9 118.0,671.8 84.6,649.0 54.0,623.0 27.9,592.4 7.3,559.3 -9.4,524.0 -20.7,487.0 -26.7,448.5 -27.4,409.9 -23.4,370.6 -14.1,333.7 -0.1,296.7 18.6,262.9 41.3,231.4 68.0,203.1 97.3,178.0 130.0,157.5 164.7,141.0 201.3,129.2 238.7,121.4 276.7,119.0" fill="#c0392b" fill-opacity="0.14" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="282.7" y="113.0" font-size="11" fill="#c0392b">maximum endurance range (420 km) - not a search area</text>
+<line x1="276.7" y1="416.2" x2="330.1" y2="353.3" stroke="#7f8c8d" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="308.4" y="379.8" font-size="11" fill="#5d574c">planned route</text>
+<path d="M 276.7 408.2 L 279.1 413.8 L 284.7 416.2 L 279.1 418.6 L 276.7 424.2 L 274.3 418.6 L 268.7 416.2 L 274.3 413.8 Z" fill="#111111"/>
+<text x="285.7" y="420.2" font-size="11" fill="#3c3830">Last known 1931-04-02T06:15:00</text>
+<circle cx="330.1" cy="353.3" r="6" fill="none" stroke="#c0392b" stroke-width="2"/>
+<line x1="321.1" y1="353.3" x2="339.1" y2="353.3" stroke="#c0392b" stroke-width="1"/>
+<line x1="330.1" y1="344.3" x2="330.1" y2="362.3" stroke="#c0392b" stroke-width="1"/>
+<text x="339.1" y="357.3" font-size="11" fill="#3c3830">Planned destination</text>
+<rect x="305.1" y="374.2" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="318.1" y="382.2" font-size="11" fill="#3c3830">Fictional debris Alpha 70.0 km</text>
+<rect x="344.8" y="388.2" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="357.8" y="396.2" font-size="11" fill="#3c3830">Fictional debris Bravo 105.2 km</text>
+<rect x="479.3" y="159.8" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="189.1" y="167.8" font-size="11" fill="#3c3830">Fictional debris Charlie 460.0 km (eliminated)</text>
+<text x="56" y="30" font-size="17" font-weight="600" fill="#26231d">003-synthetic-aviation-loss · aviation route corridor and endurance</text>
+<text x="56" y="48" font-size="11" fill="#a33a2c" font-weight="600">SYNTHETIC - NOT A REAL CLAIM</text>
+<path d="M 692 62 L 686 80 L 692 75 L 698 80 Z" fill="#3c3830"/>
+<text x="688" y="94" font-size="11" fill="#3c3830">N</text>
+<line x1="56" y1="530" x2="91.6" y2="530" stroke="#26231d" stroke-width="2"/>
+<line x1="56" y1="526" x2="56" y2="534" stroke="#26231d" stroke-width="2"/>
+<line x1="91.6" y1="526" x2="91.6" y2="534" stroke="#26231d" stroke-width="2"/>
+<text x="56" y="522" font-size="10" fill="#3c3830">50 km</text>
+<rect x="504" y="394" width="196" height="96" fill="#ffffff" fill-opacity="0.85" stroke="#d8d3c8"/>
+<rect x="514" y="400" width="10" height="10" fill="#111111"/>
+<text x="530" y="408" font-size="10" fill="#3c3830">Last known 1931-04-02T06:15:00</text>
+<rect x="514" y="418" width="10" height="10" fill="#c0392b"/>
+<text x="530" y="426" font-size="10" fill="#3c3830">Planned destination</text>
+<rect x="514" y="436" width="10" height="10" fill="#1f5f8b"/>
+<text x="530" y="444" font-size="10" fill="#3c3830">Fictional debris Alpha 70.0 km</text>
+<rect x="514" y="454" width="10" height="10" fill="#1f5f8b"/>
+<text x="530" y="462" font-size="10" fill="#3c3830">Fictional debris Bravo 105.2 km</text>
+<text x="56" y="552" font-size="9" fill="#8a8578">SYNTHETIC data, not a real place or event. The dashed circle is the maximum endurance range from the last-known position: a feasibility bound, not a search area or a discovered location. Public coordinates are rounded.</text>
+</svg>

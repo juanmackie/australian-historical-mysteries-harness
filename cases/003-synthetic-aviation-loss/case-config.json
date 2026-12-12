@@ -1,0 +1,33 @@
+{
+  "case_id": "003-synthetic-aviation-loss",
+  "type": "aviation-loss",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "last_known": {
+    "lat": -34.2,
+    "lon": 150.8,
+    "time": "1931-04-02T06:15:00"
+  },
+  "route": {
+    "from_lat": -34.2,
+    "from_lon": 150.8,
+    "to_lat": -33.4,
+    "to_lon": 151.6
+  },
+  "aircraft": {
+    "cruise_speed_kmh": 140.0,
+    "endurance_hours": 3.0,
+    "corridor_width_km": 25.0
+  },
+  "weights": {
+    "corridor": 40.0,
+    "range": 40.0,
+    "along_track": 20.0,
+    "corridor_scale_km": 20.0,
+    "range_scale_km": 40.0
+  }
+}

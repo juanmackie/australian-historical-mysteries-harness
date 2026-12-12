@@ -1,0 +1,8 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional candidate register invented for the aviation-loss pipeline
+test. The positions were placed by the case author from the plugin
+geometry and are not survey records.
+
+Three fictional debris candidates were recorded: a near on-route position, a mid position about 55 km off the route, and a far position beyond the endurance range.
+
+Measured from the invented last-known position: the near candidate is 70.0 km away with 0.0 km perpendicular offset; the mid candidate is 105.2 km away with 55.0 km perpendicular offset; the far candidate is 460.0 km away, beyond the invented 420.0 km maximum range.

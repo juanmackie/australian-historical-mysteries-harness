@@ -1,0 +1,4 @@
+rank,candidate_id,candidate_name,total,max_score,eliminated,elimination_reason,dist_lastknown_km,perp_corridor_km,along_track_fraction,public_lat,public_lon
+1,CAND-A001,Fictional debris Alpha,93.33,100.0,no,,70.0,0.0,0.605,-33.72,151.29
+2,CAND-A002,Fictional debris Bravo,50.0,100.0,no,,105.2,55.0,0.775,-33.89,151.88
+3,CAND-A003,Fictional debris Charlie,40.0,100.0,yes,beyond endurance range,460.0,0.0,3.977,-30.99,153.9

@@ -1,0 +1,7 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional aircraft performance sheet invented for the aviation-loss
+pipeline test. The numbers are chosen to make the ranking checkable.
+
+The imaginary aircraft cruised at 140 km/h with three hours of fuel endurance and a planned corridor half-width of 25 km.
+
+These invented values are inputs, not measurements of any real aircraft.

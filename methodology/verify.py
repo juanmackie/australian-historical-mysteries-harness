@@ -68,9 +68,15 @@ DRIFT_COMPARE = (
     "results/sightings_ranked.md",
     "results/drift_report.json",
 )
+AVIATION_COMPARE = (
+    "results/ranked.csv",
+    "results/ranked.md",
+    "results/reconstruction.json",
+)
 COMPARE_BY_TYPE = {
     "wreck-matching": COMPARE,
     "drift-reconstruction": DRIFT_COMPARE,
+    "aviation-loss": AVIATION_COMPARE,
 }
 
 
