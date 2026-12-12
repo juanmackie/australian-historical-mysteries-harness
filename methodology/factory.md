@@ -84,6 +84,49 @@ Append-only JSONL, one object per event:
   kill switch resolve against the project root, not the caller's cwd; a
   missing cases directory is an error (exit 2), never a silent no-op.
 
+## Proactive solving
+
+`src.proactive` keeps working one case for a time block the user dictates
+and stops early on success:
+
+```
+python -m src.proactive <case> --budget-seconds 600 \
+    [--target-level 4] [--max-iterations 10] \
+    [--ledger runs/proactive.jsonl] [--kill-switch STOP]
+```
+
+`<case>` is a case name under `cases/` or a case directory path. The CLI
+prints the result as one JSON line and exits 0 on success, 1 on
+`budget_exhausted`/`stalled`/`max_iterations`, 3 on the kill switch, and 2
+for usage or a missing case.
+
+Stop conditions, in the order they are decided:
+
+- `kill_switch`: the kill-switch file exists. Checked first, before the
+  budget.
+- `budget_exhausted`: the wall-clock budget is spent. Checked before each
+  iteration, so `--budget-seconds 0` runs no iteration. The check happens
+  between iterations, so one solver call can overshoot the budget.
+- `target_reached` (success): after an iteration the maturity level is at
+  or above `--target-level` and the `validate` and `quotes` stages passed.
+  This stops inside the budget instead of spending the rest of it.
+- `stalled`: at least two iterations ran with no progress (no level rise
+  and identical stage results).
+- `max_iterations`: the iteration cap.
+
+An iteration is solver-then-assess. The default solver re-runs
+deterministic stages in-process (`validate`, `quotes`) plus
+`python -m src.run` for the configured type (`run`). `solver=` and
+`assessor=` are injectable, and that is the seam where future agent-role
+stages plug in without changing the loop. The ledger appends one JSON
+object per iteration (`ts`, `case_id`, `iteration`, `maturity_before`,
+`maturity_after`, `stages`, `progress`, `stop_reason`).
+
+v1 honesty: deterministic stages converge in one iteration or stall, so
+the loop mostly proves the case is already as far as code can take it. It
+pays off only when solver stages can make progress across iterations
+(future agent roles). No LLM stage exists in v1.
+
 ## What v1 does not do
 
 - No Archivist, Mapper, Physicist, Sceptic or Verifier agents. Those prompts
