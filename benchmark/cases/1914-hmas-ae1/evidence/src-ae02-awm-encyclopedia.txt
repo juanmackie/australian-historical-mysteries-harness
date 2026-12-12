@@ -1,0 +1,12 @@
+Short excerpt captured 2026-12-12 via web fetch from
+https://www.awm.gov.au/articles/encyclopedia/ww1_navy/ae1_ae2
+Australian War Memorial, "The AE1 and the AE2 Submarines - Australia's
+first submarines". Page is undated in the fetched text and mentions 2018
+work, so it is treated as a modern summary. Selected pre-2017-fact
+sentences only, in page order with intervening sentences omitted. Short
+fair-dealing snippet. Provisional modern summary: see reliability
+caveats in sources.csv.
+
+On 14 September, a day after the official German surrender of the colony, AE1, commanded by Lieutenant Commander Thomas Besant, left Rabaul harbour to patrol Cape Gazelle. It never returned.
+
+An initial search lasted two days, but no wreckage or oil slick was found. For 60 years AE1 was all but forgotten.

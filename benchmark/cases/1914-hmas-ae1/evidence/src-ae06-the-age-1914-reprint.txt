@@ -1,0 +1,15 @@
+Short excerpt captured 2026-12-12 via web fetch from
+https://www.theage.com.au/world/oceania/from-the-archives-1914-35-missing-as-australian-submarine-lost-at-sea-20200911-p55upd.html
+The Age, "From the Archives, 1914: 35 missing as Australian submarine
+lost at sea". The page is dated September 13, 2020 and reprints an
+article first published in The Age on September 21, 1914. The excerpt
+below is the 1914 newspaper text as reprinted, not modern page prose.
+Selected 1914 sentences only, in page order with intervening sentences
+omitted. Short fair-dealing snippet. Provisional row: see reliability
+caveats in sources.csv.
+
+STATEMENT BY NAVAL BOARD
+
+Officers and Crew of AE1
+
+“It is with the deepest regret that we have to report the loss at sea with all hands of the Australian submarine AE1. He was last seen on 14th September returning from patrol duty. The weather was fine, the sea smooth, and no enemy was in the vicinity. It was thought that she might have sighted an enemy and given chase, but the result of thorough search has now caused this hope to be abandoned. The water in the vicinity of the place in which she was last seen is very deep, and there is no hope of locating the wreck if she has sunk there.
