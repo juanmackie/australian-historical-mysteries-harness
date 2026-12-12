@@ -1,0 +1,13 @@
+Short excerpt captured 2026-12-12 via web fetch from
+https://www.abc.net.au/news/2026-03-21/southern-cloud-plane-crash-mystery-snowy-mountains/106441932
+ABC News retrospective, 2026-03-21 (editor note 23/3/2026 on page).
+Selected pre-1958-fact sentences only; short fair-dealing snippet.
+Modern summary: see reliability caveats in sources.csv.
+
+The small plane took flight for a scheduled trip between Sydney and Melbourne on March 21, 1931, before seemingly vanishing into thin air.
+
+The eight people on board were never heard from again, and initial search efforts involving 20 aircraft failed to find any trace of the plane.
+
+At the time, pilots relied on weather observations in the morning newspapers to make judgements before taking off, but those observations relied on data gathered the night before.
+
+The Southern Cloud set off at 8:10am on March 21, and those on board were unaware that conditions had changed overnight.
