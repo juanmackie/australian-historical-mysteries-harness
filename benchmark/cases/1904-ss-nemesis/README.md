@@ -219,10 +219,12 @@ exists for this case, and none is forced.
 
 Public geography, using 2-dp coordinates from
 <https://en.wikipedia.org/wiki/Newcastle,_New_South_Wales>,
-<https://en.wikipedia.org/wiki/Wollongong> and
-<https://en.wikipedia.org/wiki/Port_Kembla,_New_South_Wales>:
+<https://en.wikipedia.org/wiki/Wollongong>,
+<https://en.wikipedia.org/wiki/Port_Kembla,_New_South_Wales>,
+<https://en.wikipedia.org/wiki/Port_Hacking> and
+<https://en.wikipedia.org/wiki/Melbourne>:
 
-- Newcastle to Wollongong, the known leg, is about 185 km. The Port
+- Newcastle to Wollongong, the implied leg, is about 185 km. The Port
   Kembla label point is about 6 km beyond Wollongong, so any corridor
   wider than the sighting uncertainty covers it.
 - Wollongong to Port Hacking, the "turned or driven back towards

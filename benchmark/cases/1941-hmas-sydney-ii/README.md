@@ -169,10 +169,9 @@ false with reason `no model-input.json`.
 
 - SRC-SY01: "120 nautical miles west of Shark Bay, Western Australia".
   This is where Detmers' account places the action, not where Sydney
-  came to rest. Sydney was hit, steamed slowly south for hours, was
-  last seen about ten miles away, and was gone from view by midnight.
-  Reading the battle position as the sinking position would misstate
-  the row.
+  came to rest. No frozen row gives Sydney's post-action course or
+  drift. Reading the battle position as the sinking position would
+  misstate the row.
 - SRC-SY02: the CSIRO and Bureau of Meteorology drift analysis. This
   is method evidence produced in the lead-up to the 2008 search, and
   its conclusion concerns where Kormoran's rafts probably launched,

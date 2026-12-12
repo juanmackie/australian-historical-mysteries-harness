@@ -180,7 +180,7 @@ half-widths the rows justify are much larger:
 
 - SRC-AE03 records a 1914 search of "30 miles" of neighbouring
   waters, about 48 km; and
-- the whole Rabaul to Duke of York span is about 31 km.
+- the whole Rabaul to Duke of York span is about 30 km.
 
 Any of these widths covers the label by construction, so the result
 would restate the width assumption rather than test the evidence.
