@@ -215,6 +215,18 @@ class TriageExclusionTest(unittest.TestCase):
             self.assertEqual(result.priority, 0.0)
             self.assertEqual(result.axes["falsifiability"], 0.0)
 
+    def test_negated_falsifier_is_excluded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = make_case(
+                tmp,
+                "000-negated",
+                hypotheses="This claim is unfalsifiable; no test could falsify it.",
+            )
+            result = triage_case(case_dir)
+            self.assertTrue(result.excluded)
+            self.assertEqual(result.exclusion_reasons, ("no_falsifier",))
+            self.assertEqual(result.axes["falsifiability"], 0.0)
+
     def test_exclusion_reasons_are_all_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = make_case(
@@ -254,15 +266,17 @@ class RankCasesTest(unittest.TestCase):
             )
             first = rank_cases(tmp)
             second = rank_cases(tmp)
+            # Level-first ordering: the L1 case advances before the L3
+            # case even though its priority score is lower; excluded last.
             self.assertEqual(
                 [item.case_id for item in first],
-                ["000-high", "010-mid", "020-excluded"],
+                ["010-mid", "000-high", "020-excluded"],
             )
             self.assertEqual(first, second)
             self.assertTrue(first[-1].excluded)
             self.assertEqual(first[-1].priority, 0.0)
-            priorities = [item.priority for item in first]
-            self.assertEqual(priorities, sorted(priorities, reverse=True))
+            levels = [item.level for item in first if not item.excluded]
+            self.assertEqual(levels, sorted(levels))
 
     def test_missing_cases_dir_returns_empty(self):
         with tempfile.TemporaryDirectory() as tmp:

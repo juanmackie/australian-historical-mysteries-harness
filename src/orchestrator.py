@@ -25,13 +25,16 @@ Ledger events are ``{"ts", "case_id", "stage", "result", "detail"}``:
 ``error`` for case stages (global events use ``active``/``stop``), and
 ``case_id`` is ``null`` for global events (kill switch, budget).
 
-Kill switch: checked once, before any case. If the file exists the ledger
-gets a ``kill_switch`` event, nothing is processed, and the CLI exits 3.
+Kill switch: checked before the first case and again before each
+case. If the file exists the ledger gets a ``kill_switch`` event and
+the queue stops (CLI exit 3).
 
 Budget: ``budget_seconds`` is wall-clock (monotonic) for the whole queue. It
 is checked before each case with ``elapsed >= budget``, so ``0`` stops
-immediately with ``processed=0``. On stop the ledger gets a
-``budget_exhausted`` event and ``stopped_reason`` is ``budget_exhausted``.
+immediately with ``processed=0``. Each subprocess stage also gets a
+timeout bounded by the remaining budget, so a hung case cannot ignore
+the budget. On stop the ledger gets a ``budget_exhausted`` event and
+``stopped_reason`` is ``budget_exhausted``.
 
 ``stopped_reason`` is ``complete`` when the queue drained (or ``max_cases``
 was reached), ``budget_exhausted`` or ``kill_switch`` otherwise. ``excluded``
@@ -42,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -81,16 +85,20 @@ def _append_ledger(
     }
     with ledger_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, sort_keys=True) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
 
 
 def _subprocess_stage(
-    argv: list[str], cwd: Path
+    argv: list[str], cwd: Path, timeout: float | None = None
 ) -> tuple[str, str]:
     """Run one stage command; return (result, short detail)."""
     try:
         completed = subprocess.run(
-            argv, cwd=str(cwd), capture_output=True, text=True
+            argv, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
         )
+    except subprocess.TimeoutExpired:
+        return "error", f"timeout after {timeout:g}s"
     except OSError as error:
         return "error", f"cannot start {argv[0]}: {error}"
     if completed.returncode == 0:
@@ -128,7 +136,9 @@ def run_queue(
     (default: this checkout). It is not the cases directory.
     """
     project_root = Path(root) if root is not None else ROOT
-    cases_path = Path(cases_dir)
+    cases_path = Path(cases_dir).resolve()
+    if not cases_path.is_dir():
+        raise ValueError(f"cases directory does not exist: {cases_path}")
     ledger = Path(ledger_path)
     ranked = rank_cases(cases_path)
     summary = {
@@ -146,10 +156,22 @@ def run_queue(
         return summary
 
     started = time.monotonic()
+
+    def _remaining_timeout() -> float | None:
+        if budget_seconds is None:
+            return None
+        return max(budget_seconds - (time.monotonic() - started), 0.1)
+
     for item in ranked:
         if item.excluded:
             continue
         if max_cases is not None and summary["processed"] >= max_cases:
+            break
+        if kill_switch_path is not None and Path(kill_switch_path).exists():
+            _append_ledger(
+                ledger, None, "kill_switch", "active", f"kill switch: {kill_switch_path}"
+            )
+            summary["stopped_reason"] = "kill_switch"
             break
         if budget_seconds is not None:
             elapsed = time.monotonic() - started
@@ -205,7 +227,9 @@ def run_queue(
         else:
             try:
                 result, detail = _subprocess_stage(
-                    [sys.executable, "-m", "src.run", case_id], project_root
+                    [sys.executable, "-m", "src.run", str(case_dir)],
+                    project_root,
+                    timeout=_remaining_timeout(),
                 )
                 stages["run"] = result
                 _append_ledger(ledger, case_id, "run", result, detail)
@@ -215,9 +239,22 @@ def run_queue(
 
         # verify
         try:
+            if cases_path == (project_root / "cases").resolve():
+                verify_argv = [
+                    sys.executable,
+                    "methodology/verify.py",
+                    "--case",
+                    case_id,
+                ]
+            else:
+                verify_argv = [
+                    sys.executable,
+                    "methodology/verify.py",
+                    "--case-path",
+                    str(case_dir),
+                ]
             result, detail = _subprocess_stage(
-                [sys.executable, "methodology/verify.py", "--case", case_id],
-                project_root,
+                verify_argv, project_root, timeout=_remaining_timeout()
             )
             stages["verify"] = result
             _append_ledger(ledger, case_id, "verify", result, detail)
@@ -247,13 +284,16 @@ def _has_stage_failure(summary: dict) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cases-dir", default="cases")
-    parser.add_argument("--ledger", default="runs/factory-ledger.jsonl")
+    parser.add_argument("--cases-dir", default=str(ROOT / "cases"))
+    parser.add_argument("--ledger", default=str(ROOT / "runs" / "factory-ledger.jsonl"))
     parser.add_argument("--kill-switch", default=str(ROOT / "STOP"))
     parser.add_argument("--max-cases", type=int, default=None)
     parser.add_argument("--budget-seconds", type=float, default=None)
     options = parser.parse_args(argv)
 
+    if not Path(options.cases_dir).is_dir():
+        print(f"error: cases directory does not exist: {options.cases_dir}", file=sys.stderr)
+        return 2
     summary = run_queue(
         cases_dir=options.cases_dir,
         ledger_path=options.ledger,

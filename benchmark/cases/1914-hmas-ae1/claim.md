@@ -65,7 +65,8 @@ freeze.
   [S:SRC-AE02]. No reconciled total is asserted.
 - Last sighting: lost from view and heading back to Rabaul
   [S:SRC-AE03] against a "seen off Duke of York Island" framing
-  [S:SRC-AE04], and a "last seen returning from patrol duty" official
+  [S:SRC-AE04] (page-level wording on the SMH page, beyond the saved
+  excerpt), and a "last seen returning from patrol duty" official
   wording [S:SRC-AE06]. The exact times of day differ between the rows
   and are not reproduced here.
 - Patrol framing: "east of Cape Gazelle" [S:SRC-AE03] [S:SRC-AE04]
@@ -80,6 +81,10 @@ freeze.
 
 ## Limits
 
+- Machine cutoff rule: automated filters must exclude every row
+  whose `reliability_notes` begin with `PROVISIONAL` or
+  `MODERN SUMMARY (PROVISIONAL)`, regardless of the `date` column
+  (event dates on undated pages are not publication dates).
 - Desk benchmark material only. No site access follows from this case,
   and no position is stated more precisely than the coarse localities
   in the rows above. No coordinates or depth figures are recorded.

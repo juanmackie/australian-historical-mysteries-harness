@@ -26,6 +26,8 @@ scratch/
 
 # Factory run ledger (runs/factory-ledger.jsonl)
 runs/
+# Factory kill switch (presence halts the orchestrator)
+STOP
 
 # Raw downloads and caches (never commit source material)
 cache/

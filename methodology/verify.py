@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the harness from committed inputs.
 
-Run: python3 methodology/verify.py [--all | --case <id>]
+Run: python3 methodology/verify.py [--all | --case <id> | --case-path <dir>]
 
 With no flag, every case under ``cases/`` is verified (the historical
 no-argument behaviour, previously hardcoded to Case 000). ``--case <id>``
@@ -326,9 +326,16 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--all", action="store_true", help="verify every case under cases/ (default)")
     group.add_argument("--case", metavar="ID", help="verify one case named under cases/")
+    group.add_argument("--case-path", metavar="PATH", help="verify one case directory by path (e.g. a temp copy; used by the factory orchestrator)")
     options = parser.parse_args(argv)
 
-    if options.case:
+    if options.case_path:
+        path = Path(options.case_path)
+        if not path.is_dir():
+            print(f"error: case path is not a directory: {options.case_path!r}", file=sys.stderr)
+            return 2
+        case_dirs = [path.resolve()]
+    elif options.case:
         case_dir = resolve_case(options.case)
         if case_dir is None:
             print(f"error: unknown case: {options.case!r}", file=sys.stderr)

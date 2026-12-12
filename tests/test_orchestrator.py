@@ -1,6 +1,14 @@
-"""Tests for the deterministic factory orchestrator (src/orchestrator.py)."""
+"""Tests for the deterministic factory orchestrator (src/orchestrator.py).
 
+Queue tests run against a temporary COPY of ``cases/`` (via
+``src.orchestrator`` + ``verify.py --case-path``) so the real tracked
+tree is never rewritten by a test; one test asserts the real tree's
+bytes are unchanged afterwards.
+"""
+
+import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -24,18 +32,32 @@ def read_ledger(path):
     ]
 
 
-class RunQueueTest(unittest.TestCase):
-    def test_max_cases_one_processes_only_top_ranked(self):
-        ranked = rank_cases(CASES)
-        runnable = [item for item in ranked if not item.excluded]
-        self.assertTrue(runnable)
-        # Current repo expectation, asserted through the ranking first.
-        self.assertEqual(runnable[0].case_id, "000-synthetic-test-case")
+def _hash_tree(root):
+    hashes = {}
+    for path in sorted(Path(root).rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts:
+            hashes[str(path.relative_to(root))] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+    return hashes
 
+
+class RunQueueTest(unittest.TestCase):
+    def test_max_cases_one_processes_only_top_ranked_on_a_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
+            cases_copy = Path(tmp) / "cases"
+            shutil.copytree(
+                CASES, cases_copy, ignore=shutil.ignore_patterns("__pycache__")
+            )
+            before = _hash_tree(CASES)
+
+            ranked = rank_cases(cases_copy)
+            runnable = [item for item in ranked if not item.excluded]
+            self.assertTrue(runnable)
+
             ledger = Path(tmp) / "nested" / "ledger.jsonl"
             summary = run_queue(
-                CASES,
+                cases_copy,
                 ledger,
                 kill_switch_path=Path(tmp) / "STOP",
                 max_cases=1,
@@ -46,7 +68,7 @@ class RunQueueTest(unittest.TestCase):
             entry = summary["results"][0]
             self.assertEqual(entry["case_id"], runnable[0].case_id)
             self.assertEqual(set(entry["stages"]), STAGES)
-            self.assertEqual(entry["stages"]["run"], "pass")
+            self.assertIn(entry["stages"]["run"], ("pass", "skipped_no_runner"))
             self.assertEqual(entry["stages"]["verify"], "pass")
             self.assertTrue(entry["stages"]["maturity_before"].startswith("L"))
             self.assertTrue(entry["stages"]["maturity_after"].startswith("L"))
@@ -59,7 +81,10 @@ class RunQueueTest(unittest.TestCase):
                 )
                 self.assertEqual(event["case_id"], entry["case_id"])
             stages = {event["stage"] for event in events}
-            self.assertTrue(STAGES <= stages)
+            self.assertTrue(STAGES <= stages, stages)
+
+            # The real tracked tree was never rewritten by the test run.
+            self.assertEqual(_hash_tree(CASES), before)
 
     def test_kill_switch_stops_before_any_case(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,6 +117,15 @@ class RunQueueTest(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["stage"], "budget_exhausted")
             self.assertIsNone(events[0]["case_id"])
+
+    def test_missing_cases_dir_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                run_queue(
+                    Path(tmp) / "absent",
+                    Path(tmp) / "ledger.jsonl",
+                    kill_switch_path=Path(tmp) / "STOP",
+                )
 
 
 if __name__ == "__main__":

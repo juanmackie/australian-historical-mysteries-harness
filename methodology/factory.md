@@ -6,8 +6,12 @@ think.
 
 ## Queue ordering
 
-`src.triage.rank_cases` sorts direct child case directories by
-`(-priority, case_id)`.
+`src.triage.rank_cases` orders non-excluded cases by maturity level
+ascending first (advance least-mature cases first), then
+`(-priority, case_id)` within a level; excluded cases sort last.
+Priority alone would rank finished L4 cases first (their
+axis values are maximal), spending the queue budget re-running
+completed cases.
 
 ```
 priority = boundedness * data_availability * falsifiability
@@ -22,7 +26,7 @@ scores, all in 0..1:
 | --- | --- |
 | boundedness | 1.0 for a configured type in the runner registry, else 0.3 |
 | data_availability | 1.0 for >=3 source rows with every quote verified; 0.5 for >=1 row; 0.1 for none |
-| falsifiability | 1.0 when `hypotheses.md` contains `falsif`, else 0.0 |
+| falsifiability | 1.0 when `hypotheses.md` states a falsifier (`src.maturity.has_falsifier`; negated mentions do not count), else 0.0 |
 | reconstructability | known type: 1.0 with ranked results, else 0.5; unknown type 0.2 |
 | ethics_risk | 1.0 when the consultation gate is set, else 0.0 |
 | expected_info_gain | `(5 - level) / 5`, level capped at L4, so L4 is 0.2 |
@@ -42,9 +46,11 @@ up to `max_cases`, one case at a time (single writer):
 
 1. `validate`: `src.source_table.validate_case`.
 2. `maturity_before`: `src.maturity.assess_case`.
-3. `run`: `python -m src.run <case>` when the type has a runner, else
-   `skipped_no_runner`.
-4. `verify`: `python methodology/verify.py --case <case>`.
+3. `run`: `python -m src.run <case directory>` when the type has a runner,
+   else `skipped_no_runner`.
+4. `verify`: `python methodology/verify.py --case <id>` for cases under
+   `cases/`, or `--case-path <directory>` for a case directory elsewhere
+   (for example a temporary copy in tests).
 5. `maturity_after`: `src.maturity.assess_case`.
 
 An exception in a stage is recorded as `error`; the case keeps its remaining
@@ -66,12 +72,17 @@ Append-only JSONL, one object per event:
 
 ## Kill switch and budget
 
-- Kill switch: if the file (default `STOP` at the project root) exists at
-  start, the ledger records `kill_switch` and nothing runs. v1 checks it once,
-  at the start; it does not interrupt a running subprocess.
+- Kill switch: if the file (default `STOP` at the project root, git-ignored)
+  exists, the ledger records `kill_switch` and the queue stops. It is
+  checked at start and before each case; it does not interrupt a running
+  subprocess (the stage timeout below bounds how long one can run).
 - Budget: `budget_seconds` is wall-clock for the whole queue, checked before
   each case with `elapsed >= budget`. `0` stops immediately with
-  `processed=0`. The ledger records `budget_exhausted`.
+  `processed=0`. Each subprocess stage also gets a timeout bounded by the
+  remaining budget, so a hung case cannot ignore the budget. The ledger
+  records `budget_exhausted`. Defaults for `--cases-dir`, `--ledger` and the
+  kill switch resolve against the project root, not the caller's cwd; a
+  missing cases directory is an error (exit 2), never a silent no-op.
 
 ## What v1 does not do
 

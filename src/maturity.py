@@ -36,8 +36,10 @@ prose mention of the marker -- for example the Case 001 template,
 which explains that such material triggers the gate -- does not by
 itself gate the case.
 
-Falsifier detection: case-insensitive substring ``falsif``. This
-covers the word "falsifier" and the repo template field
+Falsifier detection: :func:`has_falsifier` — a case-insensitive
+``falsif`` occurrence that is not negated (``unfalsifiable`` or a
+``no``/``not``/``never``/``none`` within the preceding words does not
+count). This covers "falsifier" and the repo template field
 ``test_that_could_falsify_it`` used in Cases 000 and 001.
 """
 
@@ -45,6 +47,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -107,7 +110,28 @@ def _data_rows(path: Path) -> list[dict[str, str]]:
         return []
 
 
-def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, list[str]]:
+def has_falsifier(text: str) -> bool:
+    """True iff ``text`` states a falsifier (not merely mentions the stem).
+
+    Occurrences of ``falsif`` preceded by ``un`` (as in
+    "unfalsifiable") or by a negation (``no``/``not``/``never``/
+    ``none`` within the preceding words of the same sentence) do not
+    count; any other occurrence does.
+    """
+    lower = (text or "").lower()
+    for match in re.finditer(r"falsif", lower):
+        prefix = lower[max(0, match.start() - 40) : match.start()]
+        if prefix.endswith("un"):
+            continue
+        if re.search(r"\b(no|not|never|none)\b[^.\n]*$", prefix):
+            continue
+        return True
+    return False
+
+
+def _level_reasons(
+    case_dir: Path, consultation_required: bool, quote_report=None
+) -> dict[int, list[str]]:
     """Missing-criterion reasons per level; empty list means the level passes."""
     reasons: dict[int, list[str]] = {1: [], 2: [], 3: [], 4: []}
 
@@ -118,10 +142,10 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
             "L1 Scoped: claim.md missing or empty (non-empty claim text required)"
         )
     hypotheses_text = _read_text(case_dir / "hypotheses.md")
-    if "falsif" not in hypotheses_text.lower():
+    if not has_falsifier(hypotheses_text):
         reasons[1].append(
             "L1 Scoped: hypotheses.md missing or contains no falsifier "
-            "(case-insensitive 'falsif' required in at least one hypothesis)"
+            "statement (a non-negated 'falsif' occurrence is required)"
         )
     if consultation_required:
         reasons[1].append(
@@ -154,7 +178,8 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
             f"and locator (missing on: {', '.join(incomplete)})"
         )
     if rows:
-        quote_report = verify_case_quotes(case_dir)
+        if quote_report is None:
+            quote_report = verify_case_quotes(case_dir)
         if not quote_report.ok:
             first = quote_report.failures[0] if quote_report.failures else None
             detail = ""
@@ -211,7 +236,7 @@ def _level_reasons(case_dir: Path, consultation_required: bool) -> dict[int, lis
     return reasons
 
 
-def assess_case(path: str | Path) -> MaturityAssessment:
+def assess_case(path: str | Path, quote_report=None) -> MaturityAssessment:
     """Compute maturity for one case directory from its files.
 
     Raises ``ValueError`` if ``path`` is not an existing directory.
@@ -221,7 +246,7 @@ def assess_case(path: str | Path) -> MaturityAssessment:
         raise ValueError(f"case directory does not exist: {case_dir}")
     claim_text = _read_text(case_dir / "claim.md")
     consultation_required = _consultation_required(claim_text)
-    reasons = _level_reasons(case_dir, consultation_required)
+    reasons = _level_reasons(case_dir, consultation_required, quote_report)
 
     level = 0
     unmet: list[str] = []

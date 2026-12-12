@@ -13,8 +13,9 @@ Axes (all 0..1 except where noted):
   every quote passes :func:`src.quote_verifier.verify_case_quotes`;
   0.5 when it has >=1 data row (including rows whose quotes cannot be
   verified); 0.1 with no rows or no ``sources.csv``.
-- ``falsifiability``: 1.0 when ``hypotheses.md`` contains ``falsif``
-  (case-insensitive, the same rule as maturity L1), else 0.0.
+- ``falsifiability``: 1.0 when ``hypotheses.md`` states a falsifier
+  under :func:`src.maturity.has_falsifier` (negated mentions such as
+  "unfalsifiable" do not count; the same rule as maturity L1), else 0.0.
 - ``reconstructability``: with a known type, 1.0 when
   ``results/ranked.csv`` or ``results/sightings_ranked.csv`` has >=1 data
   row, else 0.5; unknown type 0.2.
@@ -22,8 +23,7 @@ Axes (all 0..1 except where noted):
   It is a risk axis: the priority multiplies by ``1 - ethics_risk``.
 - ``expected_info_gain``: ``(5 - level) / 5`` with the maturity level
   capped at :data:`src.maturity.MAX_AUTO_LEVEL`. It stays above zero at
-  the cap (L4 -> 0.2), so a finished case ranks last instead of getting a
-  zero that would hide it among excluded cases.
+  the cap (L4 -> 0.2) so the priority never hides a case at zero.
 - ``est_cost``: 1.0 constant in v1. Token/time cost is not measured until
   real pilot cases run, so it cannot yet differentiate cases.
 
@@ -38,10 +38,14 @@ when ``ethics_risk >= 0.99`` (consultation gate) or
 ``falsifiability == 0.0``. ``exclusion_reasons`` names the rule(s), and
 an excluded case gets priority 0.0.
 
-:func:`rank_cases` sorts direct child case directories by
-``(-priority, case_id)``. Excluded cases have priority 0.0, so they sort
-after every non-excluded case and are still listed (in case-id order
-among themselves).
+:func:`rank_cases` orders non-excluded cases by maturity level
+ascending first (advance the least-mature cases first), then
+``(-priority, case_id)`` within a level. Excluded cases have priority
+0.0 and sort after every non-excluded case (case-id order among
+themselves). Priority alone would rank finished L4 cases first
+because their data/reconstructability axes are maximal; the level
+ordering prevents spending the queue budget re-running completed
+cases.
 """
 
 from __future__ import annotations
@@ -51,7 +55,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.maturity import MAX_AUTO_LEVEL, assess_case
+from src.maturity import MAX_AUTO_LEVEL, assess_case, has_falsifier
 from src.quote_verifier import verify_case_quotes
 from src.types import RUNNERS
 
@@ -79,6 +83,7 @@ class TriageResult:
     excluded: bool
     exclusion_reasons: tuple[str, ...]
     axes: dict[str, float]
+    level: int = 0
 
 
 def _read_text(path: Path) -> str:
@@ -127,11 +132,13 @@ def _has_ranked_rows(case_dir: Path) -> bool:
     )
 
 
-def _data_availability(case_dir: Path) -> float:
+def _data_availability(case_dir: Path, quote_report=None) -> float:
     rows = _data_rows(case_dir / "sources.csv")
     if not rows:
         return 0.1
-    if len(rows) >= 3 and verify_case_quotes(case_dir).ok:
+    if quote_report is None:
+        quote_report = verify_case_quotes(case_dir)
+    if len(rows) >= 3 and quote_report.ok:
         return 1.0
     return 0.5
 
@@ -143,14 +150,17 @@ def triage_case(case_dir: str | Path) -> TriageResult:
     (the same contract as :func:`src.maturity.assess_case`).
     """
     path = Path(case_dir)
-    assessment = assess_case(path)
+    # One quote verification shared by maturity L2 and the
+    # data_availability axis (assess_case would otherwise re-run it).
+    quote_report = verify_case_quotes(path)
+    assessment = assess_case(path, quote_report=quote_report)
     known_type = case_type(path) in RUNNERS
-    falsifiable = "falsif" in _read_text(path / "hypotheses.md").lower()
+    falsifiable = has_falsifier(_read_text(path / "hypotheses.md"))
     ethics_risk = 1.0 if assessment.consultation_required else 0.0
 
     axes = {
         "boundedness": 1.0 if known_type else 0.3,
-        "data_availability": _data_availability(path),
+        "data_availability": _data_availability(path, quote_report),
         "falsifiability": 1.0 if falsifiable else 0.0,
         "reconstructability": (
             (1.0 if _has_ranked_rows(path) else 0.5) if known_type else 0.2
@@ -189,14 +199,17 @@ def triage_case(case_dir: str | Path) -> TriageResult:
         excluded=excluded,
         exclusion_reasons=tuple(reasons),
         axes=axes,
+        level=assessment.level,
     )
 
 
 def rank_cases(cases_dir: str | Path) -> list[TriageResult]:
-    """Triage every direct child directory, sorted by ``(-priority, case_id)``.
+    """Triage every direct child directory in queue order.
 
-    Excluded cases keep priority 0.0 and therefore sort last. Returns []
-    when ``cases_dir`` is missing or not a directory.
+    Non-excluded cases sort by ``(level, -priority, case_id)`` so the
+    queue advances least-mature cases first; excluded cases (priority
+    0.0) sort last. Returns [] when ``cases_dir`` is missing or not a
+    directory.
     """
     base = Path(cases_dir)
     if not base.is_dir():
@@ -206,4 +219,7 @@ def rank_cases(cases_dir: str | Path) -> list[TriageResult]:
         for child in base.iterdir()
         if child.is_dir()
     ]
-    return sorted(results, key=lambda item: (-item.priority, item.case_id))
+    return sorted(
+        results,
+        key=lambda item: (item.excluded, item.level, -item.priority, item.case_id),
+    )
