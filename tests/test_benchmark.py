@@ -251,6 +251,85 @@ class MeasurementReportTests(unittest.TestCase):
         self.assertGreater(entry["miss_km"], 190.0)
         self.assertEqual(report["coverage"], {"measured": 1, "covered": 0})
 
+    @staticmethod
+    def _corridor_input(**overrides) -> dict:
+        model_input = {
+            "model": "route_corridor",
+            "source_id": "SRC-T02",
+            "basis": "synthetic test corridor",
+            "route": {
+                "from_name": "A",
+                "from_lat": 0.0,
+                "from_lon": 0.0,
+                "to_name": "B",
+                "to_lat": 0.0,
+                "to_lon": 2.0,
+            },
+            "corridor_width_km": 10.0,
+            "label": {
+                "source_id": "SRC-T03",
+                "locality_text": "synthetic label",
+                "point_lat": 0.0,
+                "point_lon": 1.0,
+                "tolerance_km": 0.0,
+            },
+        }
+        model_input.update(overrides)
+        return model_input
+
+    def test_corridor_covered_case(self):
+        # Label point sits on the route centreline: zero miss, covered.
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, self._corridor_input())
+            report = build_measurement_report(manifest, cases_dir)
+        entry = report["entries"][0]
+        self.assertTrue(entry["measured"])
+        self.assertTrue(entry["covered"])
+        self.assertEqual(entry["miss_km"], 0.0)
+        self.assertEqual(entry["radius_km"], 10.0)
+        self.assertEqual(entry["predicted_centre"], {"lat": 0.0, "lon": 1.0})
+        self.assertEqual(report["coverage"], {"measured": 1, "covered": 1})
+
+    def test_corridor_uncovered_case(self):
+        # Label point is about 111 km north of the route, far outside a
+        # 10 km corridor.
+        model_input = self._corridor_input()
+        model_input["label"]["point_lat"] = 1.0
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            report = build_measurement_report(manifest, cases_dir)
+        entry = report["entries"][0]
+        self.assertTrue(entry["measured"])
+        self.assertFalse(entry["covered"])
+        self.assertGreater(entry["miss_km"], 100.0)
+        self.assertEqual(report["coverage"], {"measured": 1, "covered": 0})
+
+    def test_corridor_negative_width_raises_value_error_naming_case(self):
+        model_input = self._corridor_input(corridor_width_km=-1.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            with self.assertRaises(ValueError) as raised:
+                build_measurement_report(manifest, cases_dir)
+        self.assertIn("synthetic-case", str(raised.exception))
+        self.assertIn("corridor_width_km", str(raised.exception))
+
+    def test_real_southern_cloud_is_measured_with_public_safe_numbers(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entries = {entry["case_id"]: entry for entry in report["entries"]}
+        entry = entries["1931-southern-cloud"]
+        self.assertTrue(entry["measured"])
+        self.assertIsInstance(entry["miss_km"], float)
+        self.assertIsInstance(entry["radius_km"], float)
+        centre = entry["predicted_centre"]
+        self.assertEqual(centre["lat"], round(centre["lat"], 2))
+        self.assertEqual(centre["lon"], round(centre["lon"], 2))
+        # Deterministic v1 corridor inputs: Kiandra label point is
+        # 26.63 km from the Sydney-Melbourne segment, inside the 75 km
+        # corridor half-width (no label tolerance needed).
+        self.assertEqual(entry["miss_km"], 26.63)
+        self.assertEqual(entry["radius_km"], 75.0)
+        self.assertTrue(entry["covered"])
+
     def test_missing_model_input_is_not_measured(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest, cases_dir = self._write_fixture(tmp, None)

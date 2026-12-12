@@ -1,0 +1,35 @@
+{
+  "model": "route_corridor",
+  "source_id": "SRC-SC01",
+  "basis": "The scheduled Sydney to Melbourne service named in SRC-SC01/SRC-SC02/SRC-SC03 is the only route evidence. No row gives heading, elapsed time, fuel state or per-leg timing, and SRC-SC01 records gale force winds plus an amended cyclonic report that could not be relayed (no receive radio). v1 therefore models a broad corridor around the planned route, not a fix. corridor_width_km = 75 is a documented assumption, not a measurement: it is the half-width of the buffer about the route centreline (the corridor spans about twice that), roughly a tenth of the 713 km route, and stands for map-and-compass airway navigation plus weather displacement. It must not be tuned on this case.",
+  "route": {
+    "from_name": "Sydney, New South Wales",
+    "from_lat": -33.87,
+    "from_lon": 151.21,
+    "to_name": "Melbourne, Victoria",
+    "to_lat": -37.81,
+    "to_lon": 144.96
+  },
+  "corridor_width_km": 75.0,
+  "label": {
+    "source_id": "SRC-SC01",
+    "locality_text": "Kiandra, Snowy Mountains, New South Wales (coarse town locality; the frozen SRC-SC01 excerpt states no locality, so this label locality is held-out-note material carried with a tolerance, not a row fact)",
+    "point_lat": -35.88,
+    "point_lon": 148.5,
+    "tolerance_km": 50.0
+  },
+  "provenance": {
+    "route_coords_urls": [
+      "https://en.wikipedia.org/wiki/Sydney",
+      "https://en.wikipedia.org/wiki/Melbourne"
+    ],
+    "label_coords_url": "https://en.wikipedia.org/wiki/Kiandra",
+    "notes": [
+      "Coordinates are public city and town geography, rounded to 2 decimal places (the repo public-coordinate rule, about 1 km). No crash-site coordinate and no depth is recorded.",
+      "Sydney is 33.86778 S, 151.21000 E; Melbourne is 37.81417 S, 144.96306 E; Kiandra is 35.883 S, 148.500 E (Wikipedia pages fetched in this session).",
+      "The label point is Kiandra town itself. The held-out locality wording on the Powerhouse page (about 20 km from Kiandra) is not in the frozen SRC-SC01 excerpt, so no offset is applied; tolerance_km = 50 absorbs that locality uncertainty plus town extent and the coarseness of a modern-summary label.",
+      "tolerance_km = 50 and corridor_width_km = 75 are documented assumptions, not measurements.",
+      "The label locality comes from modern summary pages that post-date the 1958 cutoff. This measurement is indicative only, a cross-source consistency check, not a frozen benchmark score, and it must not be tuned on."
+    ]
+  }
+}

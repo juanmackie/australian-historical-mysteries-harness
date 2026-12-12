@@ -22,11 +22,14 @@ unchanged and ``summary.frozen`` stays 0.
 
 ``--measure`` switches the CLI output to :func:`build_measurement_report`,
 an indicative v1 measurement that reads an optional ``model-input.json`` per
-case: a reference point with a true bearing and distance, and a coarse label
-point with a tolerance. It reports the predicted centre, an approximate
-uncertainty radius, the miss distance and whether the label point is covered.
-This is a cross-source consistency measurement, not a frozen benchmark score:
-the manifest still marks every case proposed, and no label is frozen here.
+case. Two models are supported: ``bearing_distance`` (the default when the
+field is absent) reads a reference point with a true bearing and distance,
+and ``route_corridor`` reads a route segment with a corridor half-width.
+Both use a coarse label point with a tolerance, and both report the predicted
+centre, an approximate uncertainty radius, the miss distance and whether the
+label point is covered. This is a cross-source consistency measurement, not a
+frozen benchmark score: the manifest still marks every case proposed, and no
+label is frozen here.
 
 Two distinct row counters are reported, and are not conflated:
 
@@ -48,7 +51,7 @@ import csv
 import json
 import re
 import sys
-from math import hypot, isfinite, radians, sin
+from math import cos, hypot, isfinite, radians, sin
 from pathlib import Path
 
 from src.claim_lint import scan_case
@@ -64,6 +67,13 @@ DEFAULT_CASES_DIR = ROOT / "benchmark" / "cases"
 
 PROVISIONAL_PREFIXES = ("PROVISIONAL", "MODERN SUMMARY (PROVISIONAL)")
 _FREEZE_PENDING_RE = re.compile(r"before freeze", re.IGNORECASE)
+
+_MODELS = ("bearing_distance", "route_corridor")
+# Approximate kilometres per degree, the same constants as the overland
+# plugin's local tangent plane (110.57 for latitude; 111.32 at the equator
+# for longitude, scaled by cos(latitude)).
+_KM_PER_DEG_LAT = 110.57
+_KM_PER_DEG_LON_EQ = 111.32
 
 MEASUREMENT = "not_yet_measurable_no_model_outputs"
 MEASUREMENT_DETAIL = (
@@ -225,8 +235,40 @@ def _load_model_input(case_id: str, case_dir: Path) -> dict | None:
         raise ValueError(f"{where} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"{where} must be a JSON object")
-    observation = data.get("observation")
+    model = data.get("model", "bearing_distance")
+    if model not in _MODELS:
+        raise ValueError(
+            f"{where} model must be 'bearing_distance' or 'route_corridor'"
+        )
     label = data.get("label")
+
+    if model == "route_corridor":
+        if not isinstance(label, dict):
+            raise ValueError(f"{where} needs a label object")
+        route = data.get("route")
+        if not isinstance(route, dict):
+            raise ValueError(f"{where} route_corridor needs a route object")
+        for key in ("from_lat", "from_lon", "to_lat", "to_lon"):
+            value = _require_number(route, key, f"{where} route")
+            if key.endswith("_lat"):
+                if not -90.0 <= value <= 90.0:
+                    raise ValueError(f"{where} route.{key} must be in [-90, 90]")
+            elif not -180.0 <= value <= 180.0:
+                raise ValueError(f"{where} route.{key} must be in [-180, 180]")
+        for key in ("point_lat", "point_lon", "tolerance_km"):
+            _require_number(label, key, f"{where} label")
+        if not -90.0 <= float(label["point_lat"]) <= 90.0:
+            raise ValueError(f"{where} label.point_lat must be in [-90, 90]")
+        if not -180.0 <= float(label["point_lon"]) <= 180.0:
+            raise ValueError(f"{where} label.point_lon must be in [-180, 180]")
+        if float(label["tolerance_km"]) < 0.0:
+            raise ValueError(f"{where} label.tolerance_km must be non-negative")
+        width = _require_number(data, "corridor_width_km", where)
+        if width < 0.0:
+            raise ValueError(f"{where} corridor_width_km must be non-negative")
+        return data
+
+    observation = data.get("observation")
     if not isinstance(observation, dict) or not isinstance(label, dict):
         raise ValueError(f"{where} needs observation and label objects")
 
@@ -263,6 +305,43 @@ def _load_model_input(case_id: str, case_dir: Path) -> dict | None:
     return data
 
 
+def _segment_miss_km(
+    lat: float,
+    lon: float,
+    from_lat: float,
+    from_lon: float,
+    to_lat: float,
+    to_lon: float,
+) -> float:
+    """Perpendicular distance in km from a point to a route segment.
+
+    The point and the segment are projected onto a local tangent plane
+    anchored at the route start: ``x = (lon - lon0) * cos(lat0) * 111.32``
+    and ``y = (lat - lat0) * 110.57`` (the same approximate
+    kilometres-per-degree constants as the overland plugin). The projection
+    parameter is clamped to ``[0, 1]``, so a point beyond either end of the
+    segment is measured to the nearest endpoint. This planar approximation
+    is documented, not exact; it is good over route scale.
+    """
+    lat0, lon0 = from_lat, from_lon
+
+    def to_plane(point_lat: float, point_lon: float) -> tuple[float, float]:
+        x = (point_lon - lon0) * cos(radians(lat0)) * _KM_PER_DEG_LON_EQ
+        y = (point_lat - lat0) * _KM_PER_DEG_LAT
+        return x, y
+
+    px, py = to_plane(lat, lon)
+    ax, ay = to_plane(from_lat, from_lon)
+    bx, by = to_plane(to_lat, to_lon)
+    dx, dy = bx - ax, by - ay
+    segment_sq = dx * dx + dy * dy
+    if segment_sq <= 0.0:
+        return hypot(px - ax, py - ay)
+    t = ((px - ax) * dx + (py - ay) * dy) / segment_sq
+    t = min(1.0, max(0.0, t))
+    return hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
 def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
     if not isinstance(entry, dict):
         raise ValueError(
@@ -289,8 +368,43 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
             "reason": "no model-input.json",
         }
 
-    observation = model_input["observation"]
     label = model_input["label"]
+    if model_input.get("model", "bearing_distance") == "route_corridor":
+        route = model_input["route"]
+        from_lat = float(route["from_lat"])
+        from_lon = float(route["from_lon"])
+        to_lat = float(route["to_lat"])
+        to_lon = float(route["to_lon"])
+        # Corridor model: the predicted centre is the route-segment
+        # midpoint and the reported radius field is the corridor
+        # half-width, so ``covered`` means the label point lies inside the
+        # buffered route corridor plus the label tolerance.
+        centre_lat = (from_lat + to_lat) / 2.0
+        centre_lon = (from_lon + to_lon) / 2.0
+        radius_km = float(model_input["corridor_width_km"])
+        miss_km = _segment_miss_km(
+            float(label["point_lat"]),
+            float(label["point_lon"]),
+            from_lat,
+            from_lon,
+            to_lat,
+            to_lon,
+        )
+        covered = miss_km <= radius_km + float(label["tolerance_km"])
+        return {
+            "case_id": case_id,
+            "measured": True,
+            "covered": covered,
+            "miss_km": round(miss_km, 2),
+            "radius_km": round(radius_km, 2),
+            "predicted_centre": {
+                "lat": round(centre_lat, 2),
+                "lon": round(centre_lon, 2),
+            },
+            "reason": "measured from model-input.json (indicative v1 corridor)",
+        }
+
+    observation = model_input["observation"]
     distance_km = float(observation["distance_km"])
     bearing_uncertainty_deg = float(observation["bearing_uncertainty_deg"])
     centre_lat, centre_lon = destination_point(
@@ -335,7 +449,10 @@ def build_measurement_report(
     ``model-input.json``; otherwise it is reported as not measured with a
     reason. ``covered`` is ``None`` when not measured and is computed on
     unrounded values, while the reported centre, miss and radius are
-    rounded to 2 decimal places (public-coordinate precision).
+    rounded to 2 decimal places (public-coordinate precision). For the
+    ``route_corridor`` model the centre is the route-segment midpoint,
+    ``radius_km`` is the corridor half-width and ``miss_km`` is the
+    perpendicular distance from the label point to the route segment.
 
     Raises ``ValueError`` for a missing cases directory, a manifest entry
     whose case directory does not exist, or an invalid model input, and

@@ -144,3 +144,81 @@ three above:
   pattern): no matches. Command and result are reported in the
   commit message trail for this change; no numeric example is
   reproduced here, to keep this file itself clean under that scan.
+
+## Model input (measurement v1 corridor, indicative)
+
+Status: **indicative only, not a frozen benchmark score.** This section
+records the first corridor measurement for this case. It uses the coarse
+route locality quoted in the rows, plus public city and town coordinates
+for the corridor endpoints and the held-out label locality. It is a
+cross-source consistency check, not a held-out evaluation.
+
+### Derivation
+
+- **Prediction** (`model-input.json`, from SRC-SC01): the scheduled
+  Sydney to Melbourne service is modelled as one straight route segment
+  between the two city centres, buffered by a corridor half-width of
+  75 km. Sydney (-33.87, 151.21) and Melbourne (-37.81, 144.96) are
+  public city coordinates rounded to two decimal places:
+  <https://en.wikipedia.org/wiki/Sydney> and
+  <https://en.wikipedia.org/wiki/Melbourne>.
+- **Corridor half-width:** 75 km is a documented assumption, not a
+  measurement. No row gives heading, elapsed time, fuel state or per-leg
+  timing, and SRC-SC01 records gale force winds and an amended cyclonic
+  report that could not be relayed (no receive radio). The justified
+  frame is therefore a broad corridor (H-003), not a fix. 75 km is about
+  a tenth of the 713 km route; the corridor spans about twice that.
+- **Label:** Kiandra town, Snowy Mountains, New South Wales, at
+  (-35.88, 148.50), public town coordinates rounded to two decimal
+  places: <https://en.wikipedia.org/wiki/Kiandra>. The held-out locality
+  wording on the Powerhouse page (about 20 km from Kiandra) is not in
+  the frozen SRC-SC01 excerpt, so no offset is applied. `tolerance_km`
+  is 50, a documented assumption that absorbs that locality
+  uncertainty, town extent, and the coarseness of a modern-summary
+  label.
+- **Miss distance:** perpendicular distance from the label point to the
+  route segment, with the projection parameter clamped to the segment.
+  It is computed on a local tangent plane anchored at Sydney with
+  110.57 km per degree of latitude and 111.32 km per degree of longitude
+  at the equator scaled by cos(latitude), the same constants as the
+  overland plugin. The planar approximation is documented, not exact.
+- No crash-site coordinate and no depth is recorded.
+
+### Assumptions (v1)
+
+- The route is one straight segment between city centres; the 1931
+  airway was not straight.
+- `corridor_width_km` is the corridor half-width (buffer radius about
+  the centreline), and the reported `radius_km` field equals it for
+  this model.
+- `tolerance_km` = 50.
+- Covered means: miss distance <= half-width + label tolerance.
+
+### Measured result
+
+`python -m src.benchmark --measure` on 2026-12-12:
+
+- predicted centre: (-35.84, 148.09), the route-segment midpoint,
+  rounded to two decimal places;
+- radius (corridor half-width): 75.00 km;
+- miss distance to the label point: 26.63 km;
+- covered: **True** (26.63 km <= 75 km + 50 km = 125 km).
+
+The corridor framing covers the coarse label locality at these v1
+assumptions. That is a consistency result for a broad corridor, not
+evidence of a precise position: the label tolerance alone is wider than
+the miss distance.
+
+### Leakage and interpretation caveats
+
+- The label locality comes from modern summary pages that post-date the
+  October 1958 cutoff. It is a coarse town locality, not an independent
+  discovery position.
+- The route endpoints are modern city centres, not the 1931 airway or
+  any reported position.
+- A single measured case is not a benchmark score. Do not tune on this
+  case, and do not read the covered value as a held-out result.
+- The decimal-coordinate scan reported above predates this section.
+  This section and `model-input.json` intentionally add public
+  2-decimal-place coordinates and derived decimal values; none is a
+  crash-site position.
