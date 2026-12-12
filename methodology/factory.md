@@ -1,0 +1,86 @@
+# Factory v1: triage and deterministic orchestrator
+
+Status: v1. Stdlib only, no network, no LLM or agent-role stages. The factory
+orders cases and re-runs the existing deterministic pipeline. It does not
+think.
+
+## Queue ordering
+
+`src.triage.rank_cases` sorts direct child case directories by
+`(-priority, case_id)`.
+
+```
+priority = boundedness * data_availability * falsifiability
+         * reconstructability * (1 - ethics_risk)
+         * expected_info_gain / est_cost
+```
+
+The axes are machine-checkable **proxies** for the CASEBOOK's human 1-5
+scores, all in 0..1:
+
+| axis | v1 proxy |
+| --- | --- |
+| boundedness | 1.0 for a configured type in the runner registry, else 0.3 |
+| data_availability | 1.0 for >=3 source rows with every quote verified; 0.5 for >=1 row; 0.1 for none |
+| falsifiability | 1.0 when `hypotheses.md` contains `falsif`, else 0.0 |
+| reconstructability | known type: 1.0 with ranked results, else 0.5; unknown type 0.2 |
+| ethics_risk | 1.0 when the consultation gate is set, else 0.0 |
+| expected_info_gain | `(5 - level) / 5`, level capped at L4, so L4 is 0.2 |
+| est_cost | 1.0 constant: token cost is unmeasured until real pilot cases run |
+
+## Exclusion
+
+A case is removed from the queue, not just ranked low, when
+`ethics_risk >= 0.99` (consultation required) or `falsifiability == 0.0`.
+`exclusion_reasons` records `consultation_required` and/or `no_falsifier`.
+Excluded cases get priority 0.0 and sort last.
+
+## Orchestrator stages
+
+`src.orchestrator.run_queue` processes non-excluded cases in queue order,
+up to `max_cases`, one case at a time (single writer):
+
+1. `validate`: `src.source_table.validate_case`.
+2. `maturity_before`: `src.maturity.assess_case`.
+3. `run`: `python -m src.run <case>` when the type has a runner, else
+   `skipped_no_runner`.
+4. `verify`: `python methodology/verify.py --case <case>`.
+5. `maturity_after`: `src.maturity.assess_case`.
+
+An exception in a stage is recorded as `error`; the case keeps its remaining
+stages and the queue moves on. The CLI exits 3 on the kill switch, 1 when a
+processed case's `run` or `verify` stage failed, else 0.
+
+## Ledger
+
+Append-only JSONL, one object per event:
+
+```json
+{"ts": "2026-12-12T11:00:00+00:00", "case_id": "000-synthetic-test-case",
+ "stage": "verify", "result": "pass", "detail": ""}
+```
+
+`case_id` is `null` for global events (`kill_switch`,
+`budget_exhausted`). The default ledger is `runs/factory-ledger.jsonl`;
+`runs/` is git-ignored.
+
+## Kill switch and budget
+
+- Kill switch: if the file (default `STOP` at the project root) exists at
+  start, the ledger records `kill_switch` and nothing runs. v1 checks it once,
+  at the start; it does not interrupt a running subprocess.
+- Budget: `budget_seconds` is wall-clock for the whole queue, checked before
+  each case with `elapsed >= budget`. `0` stops immediately with
+  `processed=0`. The ledger records `budget_exhausted`.
+
+## What v1 does not do
+
+- No Archivist, Mapper, Physicist, Sceptic or Verifier agents. Those prompts
+  are not wired as stage contracts yet.
+- No leases across machines, no parallel workers: one process writes.
+- No token or cost accounting; `est_cost` is constant.
+- No human inbox. Cases that need a human step (archive retrieval,
+  consultation decisions, audit, L5 approval) are simply not advanced beyond
+  what `verify` and maturity recompute can do; they stay in the queue and the
+  factory repeats the same deterministic work. L5 and L6 remain human gates.
+- No retry or backoff, and no network access.

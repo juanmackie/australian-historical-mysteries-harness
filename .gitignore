@@ -24,6 +24,9 @@ dist/
 .pi/
 scratch/
 
+# Factory run ledger (runs/factory-ledger.jsonl)
+runs/
+
 # Raw downloads and caches (never commit source material)
 cache/
 raw/
