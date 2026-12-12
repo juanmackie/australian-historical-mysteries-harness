@@ -87,6 +87,48 @@
       ]
     },
     {
+      "case_id": "1941-hmas-sydney-ii",
+      "title": "HMAS Sydney II",
+      "cutoff_date": "2008-03-12",
+      "label_coarse": "HMAS Sydney II (RAN light cruiser) - found on 16 March 2008 by the Finding Sydney Foundation search team; identification rested on ROV imagery matched feature by feature against builder's plans. Coarse locality only: off the Western Australian coast (as sourced).",
+      "label_source_urls": [
+        "https://museum.wa.gov.au/explore/sydney/history-hmas-sydney-ii/finding-hmas-sydney-ii/index.html",
+        "https://www.awm.gov.au/articles/encyclopedia/hmas_sydney"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Paired seed: a human must confirm this case was frozen independently of 1941-hsk-kormoran and that no evidence row or hypothesis uses the other ship's discovery as a search clue.",
+        "Confirm the builder's-plans identification against the ROV inspection report; only the museum summary is sourced here.",
+        "Confirm the AWM encyclopedia and 1999 inquiry pages against pre-cutoff archived copies.",
+        "Re-verify the 2003 Naval Historical Review text against the archived December 2003 edition.",
+        "Retrieve NAA records and Trove 1941 newspaper reporting at freeze time; NAA and Sea Power fetches failed this session.",
+        "Record the war-grave and heritage gate check: Sydney is the grave of 645 people; desk benchmark only."
+      ]
+    },
+    {
+      "case_id": "1941-hsk-kormoran",
+      "title": "HSK Kormoran",
+      "cutoff_date": "2008-03-12",
+      "label_coarse": "HSK Kormoran (German auxiliary cruiser) - found on 12 March 2008 by the Finding Sydney Foundation search team; identification used German plans during ROV inspection. Coarse locality only: off the Western Australian coast (as sourced).",
+      "label_source_urls": [
+        "https://museum.wa.gov.au/explore/sydney/history-hmas-sydney-ii/finding-hmas-sydney-ii/index.html",
+        "https://www.awm.gov.au/articles/encyclopedia/hmas_sydney/komoran"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Paired seed: a human must confirm this case was frozen independently of 1941-hmas-sydney-ii and that no evidence row or hypothesis uses the other ship's discovery as a search clue.",
+        "Confirm the German-plans identification against the ROV inspection report; only the museum summary is sourced here.",
+        "Confirm the AWM encyclopedia and 1999 inquiry pages against pre-cutoff archived copies.",
+        "Re-verify the 2003 and 2005 Naval Historical Review texts against the archived editions.",
+        "Retrieve NAA records and Trove 1941 newspaper reporting at freeze time; NAA and Sea Power fetches failed this session.",
+        "Record the war-grave and heritage gate check for the German dead; desk benchmark only."
+      ]
+    },
+    {
       "case_id": "1904-ss-nemesis",
       "title": "SS Nemesis",
       "cutoff_date": "2022-05",

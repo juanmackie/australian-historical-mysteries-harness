@@ -20,6 +20,8 @@ CASE_IDS = {
     "1904-ss-nemesis",
     "1914-hmas-ae1",
     "1931-southern-cloud",
+    "1941-hmas-sydney-ii",
+    "1941-hsk-kormoran",
     "1942-ss-iron-crown",
     "1943-ahs-centaur",
 }
@@ -31,7 +33,7 @@ class ManifestTests(unittest.TestCase):
         self.manifest = json.loads(self.raw)
         self.cases = {case["case_id"]: case for case in self.manifest["cases"]}
 
-    def test_version_and_five_proposed_cases(self):
+    def test_version_and_seven_proposed_cases(self):
         self.assertEqual(self.manifest["version"], 1)
         self.assertEqual(set(self.cases), CASE_IDS)
         for case in self.cases.values():
@@ -48,6 +50,8 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(self.cases["1931-southern-cloud"]["cutoff_date"], "1958-10")
         self.assertEqual(self.cases["1914-hmas-ae1"]["cutoff_date"], "2017-12-20")
         self.assertEqual(self.cases["1943-ahs-centaur"]["cutoff_date"], "2009-12-20")
+        self.assertEqual(self.cases["1941-hmas-sydney-ii"]["cutoff_date"], "2008-03-12")
+        self.assertEqual(self.cases["1941-hsk-kormoran"]["cutoff_date"], "2008-03-12")
 
     def test_no_decimal_coordinates_or_depth_figures(self):
         # Same digit-dot-digit convention the case directories are scanned for.
@@ -60,14 +64,16 @@ class BuildReportTests(unittest.TestCase):
         cls.report = build_report(MANIFEST, CASES_DIR)
         cls.entries = {entry["case_id"]: entry for entry in cls.report["entries"]}
 
-    def test_five_entries_with_manifest_fields(self):
-        self.assertEqual(len(self.report["entries"]), 5)
+    def test_seven_entries_with_manifest_fields(self):
+        self.assertEqual(len(self.report["entries"]), 7)
         self.assertEqual(set(self.entries), CASE_IDS)
         self.assertEqual(self.entries["1904-ss-nemesis"]["cutoff_date"], "2022-05")
         self.assertEqual(self.entries["1942-ss-iron-crown"]["cutoff_date"], "2019-04-23")
         self.assertEqual(self.entries["1931-southern-cloud"]["cutoff_date"], "1958-10")
         self.assertEqual(self.entries["1914-hmas-ae1"]["cutoff_date"], "2017-12-20")
         self.assertEqual(self.entries["1943-ahs-centaur"]["cutoff_date"], "2009-12-20")
+        self.assertEqual(self.entries["1941-hmas-sydney-ii"]["cutoff_date"], "2008-03-12")
+        self.assertEqual(self.entries["1941-hsk-kormoran"]["cutoff_date"], "2008-03-12")
         for entry in self.entries.values():
             self.assertEqual(entry["split"], "heldout_proposed")
             self.assertEqual(entry["freeze_status"], "proposed_not_frozen")
@@ -89,7 +95,10 @@ class BuildReportTests(unittest.TestCase):
         # separately below); AE1 mixes three prefixed rows with three
         # dated rows; Centaur mixes six prefixed modern summaries with
         # one dated 1988 publication; Nemesis has five prefixed modern
-        # summaries and no dated row.
+        # summaries and no dated row; Sydney II mixes four prefixed
+        # modern summaries with two dated pre-cutoff publications;
+        # Kormoran mixes three prefixed modern summaries with three
+        # dated pre-cutoff publications.
         self.assertEqual(self.entries["1931-southern-cloud"]["provisional_rows"], 3)
         self.assertEqual(self.entries["1942-ss-iron-crown"]["provisional_rows"], 0)
         self.assertEqual(self.entries["1914-hmas-ae1"]["provisional_rows"], 3)
@@ -98,6 +107,10 @@ class BuildReportTests(unittest.TestCase):
         self.assertEqual(self.entries["1943-ahs-centaur"]["dated_rows"], 1)
         self.assertEqual(self.entries["1904-ss-nemesis"]["provisional_rows"], 5)
         self.assertEqual(self.entries["1904-ss-nemesis"]["dated_rows"], 0)
+        self.assertEqual(self.entries["1941-hmas-sydney-ii"]["provisional_rows"], 4)
+        self.assertEqual(self.entries["1941-hmas-sydney-ii"]["dated_rows"], 2)
+        self.assertEqual(self.entries["1941-hsk-kormoran"]["provisional_rows"], 3)
+        self.assertEqual(self.entries["1941-hsk-kormoran"]["dated_rows"], 3)
         self.assertGreaterEqual(
             self.entries["1942-ss-iron-crown"]["freeze_check_rows"], 1
         )
@@ -110,6 +123,12 @@ class BuildReportTests(unittest.TestCase):
         self.assertGreaterEqual(
             self.entries["1904-ss-nemesis"]["freeze_check_rows"], 1
         )
+        self.assertGreaterEqual(
+            self.entries["1941-hmas-sydney-ii"]["freeze_check_rows"], 1
+        )
+        self.assertGreaterEqual(
+            self.entries["1941-hsk-kormoran"]["freeze_check_rows"], 1
+        )
         for entry in self.entries.values():
             self.assertEqual(
                 entry["provisional_rows"] + entry["dated_rows"],
@@ -117,8 +136,8 @@ class BuildReportTests(unittest.TestCase):
             )
 
     def test_summary_reports_nothing_frozen(self):
-        self.assertEqual(self.report["summary"]["cases"], 5)
-        self.assertEqual(self.report["summary"]["ready_for_freeze_review"], 5)
+        self.assertEqual(self.report["summary"]["cases"], 7)
+        self.assertEqual(self.report["summary"]["ready_for_freeze_review"], 7)
         self.assertEqual(self.report["summary"]["frozen"], 0)
 
     def test_measurement_is_explicitly_not_yet_possible(self):
@@ -162,7 +181,7 @@ class CliTests(unittest.TestCase):
             )
         self.assertEqual(code, 0)
         parsed = json.loads(out.getvalue())
-        self.assertEqual(parsed["summary"]["cases"], 5)
+        self.assertEqual(parsed["summary"]["cases"], 7)
         self.assertEqual(parsed["summary"]["frozen"], 0)
 
     def test_main_missing_manifest_exits_2(self):
