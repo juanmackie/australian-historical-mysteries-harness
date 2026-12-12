@@ -127,6 +127,7 @@ Open it in a browser.
     run.py                    generic case runner (python -m src.run <case>)
     connectors/
       trove_stub.py           Trove search plan; API-ready stub
+      trove_client.py         Trove API v3 client (mock-tested; live use needs TROVE_API_KEY)
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
       weather_import.py       BOM / reanalysis CSV -> drift environment
       ausseabed_import.py     AusSeabed survey metadata catalogue
