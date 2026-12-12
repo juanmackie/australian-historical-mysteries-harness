@@ -3,5 +3,6 @@ rank,event_id,label,datetime,actor,violation_count,cycle_member,source_ids
 2,E2,Signal station sighting,1889-03-04T07:10:00,Signal keeper,1,false,SRC-E001
 3,E3,Customs office telegram,1889-03-04T08:00:00,Customs clerk,1,true,SRC-E002
 4,E4,Newspaper report received,1889-03-04T09:15:00,Newspaper editor,0,true,SRC-E002
-5,E6,Consul despatch,1889-03-04T12:00:00,Consul,0,false,SRC-E003
-6,E5,Police court deposition,1889-03-05T00:00:00,Police clerk,1,true,SRC-E003
+5,E7,Second signal log entry,1889-03-04T09:15:00,Signal keeper,0,false,SRC-E001
+6,E6,Consul despatch,1889-03-04T12:00:00,Consul,0,false,SRC-E003
+7,E5,Police court deposition,1889-03-05T00:00:00,Police clerk,1,true,SRC-E003

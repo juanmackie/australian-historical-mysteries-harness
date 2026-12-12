@@ -117,11 +117,40 @@
           "to_event": "E5",
           "kind": "before",
           "satisfied": true
+        },
+        {
+          "index": 6,
+          "role": "from",
+          "from_event": "E4",
+          "to_event": "E7",
+          "kind": "same_time",
+          "satisfied": true
         }
       ]
     },
     {
       "rank": 5,
+      "event_id": "E7",
+      "label": "Second signal log entry",
+      "datetime": "1889-03-04T09:15:00",
+      "actor": "Signal keeper",
+      "source_ids": "SRC-E001",
+      "notes": "Same-time corroboration of the newspaper report receipt",
+      "violation_count": 0,
+      "cycle_member": false,
+      "relations_checked": [
+        {
+          "index": 6,
+          "role": "to",
+          "from_event": "E4",
+          "to_event": "E7",
+          "kind": "same_time",
+          "satisfied": true
+        }
+      ]
+    },
+    {
+      "rank": 6,
       "event_id": "E6",
       "label": "Consul despatch",
       "datetime": "1889-03-04T12:00:00",
@@ -150,7 +179,7 @@
       ]
     },
     {
-      "rank": 6,
+      "rank": 7,
       "event_id": "E5",
       "label": "Police court deposition",
       "datetime": "1889-03-05T00:00:00",
@@ -245,6 +274,17 @@
       "to_datetime": "1889-03-04T07:10:00",
       "source_ids": "SRC-E003",
       "note": "Consul despatch asserted after the sighting"
+    },
+    {
+      "index": 6,
+      "from_event": "E4",
+      "to_event": "E7",
+      "kind": "same_time",
+      "satisfied": true,
+      "from_datetime": "1889-03-04T09:15:00",
+      "to_datetime": "1889-03-04T09:15:00",
+      "source_ids": "SRC-E001",
+      "note": "Same reported moment as the newspaper report received stamp"
     }
   ],
   "cycles": [
@@ -255,9 +295,10 @@
     ]
   ],
   "totals": {
-    "events": 6,
-    "relations": 6,
+    "events": 7,
+    "relations": 7,
     "violated": 2,
-    "cycles": 1
+    "cycles": 1,
+    "cycle_groups": 1
   }
 }

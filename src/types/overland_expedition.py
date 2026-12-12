@@ -25,7 +25,8 @@ converts to exit 2):
   planned route polyline in order.
 - ``movement``: ``max_daily_km`` (party travel per day),
   ``search_as_of`` (ISO date of the search cut-off) and
-  ``corridor_width_km`` (nominal corridor half-width, published).
+  ``corridor_width_km`` (published metadata only in v1; scoring uses
+  ``weights.corridor_scale_km``).
 - ``weights`` (optional): ``corridor``, ``reach``, ``along_track``,
   ``corridor_scale_km``, ``reach_scale_km``. Defaults: 40, 40, 20, 25
   and 50. The defaults carry 40/40/20 points, so the maximum total is
@@ -48,7 +49,10 @@ Input file: ``finds_csv`` with columns ``find_id``, ``label``, ``lat``,
 and ``notes``. ``find_id``, ``lat``, ``lon`` and ``date_found`` are
 required; the others are optional strings. Latitude/longitude ranges
 and the date are validated, a duplicate ``find_id`` is an error, and a
-find dated before ``last_known.date`` is an error. Sources are validated
+find dated before ``last_known.date`` is an error. ``date_found`` is
+treated as the deposition date: a relic reported later than it was
+dropped inflates the reachable distance, so reach is an upper bound.
+Sources are validated
 with ``validate_case`` first (return 1 on errors, like the other
 coordinate plugins).
 
@@ -150,6 +154,7 @@ RANKED_FIELDS = (
     "dist_lastknown_km",
     "perp_route_km",
     "along_fraction",
+    "overshoot_km",
     "public_lat",
     "public_lon",
     "source_ids",
@@ -268,6 +273,7 @@ class OverlandBreakdown:
     dist_lastknown_km: float
     perp_route_km: float
     along_fraction: float
+    overshoot_km: float
     days_elapsed: int
     reachable_km: float
     rank: int | None = None
@@ -526,6 +532,7 @@ def score_find(
         dist_lastknown_km=distance,
         perp_route_km=projection.perp_km,
         along_fraction=projection.along_fraction,
+        overshoot_km=projection.overshoot_km,
         days_elapsed=days_elapsed,
         reachable_km=reachable_km,
     )
@@ -562,10 +569,13 @@ def _write_ranked_markdown(
         "| rank | find | total | eliminated | breakdown |",
         "| --- | --- | --- | --- | --- |",
     ]
+    def _cell(text: str) -> str:
+        return text.replace("|", "\\|").replace("\n", " ")
+
     for item in ranked:
         lines.append(
-            f"| {item.rank} | {item.find_id} | {item.total:.2f} | "
-            f"{'yes' if item.eliminated else 'no'} | {item.explanation()} |"
+            f"| {item.rank} | {_cell(item.find_id)} | {item.total:.2f} | "
+            f"{'yes' if item.eliminated else 'no'} | {_cell(item.explanation())} |"
         )
     lines.append("")
     lines.append(
@@ -647,6 +657,7 @@ def _run_overland_expedition(case_dir: Path, output_dir: Path) -> int:
             "dist_lastknown_km": round(item.dist_lastknown_km, 1),
             "perp_route_km": round(item.perp_route_km, 1),
             "along_fraction": round(item.along_fraction, 3),
+            "overshoot_km": round(item.overshoot_km, 1),
             "public_lat": round(by_id[item.find_id].lat, candidate_decimals),
             "public_lon": round(by_id[item.find_id].lon, candidate_decimals),
             "source_ids": item.source_ids,
@@ -705,6 +716,7 @@ def _run_overland_expedition(case_dir: Path, output_dir: Path) -> int:
                 "dist_lastknown_km": round(item.dist_lastknown_km, 1),
                 "perp_route_km": round(item.perp_route_km, 1),
                 "along_fraction": round(item.along_fraction, 3),
+                "overshoot_km": round(item.overshoot_km, 1),
                 "days_elapsed": item.days_elapsed,
                 "reachable_km": round(item.reachable_km, 1),
                 "public_lat": round(by_id[item.find_id].lat, candidate_decimals),

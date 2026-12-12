@@ -12,7 +12,7 @@ sensitive to it.
 | A-O03 | Planned route | four waypoints, 241.3 km | Invented polyline | The corridor, along-track and overshoot terms depend on it |
 | A-O04 | Daily travel | 25 km per day | Invented movement value | Multiplied by days elapsed into the reach bound |
 | A-O05 | Search cut-off | 1935-06-15 (14 days) | Invented search date | The published reach circle is 350.0 km |
-| A-O06 | Corridor width and scale | 25 km nominal half-width; 25 km Gaussian scale | Invented policy values | The corridor term; the off-route find is 60.3 km from the route |
+| A-O06 | Corridor width and scale | corridor_width_km is published metadata only (not used in scoring); corridor term uses the 25 km Gaussian scale | Invented policy values | The corridor term; the off-route find is 60.3 km from the route |
 | A-O07 | Weights | corridor 40, reach 40, along-track 20 | Plugin defaults, case policy, not truth | Ranking margin; weights are shown in `reconstruction.json` |
 | A-O08 | Route projection | planar tangent plane anchored at the first route point, constants 110.57 km/deg latitude and 111.32 km/deg longitude at the equator | v1 approximation, documented in the plugin | Over 241 km the error is small; it grows for long routes |
 | A-O09 | Find positions | FIND-001 120.6 km from last known / 0.3 km perp; FIND-002 182.2 km / 60.3 km perp; FIND-003 528.4 km / 291.9 km perp | Placed by running the plugin geometry; measured values, not survey data | The ranking is the measured output, not evidence about any real event |

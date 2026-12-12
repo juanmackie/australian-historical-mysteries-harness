@@ -112,6 +112,34 @@ class OverlandFixtureRunTests(unittest.TestCase):
 
 
 class OverlandInputRejectionTests(unittest.TestCase):
+    def test_candidate_decimals_clamped_to_model_grid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_fixture(tmp)
+            cfg_path = case_dir / "case-config.json"
+            config = json.loads(cfg_path.read_text(encoding="utf-8"))
+            config["public_precision"] = {
+                "model_decimals": 1,
+                "candidate_decimals": 3,
+            }
+            cfg_path.write_text(json.dumps(config), encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            with redirect_stdout(io.StringIO()):
+                code = run_main([str(case_dir), "--output-dir", str(out_dir)])
+            self.assertEqual(code, 0)
+            ranked = _read_ranked(out_dir / "results" / "ranked.csv")
+            for row in ranked:
+                for key in ("public_lat", "public_lon"):
+                    self.assertLessEqual(len(row[key].split(".")[1]), 1, row)
+            report = json.loads(
+                (out_dir / "results" / "reconstruction.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(
+                report["finds"][0]["public_lat"], float(ranked[0]["public_lat"])
+            )
+            self.assertIn("overshoot_km", ranked[0])
+
     def test_find_date_before_last_known_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = _copy_fixture(tmp)

@@ -69,8 +69,8 @@ class EventFixtureRunTests(unittest.TestCase):
                     (Path(tmp) / relative).is_file(), f"missing {relative}"
                 )
             ranked = _read_ranked(Path(tmp) / "results" / "events_ranked.csv")
-            self.assertEqual(len(ranked), 6)
-            self.assertEqual([row["rank"] for row in ranked], [str(n) for n in range(1, 7)])
+            self.assertEqual(len(ranked), 7)
+            self.assertEqual([row["rank"] for row in ranked], [str(n) for n in range(1, 8)])
             self.assertEqual(ranked[0]["event_id"], "E1")
             self.assertEqual(ranked[-1]["event_id"], "E5")
             # Date-only deposition sorts at midnight on the next day.
@@ -97,8 +97,19 @@ class EventFixtureRunTests(unittest.TestCase):
             self.assertEqual(report["case_id"], CASE_NAME)
             self.assertEqual(
                 report["totals"],
-                {"events": 6, "relations": 6, "violated": 2, "cycles": 1},
+                {
+                    "events": 7,
+                    "relations": 7,
+                    "violated": 2,
+                    "cycles": 1,
+                    "cycle_groups": 1,
+                },
             )
+            same_time = [
+                row for row in report["relations"] if row["kind"] == "same_time"
+            ]
+            self.assertEqual(len(same_time), 1)
+            self.assertTrue(same_time[0]["satisfied"])
             violated = [
                 f"{row['from_event']}->{row['to_event']}"
                 for row in report["relations"]

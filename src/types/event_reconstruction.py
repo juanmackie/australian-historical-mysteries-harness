@@ -182,9 +182,11 @@ def _read_rows(path: Path, required: tuple[str, ...]) -> list[tuple[int, dict]]:
         rows: list[tuple[int, dict]] = []
         for line_number, raw in enumerate(reader, start=2):
             row = {
-                key: ((value or "").strip() if isinstance(value, str) else value)
+                key.strip(): (
+                    (value or "").strip() if isinstance(value, str) else value
+                )
                 for key, value in (raw or {}).items()
-                if key
+                if key and key.strip()
             }
             if not any(isinstance(value, str) and value for value in row.values()):
                 continue
@@ -648,7 +650,10 @@ def _run_event_reconstruction(case_dir: Path, output_dir: Path) -> int:
             "events": len(events),
             "relations": len(relations),
             "violated": violated,
+            # One example cycle per strongly connected component, not a
+            # count of distinct cycles.
             "cycles": len(cycles),
+            "cycle_groups": len(cycles),
         },
     }
     # Schema consistency only: this report has no coordinate-like keys,

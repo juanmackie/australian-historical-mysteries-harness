@@ -5,3 +5,4 @@ E4,E5,before,SRC-E002,Report asserted before the deposition
 E5,E3,before,SRC-E003,Deposition asserted before the telegram
 E1,E6,before,SRC-E003,Log entry asserted before the consul despatch
 E6,E2,after,SRC-E003,Consul despatch asserted after the sighting
+E4,E7,same_time,SRC-E001,Same reported moment as the newspaper report received stamp
