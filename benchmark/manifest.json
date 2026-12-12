@@ -64,6 +64,27 @@
         "Confirm the discovery date and the split assignment.",
         "Record the heritage and consultation gate check. AE1 is a war grave of 35 officers and men in PNG waters."
       ]
+    },
+    {
+      "case_id": "1943-ahs-centaur",
+      "title": "AHS Centaur",
+      "cutoff_date": "2009-12-20",
+      "label_coarse": "AHS Centaur (2/3 Australian Hospital Ship) — the wreck's discovery was announced on 20 December 2009, and visual confirmation followed on 10 January 2010 by her hospital-ship markings (green hospital band, red crosses, number 47), off North Stradbroke Island, Queensland.",
+      "label_source_urls": [
+        "https://www.awm.gov.au/articles/encyclopedia/centaur",
+        "https://centaur.org.au/finding-the-centaur/david-mearns-search-diary/",
+        "https://www.qhatlas.com.au/content/shipwrecks-graves"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Confirm the visual-identification features (hospital band, red crosses, number 47, paravane, Blue Funnel star) against the ROV dive report; only the search-diary summary is sourced here.",
+        "Confirm AWM encyclopedia and collection record dates; both rows are provisional pending a pre-cutoff version.",
+        "Re-verify SRC-CT05 (State Library of Queensland, 2013) and SRC-CT06 (Queensland State Archives, 2016 repost) against their originals or 1943 records.",
+        "Trove fetches were blocked (HTTP 418); no 1943 newspaper row is included. Retrieve at freeze time from a scan.",
+        "Record the war-grave and heritage gate check: Centaur is a protected war grave of 268 people; desk benchmark only."
+      ]
     }
   ]
 }
