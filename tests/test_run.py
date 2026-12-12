@@ -76,6 +76,17 @@ class RunDispatchRejectionTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn('"type"', err.getvalue())
 
+    def test_malformed_wreck_config_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = self._write_case(tmp, {"type": "wreck-matching"})
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = run_main(
+                    [str(case_dir), "--output-dir", str(Path(tmp) / "out")]
+                )
+            self.assertEqual(code, 2)
+            self.assertIn("malformed", err.getvalue())
+
     def test_missing_case_config_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = self._write_case(tmp, None)

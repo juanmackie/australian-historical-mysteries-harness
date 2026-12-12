@@ -29,6 +29,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
+from src.run import RUNNERS
+
 ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = ROOT / "cases"
 DEFAULT_CASE = "000-synthetic-test-case"
@@ -70,8 +72,8 @@ def _case_type(path: Path) -> str:
 def list_cases() -> list[dict[str, object]]:
     """Return case directories with their type and synthetic flags.
 
-    ``runnable`` is True when a type is present; ``src.run`` dispatch
-    validates that the type is known.
+    ``runnable`` is True only when the type names a known runner
+    (``src.run.RUNNERS``); an unknown type is not runnable.
     """
     cases = []
     for path in sorted(CASES_DIR.iterdir()):
@@ -81,7 +83,7 @@ def list_cases() -> list[dict[str, object]]:
                 {
                     "name": path.name,
                     "type": case_type,
-                    "runnable": bool(case_type),
+                    "runnable": case_type in RUNNERS,
                     "synthetic": _is_synthetic(path),
                 }
             )
@@ -181,7 +183,7 @@ def run_action(action: str, case_name: str) -> tuple[str, bool]:
     case = resolve_case(case_name)
     if action == "validate-sources":
         return _validate_sources(case_name)
-    if action == "run-case" and not _case_type(case):
+    if action == "run-case" and _case_type(case) not in RUNNERS:
         return (
             "This case has no runnable type in case-config.json yet. "
             "Fill the template before running.",

@@ -44,6 +44,10 @@ Fields:
 - ``loc_per_case``: ``run_case_loc_total / loc_cases_runnable`` (0 if
   no case has a runner). Per runnable case, matching the plan
   baseline: adding an empty case must not dilute the figure.
+  Retired in P1: per-case runners no longer exist (the generic
+  ``src.run`` replaced them), so these fields are 0 today. They are
+  kept, marked retired, so the baseline fields do not silently
+  disappear.
 """
 
 from __future__ import annotations

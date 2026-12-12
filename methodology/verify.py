@@ -197,8 +197,17 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
         )
 
     # 6. Re-run comparison, only for runnable cases with published results.
+    # A declared type that no runner knows is a FAIL, not a SKIP: a SKIP
+    # would silently pass a mistyped/broken runnable case.
+    declared_type = case_type(case_dir)
     has_published = any((case_dir / relative).is_file() for relative in COMPARE)
-    if case_type(case_dir) in RUNNERS and has_published:
+    if declared_type and declared_type not in RUNNERS:
+        checker.check(
+            False,
+            f"{case_dir.name} case type is runnable",
+            f"unknown type {declared_type!r} (known: {', '.join(sorted(RUNNERS))})",
+        )
+    elif declared_type in RUNNERS and has_published:
         with tempfile.TemporaryDirectory() as tmp:
             run = subprocess.run(
                 [sys.executable, "-m", "src.run", str(case_dir), "--output-dir", tmp],

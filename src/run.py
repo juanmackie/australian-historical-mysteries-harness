@@ -362,7 +362,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     output_dir = Path(options.output_dir) if options.output_dir else case_dir
-    return runner(case_dir, output_dir)
+    try:
+        return runner(case_dir, output_dir)
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        print(
+            f"error: malformed case-config for type {case_type.strip()!r}: {error}",
+            file=sys.stderr,
+        )
+        return 2
 
 
 if __name__ == "__main__":
