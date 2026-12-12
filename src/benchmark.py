@@ -342,6 +342,42 @@ def _segment_miss_km(
     return hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
+def _segment_closest_point(
+    lat: float,
+    lon: float,
+    from_lat: float,
+    from_lon: float,
+    to_lat: float,
+    to_lon: float,
+) -> tuple[float, float]:
+    """Closest point on the route segment to (lat, lon), as lat/lon.
+
+    Same tangent-plane projection as :func:`_segment_miss_km`, inverted
+    back to degrees, so consumers can see *where* the segment comes
+    closest instead of comparing a segment-relative miss against the
+    segment midpoint.
+    """
+    lat0, lon0 = from_lat, from_lon
+
+    def to_plane(point_lat: float, point_lon: float) -> tuple[float, float]:
+        x = (point_lon - lon0) * cos(radians(lat0)) * _KM_PER_DEG_LON_EQ
+        y = (point_lat - lat0) * _KM_PER_DEG_LAT
+        return x, y
+
+    px, py = to_plane(lat, lon)
+    bx, by = to_plane(to_lat, to_lon)
+    segment_sq = bx * bx + by * by
+    if segment_sq <= 0.0:
+        return from_lat, from_lon
+    t = (px * bx + py * by) / segment_sq
+    t = min(1.0, max(0.0, t))
+    qx, qy = t * bx, t * by
+    return (
+        lat0 + qy / _KM_PER_DEG_LAT,
+        lon0 + qx / (cos(radians(lat0)) * _KM_PER_DEG_LON_EQ),
+    )
+
+
 def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
     if not isinstance(entry, dict):
         raise ValueError(
@@ -391,17 +427,35 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
             to_lon,
         )
         covered = miss_km <= radius_km + float(label["tolerance_km"])
+        closest_lat, closest_lon = _segment_closest_point(
+            float(label["point_lat"]),
+            float(label["point_lon"]),
+            from_lat,
+            from_lon,
+            to_lat,
+            to_lon,
+        )
         return {
             "case_id": case_id,
             "measured": True,
             "covered": covered,
+            "model": "route_corridor",
             "miss_km": round(miss_km, 2),
             "radius_km": round(radius_km, 2),
+            "label_tolerance_km": round(float(label["tolerance_km"]), 2),
             "predicted_centre": {
                 "lat": round(centre_lat, 2),
                 "lon": round(centre_lon, 2),
             },
-            "reason": "measured from model-input.json (indicative v1 corridor)",
+            "closest_point": {
+                "lat": round(closest_lat, 2),
+                "lon": round(closest_lon, 2),
+            },
+            "reason": (
+                "measured from model-input.json (indicative v1 corridor); "
+                "miss_km is distance to the segment, predicted_centre is "
+                "the segment midpoint"
+            ),
         }
 
     observation = model_input["observation"]
@@ -430,9 +484,15 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         "case_id": case_id,
         "measured": True,
         "covered": covered,
+        "model": "bearing_distance",
         "miss_km": round(miss_km, 2),
         "radius_km": round(radius_km, 2),
+        "label_tolerance_km": round(float(label["tolerance_km"]), 2),
         "predicted_centre": {
+            "lat": round(centre_lat, 2),
+            "lon": round(centre_lon, 2),
+        },
+        "closest_point": {
             "lat": round(centre_lat, 2),
             "lon": round(centre_lon, 2),
         },

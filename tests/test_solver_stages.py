@@ -373,6 +373,55 @@ class FileStageTests(unittest.TestCase):
             self.assertEqual(file_stage(tmp)[0], "fail")
 
 
+    def test_directory_at_file_path_fails_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent_dir = Path(tmp) / "agent" / "stage-results.json"
+            agent_dir.mkdir(parents=True)
+            result, _detail = file_stage(tmp)
+            self.assertEqual(result, "fail")
+
+    def test_all_skipped_stages_aggregate_to_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {"stages": {"a": {"result": "skipped"}, "b": {"result": "skipped"}}},
+            )
+            result, _detail = file_stage(tmp)
+            self.assertEqual(result, "skipped")
+
+    def test_null_summary_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {"summary": None, "stages": {"a": {"result": "pass"}}},
+            )
+            result, _detail = file_stage(tmp)
+            self.assertEqual(result, "fail")
+
+    def test_first_non_pass_detail_is_surfaced_without_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_agent_results(
+                tmp,
+                {
+                    "stages": {
+                        "a": {"result": "pass"},
+                        "b": {"result": "warn", "detail": "two findings"},
+                    }
+                },
+            )
+            result, detail = file_stage(tmp)
+            self.assertEqual(result, "warn")
+            self.assertIn("two findings", detail)
+
+    def test_oversize_file_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent_dir = Path(tmp) / "agent"
+            agent_dir.mkdir(parents=True)
+            (agent_dir / "stage-results.json").write_bytes(b" " * 1_000_001)
+            result, _detail = file_stage(tmp)
+            self.assertEqual(result, "fail")
+
+
 class AdvisoryRegistryTests(unittest.TestCase):
     def test_default_stages_are_registered(self):
         self.assertEqual(

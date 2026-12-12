@@ -330,6 +330,52 @@ class MeasurementReportTests(unittest.TestCase):
         self.assertEqual(entry["radius_km"], 75.0)
         self.assertTrue(entry["covered"])
 
+    def test_unknown_model_raises_value_error(self):
+        model_input = {
+            "model": "bogus",
+            **self._model_input(
+                self._observation(),
+                {"point_lat": 0.0, "point_lon": 1.0, "tolerance_km": 1.0},
+            ),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            with self.assertRaises(ValueError) as raised:
+                build_measurement_report(manifest, cases_dir)
+        self.assertIn("model", str(raised.exception))
+
+    def test_corridor_lat_out_of_range_names_the_field(self):
+        model_input = {
+            "model": "route_corridor",
+            "source_id": "SRC-T01",
+            "route": {
+                "from_lat": 91.0,
+                "from_lon": 0.0,
+                "to_lat": 1.0,
+                "to_lon": 1.0,
+            },
+            "corridor_width_km": 10.0,
+            "label": {"point_lat": 0.0, "point_lon": 0.5, "tolerance_km": 1.0},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            with self.assertRaises(ValueError) as raised:
+                build_measurement_report(manifest, cases_dir)
+        self.assertIn("from_lat", str(raised.exception))
+        self.assertIn("model-input.json", str(raised.exception))
+
+    def test_measured_entries_are_self_describing(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        by_id = {entry["case_id"]: entry for entry in report["entries"]}
+        southern = by_id["1931-southern-cloud"]
+        self.assertEqual(southern["model"], "route_corridor")
+        self.assertEqual(southern["label_tolerance_km"], 50.0)
+        self.assertIn("closest_point", southern)
+        iron = by_id["1942-ss-iron-crown"]
+        self.assertEqual(iron["model"], "bearing_distance")
+        self.assertEqual(iron["label_tolerance_km"], 30.0)
+        self.assertEqual(iron["closest_point"], iron["predicted_centre"])
+
     def test_missing_model_input_is_not_measured(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest, cases_dir = self._write_fixture(tmp, None)

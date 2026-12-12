@@ -72,6 +72,7 @@ STAGE_RESULTS = ("pass", "warn", "fail", "skipped")
 
 # Detail strings go into logs; keep them bounded.
 MAX_DETAIL = 200
+MAX_AGENT_FILE_BYTES = 1_000_000
 
 
 def _truncate(text: str, limit: int = MAX_DETAIL) -> str:
@@ -271,8 +272,9 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
     token or a missing/empty ``stages`` object is ``("fail", reason)``.
 
     The aggregate is ``fail`` if any file stage failed, else ``warn`` if
-    any warned, else ``pass`` (every stage passed or skipped). The detail
-    is ``summary`` when present, else the stage list; both are truncated
+    any warned, else ``skipped`` if every stage skipped, else ``pass``.
+    The detail is ``summary`` when present, else the stage list plus the
+    first non-pass stage's own detail when it has one; both are truncated
     with :func:`_truncate`.
 
     Trust boundary: this file is case-directory data, not harness code.
@@ -282,8 +284,19 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
     stage is advisory: a ``fail`` does not block ``target_reached``.
     """
     path = Path(case_dir) / "agent" / "stage-results.json"
-    if not path.is_file():
+    if not path.exists() and not path.is_symlink():
         return ("skipped", "no agent stage-results.json")
+    if not path.is_file():
+        return ("fail", "agent stage-results.json is not a regular file")
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        return ("fail", _truncate(f"cannot read agent stage-results.json: {error}"))
+    if size > MAX_AGENT_FILE_BYTES:
+        return (
+            "fail",
+            _truncate(f"agent stage-results.json too large: {size} bytes"),
+        )
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -299,8 +312,8 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
     if not stages:
         return ("fail", "agent stage-results.json lists no stages")
     for field_name in ("agent", "summary"):
-        value = raw.get(field_name)
-        if value is not None and not isinstance(value, str):
+        if field_name in raw and not isinstance(raw[field_name], str):
+            value = raw[field_name]
             return (
                 "fail",
                 _truncate(
@@ -323,7 +336,7 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
                 ),
             )
         detail = entry.get("detail")
-        if detail is not None and not isinstance(detail, str):
+        if "detail" in entry and not isinstance(detail, str):
             return (
                 "fail",
                 _truncate(f"agent stage {name!r} detail is not a string"),
@@ -333,6 +346,8 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
         aggregate = "fail"
     elif "warn" in tokens.values():
         aggregate = "warn"
+    elif all(token == "skipped" for token in tokens.values()):
+        aggregate = "skipped"
     else:
         aggregate = "pass"
     summary = raw.get("summary")
@@ -342,6 +357,12 @@ def file_stage(case_dir: str | Path) -> tuple[str, str]:
         detail_text = "; ".join(
             f"{name}={result}" for name, result in tokens.items()
         )
+        for name, entry in stages.items():
+            token = tokens.get(name)
+            entry_detail = entry.get("detail") if isinstance(entry, dict) else None
+            if token in ("warn", "fail") and entry_detail:
+                detail_text += f"; first: {name}: {entry_detail}"
+                break
     return (aggregate, _truncate(detail_text))
 
 
