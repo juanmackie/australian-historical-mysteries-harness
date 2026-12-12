@@ -433,12 +433,13 @@ class MeasurementReportTests(unittest.TestCase):
         centre = entry["predicted_centre"]
         self.assertEqual(centre["lat"], round(centre["lat"], 2))
         self.assertEqual(centre["lon"], round(centre["lon"], 2))
-        # Deterministic v1 inputs: miss 34.17 km is greater than the
-        # radius 19.73 km but inside radius plus the 50 km label
-        # tolerance, so the island-scale label is covered.
-        self.assertEqual(entry["miss_km"], 34.17)
+        # Deterministic v1 inputs (reciprocal bearing applied from
+        # Point Lookout): miss 58.62 km exceeds both the radius
+        # (19.73 km) and the 50 km tolerance alone, but is inside
+        # radius plus tolerance (69.73 km).
+        self.assertEqual(entry["miss_km"], 58.62)
         self.assertEqual(entry["radius_km"], 19.73)
-        self.assertEqual(centre, {"lat": -27.58, "lon": 153.12})
+        self.assertEqual(centre, {"lat": -27.28, "lon": 153.96})
 
 
 class CliTests(unittest.TestCase):

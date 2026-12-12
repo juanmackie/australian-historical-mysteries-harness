@@ -192,17 +192,20 @@ frozen benchmark score, and it must not be tuned on.
 
 - Observation, SRC-CT02 only: "Point Lookout, on Stradbroke Island,
   bearing W.S.W distant twenty four miles". The reference point is the
-  Point Lookout town centre. W.S.W. is read as 247.5 degrees true and
-  the distance 24 nautical miles is read as 44.45 km.
+  Point Lookout town centre. The bearing runs from Centaur to Point
+  Lookout, so the reciprocal 67.5 degrees true is applied from the
+  reference and the distance 24 nautical miles is read as 44.45 km.
 - Label: the held-out coarse locality "off North Stradbroke Island"
   from this README and the manifest. The label point is the public
   coordinate of North Stradbroke Island, not a wreck position.
 
 ### Assumptions (documented, not measured)
 
-- W.S.W. = 247.5 degrees true: the centre of the west-south-west point
-  on the 16-point compass (22.5 degree points). No magnetic correction
-  is applied: the source does not say which bearing type it is.
+- W.S.W. = 247.5 degrees bore from Centaur to Point Lookout; the
+  reciprocal 67.5 degrees true is applied from the reference. (An
+  initial v1 applied 247.5 from the reference — the wrong direction,
+  corrected after review before any use.) No magnetic correction is
+  applied: the source does not say which bearing type it is.
 - 24 nautical miles = 44.45 km: maritime context, 1 nmi = 1852 m.
   24 statute miles would be 38.62 km.
 - `bearing_uncertainty_deg` = 22.5: half of a 45 degree compass octant,
@@ -219,13 +222,16 @@ frozen benchmark score, and it must not be tuned on.
 ### Measured result
 
 `python -m src.benchmark --measure` reports for this case: `measured`
-true, `covered` true, `miss_km` 34.17, `radius_km` 19.73,
-`label_tolerance_km` 50, `predicted_centre` -27.58, 153.12 (2 dp).
+true, `covered` true, `miss_km` 58.62, `radius_km` 19.73,
+`label_tolerance_km` 50, `predicted_centre` -27.28, 153.96 (2 dp).
 
-The predicted centre is 34.17 km from the island-scale label point.
-The radius (19.73 km) alone does not cover it; the 50 km label
-tolerance does. That is the expected outcome of comparing a
-point-scale bearing statement with an island-scale locality.
+The predicted centre is 58.62 km from the island-scale label point.
+Neither the radius (19.73 km) alone nor the 50 km label tolerance
+alone covers it; only radius + tolerance (69.73 km) does. Sensitivity:
+24 statute miles on the same reciprocal bearing gives miss 52.94 km
+(radius 17.84 km), likewise covered only via radius + tolerance. The
+verdict therefore depends on the documented tolerance assumption and
+must not be tuned on.
 
 ### Leakage and circularity caveats
 
