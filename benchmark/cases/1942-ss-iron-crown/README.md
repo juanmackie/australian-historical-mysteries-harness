@@ -138,3 +138,73 @@ Fetched this session but **not** used as rows:
   pattern): no matches. Command and result are reported in the
   commit message trail for this change; no numeric example is
   reproduced here, to keep this file itself clean under that scan.
+
+## Model input (measurement v1, indicative)
+
+Status: **indicative only, not a frozen benchmark score.** This section
+records the first model-input measurement for this case. It uses only
+the coarse public localities already quoted in `sources.csv`, and it is
+a cross-source consistency check, not a held-out evaluation.
+
+### Derivation
+
+- **Prediction** (`model-input.json`, from SRC-IC01): "some 50 miles
+  Southeast of Cape Howe" is read as 135 degrees true (centre of the
+  southeast compass octant) and 50 nautical miles = 92.6 km. The
+  centre is the great-circle destination point from Cape Howe.
+- **Label** (from SRC-IC02): "44 miles SSW of Gabo Island" is read as
+  202.5 degrees true (centre of the SSW octant) and 44 nautical miles
+  = 81.5 km from Gabo Island, consistent with the "44 nautical miles"
+  wording of SRC-IC03.
+- **Reference coordinates:** Cape Howe and Gabo Island are public
+  headland and island points, each rounded to two decimal places
+  (about 1 km) under the repo public-coordinate rule. Sources:
+  <https://en.wikipedia.org/wiki/Cape_Howe> and
+  <https://en.wikipedia.org/wiki/Gabo_Island>. No wreck-site
+  coordinate and no depth is recorded.
+
+### Assumptions (v1)
+
+- Distance unit: nautical miles, because the context is maritime.
+  50 statute miles would be 80.5 km instead of 92.6 km. The choice is
+  documented, not measured.
+- Bearing: true bearing with no magnetic correction. No primary
+  bearing exists in the rows.
+- Bearing uncertainty: 22.5 degrees, half of the southeast compass
+  octant.
+- Distance uncertainty: 20 km.
+- Radius (documented approximation):
+  `sqrt(distance_uncertainty^2 + (distance * sin(bearing_uncertainty))^2)`.
+  This is a small-angle approximation; the arc-length form in
+  `src/navigation.reconstruct` would be slightly larger.
+- Label tolerance: 30 km, a coarse-locality tolerance assumption.
+- Covered means: miss distance <= radius + label tolerance.
+
+### Measured result
+
+`python -m src.benchmark --measure` on 2026-12-12:
+
+- predicted centre: (-38.09, 150.72), rounded to two decimal places;
+- radius: 40.69 km;
+- miss distance to the label point: 103.54 km;
+- covered: **False** (103.54 km > 40.69 km + 30 km = 70.69 km).
+
+The IC01-derived prediction does not cover the IC02-derived label
+point at these v1 uncertainties. The two pre-cutoff framings disagree
+by about 104 km, which is consistent with the position-framing
+discrepancy preserved in `claim.md` (H-001 versus H-002).
+
+### Leakage and interpretation caveats
+
+- The label point is derived from the IC02 register locality text, not
+  from an independent discovery position. The register entry may
+  post-date the 2019 discovery; the human version check in
+  `sources.csv` is still pending.
+- IC02 is also a pre-cutoff evidence row used by H-001, so this
+  measurement is not independent of the case hypotheses.
+- A single measured case is not a benchmark score. Do not tune on this
+  case, and do not read the covered value as a held-out result.
+- The decimal-coordinate scan reported in the verification section
+  above predates this section. This section and `model-input.json`
+  intentionally add public 2-decimal-place coordinates and derived
+  decimal values; none is a wreck-site position.

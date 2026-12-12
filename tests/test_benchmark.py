@@ -11,7 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.benchmark import build_report, main  # noqa: E402
+from src.benchmark import (  # noqa: E402
+    build_measurement_report,
+    build_report,
+    main,
+)
+from src.navigation import destination_point  # noqa: E402
 
 BENCHMARK = ROOT / "benchmark"
 MANIFEST = BENCHMARK / "manifest.json"
@@ -172,6 +177,123 @@ class BuildReportTests(unittest.TestCase):
                 build_report(MANIFEST, Path(tmp) / "no-cases")
 
 
+class MeasurementReportTests(unittest.TestCase):
+    @staticmethod
+    def _model_input(observation: dict, label: dict) -> dict:
+        return {"source_id": "SRC-T01", "observation": observation, "label": label}
+
+    @staticmethod
+    def _observation(**overrides) -> dict:
+        observation = {
+            "reference_lat": 0.0,
+            "reference_lon": 0.0,
+            "bearing_deg_true": 90.0,
+            "distance_km": 100.0,
+            "bearing_uncertainty_deg": 0.0,
+            "distance_uncertainty_km": 0.0,
+        }
+        observation.update(overrides)
+        return observation
+
+    def _write_fixture(self, tmp: str, model_input: dict | None) -> tuple[Path, Path]:
+        base = Path(tmp)
+        case_dir = base / "cases" / "synthetic-case"
+        case_dir.mkdir(parents=True)
+        if model_input is not None:
+            (case_dir / "model-input.json").write_text(
+                json.dumps(model_input), encoding="utf-8"
+            )
+        manifest = base / "manifest.json"
+        manifest.write_text(
+            json.dumps({"version": 1, "cases": [{"case_id": "synthetic-case"}]}),
+            encoding="utf-8",
+        )
+        return manifest, base / "cases"
+
+    def test_covered_case(self):
+        # Label point is exactly the predicted centre, with 1 km tolerance.
+        point = destination_point(0.0, 0.0, 90.0, 100.0)
+        model_input = self._model_input(
+            self._observation(),
+            {
+                "point_lat": point[0],
+                "point_lon": point[1],
+                "tolerance_km": 1.0,
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            report = build_measurement_report(manifest, cases_dir)
+        entry = report["entries"][0]
+        self.assertTrue(entry["measured"])
+        self.assertTrue(entry["covered"])
+        self.assertEqual(entry["miss_km"], 0.0)
+        self.assertEqual(entry["radius_km"], 0.0)
+        self.assertEqual(report["coverage"], {"measured": 1, "covered": 1})
+
+    def test_uncovered_case(self):
+        # Label point sits about 200 km beyond a zero-radius prediction.
+        point = destination_point(0.0, 0.0, 90.0, 300.0)
+        model_input = self._model_input(
+            self._observation(),
+            {
+                "point_lat": point[0],
+                "point_lon": point[1],
+                "tolerance_km": 0.0,
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            report = build_measurement_report(manifest, cases_dir)
+        entry = report["entries"][0]
+        self.assertTrue(entry["measured"])
+        self.assertFalse(entry["covered"])
+        self.assertGreater(entry["miss_km"], 190.0)
+        self.assertEqual(report["coverage"], {"measured": 1, "covered": 0})
+
+    def test_missing_model_input_is_not_measured(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, None)
+            report = build_measurement_report(manifest, cases_dir)
+        entry = report["entries"][0]
+        self.assertFalse(entry["measured"])
+        self.assertIsNone(entry["covered"])
+        self.assertIsNone(entry["miss_km"])
+        self.assertIsNone(entry["radius_km"])
+        self.assertIsNone(entry["predicted_centre"])
+        self.assertEqual(entry["reason"], "no model-input.json")
+        self.assertEqual(report["coverage"], {"measured": 0, "covered": 0})
+
+    def test_invalid_model_input_raises_value_error_naming_case(self):
+        model_input = self._model_input(
+            self._observation(bearing_deg_true="east"),
+            {"point_lat": 0.0, "point_lon": 0.0, "tolerance_km": 1.0},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, cases_dir = self._write_fixture(tmp, model_input)
+            with self.assertRaises(ValueError) as raised:
+                build_measurement_report(manifest, cases_dir)
+        self.assertIn("synthetic-case", str(raised.exception))
+        self.assertIn("bearing_deg_true", str(raised.exception))
+
+    def test_real_iron_crown_is_measured_with_public_safe_numbers(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entries = {entry["case_id"]: entry for entry in report["entries"]}
+        entry = entries["1942-ss-iron-crown"]
+        self.assertTrue(entry["measured"])
+        self.assertIsInstance(entry["miss_km"], float)
+        self.assertIsInstance(entry["radius_km"], float)
+        self.assertGreater(entry["miss_km"], 0.0)
+        self.assertGreater(entry["radius_km"], 0.0)
+        centre = entry["predicted_centre"]
+        self.assertEqual(centre["lat"], round(centre["lat"], 2))
+        self.assertEqual(centre["lon"], round(centre["lon"], 2))
+        # Deterministic v1 inputs: miss 103.54 km is greater than
+        # radius 40.69 km plus the 30 km label tolerance (70.69 km).
+        self.assertFalse(entry["covered"])
+        self.assertGreaterEqual(report["coverage"]["measured"], 1)
+
+
 class CliTests(unittest.TestCase):
     def test_main_prints_report_json_and_exits_0(self):
         out = io.StringIO()
@@ -183,6 +305,40 @@ class CliTests(unittest.TestCase):
         parsed = json.loads(out.getvalue())
         self.assertEqual(parsed["summary"]["cases"], 7)
         self.assertEqual(parsed["summary"]["frozen"], 0)
+
+    def test_main_measure_prints_measurement_report(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(
+                [
+                    "--measure",
+                    "--manifest",
+                    str(MANIFEST),
+                    "--cases-dir",
+                    str(CASES_DIR),
+                ]
+            )
+        self.assertEqual(code, 0)
+        parsed = json.loads(out.getvalue())
+        self.assertIn("entries", parsed)
+        self.assertIn("coverage", parsed)
+        self.assertNotIn("summary", parsed)
+
+    def test_main_measure_missing_manifest_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = main(
+                    [
+                        "--measure",
+                        "--manifest",
+                        str(Path(tmp) / "missing.json"),
+                        "--cases-dir",
+                        str(CASES_DIR),
+                    ]
+                )
+        self.assertEqual(code, 2)
+        self.assertIn("missing.json", err.getvalue())
 
     def test_main_missing_manifest_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:

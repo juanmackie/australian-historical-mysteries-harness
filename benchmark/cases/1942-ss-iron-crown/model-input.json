@@ -1,0 +1,31 @@
+{
+  "source_id": "SRC-IC01",
+  "observation": {
+    "reference_name": "Cape Howe",
+    "reference_lat": -37.5,
+    "reference_lon": 149.97,
+    "bearing_deg_true": 135.0,
+    "bearing_basis": "Bogart (1985) '50 miles Southeast of Cape Howe' read as the centre of the southeast compass octant, 135 degrees true. v1 assumption: no magnetic correction is applied and no primary bearing exists.",
+    "distance_km": 92.6,
+    "distance_basis": "50 nautical miles (maritime context) = 92.6 km. 50 statute miles would be 80.5 km. The nautical reading is chosen and documented, not measured.",
+    "bearing_uncertainty_deg": 22.5,
+    "distance_uncertainty_km": 20.0
+  },
+  "label": {
+    "source_id": "SRC-IC02",
+    "locality_text": "Bass Strait, 44 miles SSW of Gabo Island (VHD S340, as quoted in sources.csv)",
+    "point_lat": -38.24,
+    "point_lon": 149.55,
+    "tolerance_km": 30.0
+  },
+  "provenance": {
+    "reference_coords_url": "https://en.wikipedia.org/wiki/Cape_Howe",
+    "label_coords_url": "https://en.wikipedia.org/wiki/Gabo_Island",
+    "notes": [
+      "Coordinates are public headland and island geography, rounded to 2 decimal places (the repo public-coordinate rule, about 1 km). No wreck-site coordinate and no depth is recorded.",
+      "Cape Howe is 37 degrees 30 minutes S, 149 degrees 58 minutes E (Wikipedia). Gabo Island is 37 degrees 33 minutes 47 seconds S, 149 degrees 54 minutes 39 seconds E (Wikipedia). Both pages were fetched in this session.",
+      "The label point is derived from the IC02 register locality text (SSW = 202.5 degrees true, 44 nautical miles = 81.5 km from Gabo Island), not from a discovery position. The register entry may post-date the 2019 discovery: a human version check is pending (see sources.csv).",
+      "This measurement is indicative only. It is a cross-source consistency check between IC01 and IC02, not a frozen benchmark score, and it must not be tuned on."
+    ]
+  }
+}
