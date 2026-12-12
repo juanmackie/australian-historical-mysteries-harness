@@ -167,6 +167,17 @@ stages plug in without changing the loop. The ledger appends one JSON
 object per iteration (`ts`, `case_id`, `iteration`, `maturity_before`,
 `maturity_after`, `stages`, `progress`, `stop_reason`).
 
+After `quotes`, the default solver also records advisory stages from
+`src.solver_stages`: `reprints` (near-duplicate `verbatim_quote` rows in
+`sources.csv` form a group) and `sceptic` (claim-language lint findings in
+the case markdown). Their values are `pass`, `warn`, `fail`, `skipped` or
+`error` (an exception inside an advisory stage is ledgered as `error`,
+never raised). They are evidence for a human or a future Sceptic agent,
+not gates: `target_reached` is unchanged and still needs only `validate`,
+`quotes` and the maturity level. `identity` (cross-register candidate
+pairs from the registers in `case-config.json`) is available in
+`src.solver_stages.ADVISORY_STAGES` but is not in the default set.
+
 v1 honesty: deterministic stages converge in one iteration or stall, so
 the loop mostly proves the case is already as far as code can take it. It
 pays off only when solver stages can make progress across iterations

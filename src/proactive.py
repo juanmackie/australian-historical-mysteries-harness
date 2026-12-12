@@ -64,7 +64,10 @@ with a ``.level`` attribute are injectable. Future agent-role stages
 (Archivist, Mapper, Sceptic) become solver stages without changing this
 loop. The default assessor is :func:`src.maturity.assess_case`; the default
 solver validates the source table, runs ``python -m src.run`` when the
-configured type has a runner, and verifies the case quotes in-process.
+configured type has a runner, verifies the case quotes in-process, and
+records advisory stages (``reprints``, ``sceptic``) from
+:mod:`src.solver_stages`. Advisory results never affect success: the
+``target_reached`` gate is still ``validate`` + ``quotes`` + level.
 """
 
 from __future__ import annotations
@@ -82,6 +85,7 @@ from pathlib import Path
 
 from src.maturity import assess_case
 from src.quote_verifier import verify_case_quotes
+from src.solver_stages import ADVISORY_STAGES, DEFAULT_ADVISORY_STAGES
 from src.source_table import validate_case
 from src.triage import case_type
 from src.types import RUNNERS
@@ -185,6 +189,13 @@ def _deterministic_solver(
     ``validate`` checks the source table, ``run`` executes the type
     runner as a subprocess (or ``skipped_no_runner``), and ``quotes``
     checks quote provenance. All stages except ``run`` are in-process.
+
+    Advisory stages from :data:`src.solver_stages.DEFAULT_ADVISORY_STAGES`
+    (``reprints``, ``sceptic``) are recorded after ``quotes``. Their values
+    are ``pass``/``warn``/``fail``/``skipped``; an exception becomes
+    ``error`` and never crashes the solver. They are ledgered evidence
+    only: success still requires only ``validate``, ``quotes`` and the
+    target level.
     """
     case_path = Path(case_dir)
     stages: dict[str, str] = {}
@@ -201,6 +212,14 @@ def _deterministic_solver(
 
     quote_report = verify_case_quotes(case_path)
     stages["quotes"] = "pass" if quote_report.ok else "fail"
+
+    for name in DEFAULT_ADVISORY_STAGES:
+        try:
+            result, _detail = ADVISORY_STAGES[name](case_path)
+        except Exception:  # noqa: BLE001 - advisory stages never crash the solver
+            stages[name] = "error"
+        else:
+            stages[name] = result
     return stages
 
 
