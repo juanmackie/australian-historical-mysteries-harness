@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "case_id": "1942-ss-iron-crown",
+      "title": "SS Iron Crown",
+      "cutoff_date": "2019-04-23",
+      "label_coarse": "SS Iron Crown — 2019 RV Investigator survey off Victoria.",
+      "label_source_urls": [
+        "https://www.csiro.au/en/news/All/News/2019/April/WWII-shipwreck-discovered-SS-Iron-Crown",
+        "https://www.abc.net.au/news/2019-04-23/ss-iron-crown-wwii-freighter-shipwreck-found-off-victorian-coast/11037402",
+        "https://www.sbs.com.au/news/article/australian-freighter-ship-from-wwii-found/u0aae4oh0"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Two rows need a human version check before freeze: SRC-IC02 (register entry with no publication date on the fetched page) and SRC-IC03 (summary whose cited reference is Stone 2006, p 436).",
+        "A human must confirm the split assignment, together with the label source, identifier kind, and cutoff, before freeze.",
+        "Register version history for S340 and the record creation date for AWM 303656: not stated on fetched pages; human check pending (see sources.csv).",
+        "Live-page re-verification of SRC-IC05: direct fetch was blocked at access; confirm wording on the live page before freeze.",
+        "Exact April 2019 contact date: not sourced; no contact day is invented, and the announcement date 2019-04-23 remains the cutoff."
+      ]
+    },
+    {
+      "case_id": "1931-southern-cloud",
+      "title": "Southern Cloud (VH-UMF)",
+      "cutoff_date": "1958-10",
+      "label_coarse": "Tom Sonter, Snowy Mountains Scheme carpenter — October 1958, Snowy Mountains; VH-UMF airframe and engine components.",
+      "label_source_urls": [
+        "https://collection.powerhouse.com.au/object/398471",
+        "https://www.abc.net.au/news/2026-03-21/southern-cloud-plane-crash-mystery-snowy-mountains/106441932"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff bound, and split assignment before any benchmark use.",
+        "Confirm SRC-SC01 wording against Carter (1963) or Rogers (1987), or replace with a 1931 primary record, before freeze.",
+        "Confirm SRC-SC02 weather-practice wording against 1931 primary records; confirm whether any post-editor-note update altered it.",
+        "Re-verify SRC-SC03 wording against the live National Museum page (direct fetch returned HTTP 403 this session).",
+        "Confirm the exact October 1958 encounter day from a primary source if a day-level cutoff is ever required; until then keep 1958-10.",
+        "Confirm identifier kind (airframe and engine components of VH-UMF) against a primary or authority record held outside this case.",
+        "Record the heritage and consultation gate check before any real-case progression; desk benchmark only."
+      ]
+    },
+    {
+      "case_id": "1914-hmas-ae1",
+      "title": "HMAS AE1",
+      "cutoff_date": "2017-12-20",
+      "label_coarse": "HMAS AE1 (E-class submarine) — located by the expedition vessel MV Fugro Equator on 20 December 2017, off the Duke of York Islands, Papua New Guinea.",
+      "label_source_urls": [
+        "https://silentworldfoundation.org.au/projects/hmas-ae1/",
+        "https://www.awm.gov.au/media/press-releases/hmas-ae1"
+      ],
+      "split": "heldout_proposed",
+      "freeze_status": "proposed_not_frozen",
+      "human_checks": [
+        "A human reviewer must confirm the label, identifier kind, cutoff, and split assignment before any benchmark use.",
+        "Confirm identifier kind (morphology and photomosaic against construction plans) against the expedition reports.",
+        "Confirm the SRC-AE01 and SRC-AE02 pre-2017 claims against 1914-1916 records or Foster (2006).",
+        "Replace or confirm SRC-AE06 against a Trove scan of the 1914 article.",
+        "Confirm the 1914 details in SRC-AE03, SRC-AE04 and SRC-AE05 against a 1914 record.",
+        "Resolve or preserve the two-day/three-day search discrepancy.",
+        "Confirm the discovery date and the split assignment.",
+        "Record the heritage and consultation gate check. AE1 is a war grave of 35 officers and men in PNG waters."
+      ]
+    }
+  ]
+}
