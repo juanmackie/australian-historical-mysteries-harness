@@ -1,0 +1,240 @@
+"""Quote-verifier provenance check (200x plan §3.1-D, tranche 1: WS-B).
+
+Provenance invariant: every ``verbatim_quote`` must be a substring of the
+local excerpt file it cites, and that excerpt's SHA-256 must equal the
+row's ``file_hash_sha256``. This one check is what makes an unsupervised
+Archivist safe; without it, autonomy means fabrication at scale.
+
+Scope of this tranche is deliberately narrow (stdlib only, no network, no
+Trove client). ``verify_case_quotes`` is a library function; wiring it into
+``methodology/verify.py`` is a later, separate step.
+
+Normalisation is intentionally conservative — v1 makes NO fuzzy matching
+and NO punctuation stripping. A quote that differs in punctuation, hyphenation
+or wording will (correctly, for provenance) fail even if it is semantically
+the same passage. Only the transformations documented on
+:func:`normalize_text` are applied.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from src.source_table import sha256_file
+
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def normalize_text(text: str) -> str:
+    """Normalize text for quote comparison. Exactly these steps, in order:
+
+    1. Unicode NFKC normalisation (compatibility decomposition followed by
+       canonical composition), so e.g. full-width characters and ligatures
+       fold to their standard forms and a no-break space folds to a space.
+    2. Line endings unified to ``\\n``: ``\\r\\n`` and lone ``\\r`` become ``\\n``.
+    3. Every run of whitespace (spaces, tabs, newlines, …) collapses to a
+       single ASCII space.
+    4. Leading and trailing whitespace is stripped.
+
+    No punctuation stripping, no case folding, no fuzzy matching in v1.
+    ``None`` and empty strings normalize to ``""``.
+    """
+    if not text:
+        return ""
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = normalized.replace("\r\n", "\n").replace("\r", "\n")
+    return _WHITESPACE_RE.sub(" ", normalized).strip()
+
+
+def quote_matches(quote: str, text: str) -> bool:
+    """True iff the normalized quote is a substring of the normalized text.
+
+    An empty or whitespace-only quote never matches.
+    """
+    needle = normalize_text(quote)
+    if not needle:
+        return False
+    return needle in normalize_text(text)
+
+
+@dataclass
+class QuoteCheck:
+    """Result of verifying one quote against one excerpt file."""
+
+    source_id: str = ""
+    ok: bool = False
+    errors: list[str] = field(default_factory=list)
+    excerpt_path: str | None = None
+
+
+@dataclass
+class CaseQuoteReport:
+    """Aggregate result of :func:`verify_case_quotes` for one case.
+
+    ``checks`` holds one :class:`QuoteCheck` per data row (in file order);
+    ``failures`` is the subset that failed. ``rows_checked`` counts data
+    rows only, never the header.
+    """
+
+    rows_checked: int = 0
+    failures: list[QuoteCheck] = field(default_factory=list)
+    checks: list[QuoteCheck] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.failures
+
+
+def verify_quote(
+    quote: str,
+    excerpt_path: str | Path | None,
+    expected_sha256: str | None = None,
+    source_id: str = "",
+) -> QuoteCheck:
+    """Verify one quote against one excerpt file.
+
+    Errors (all applicable errors are reported, not just the first):
+
+    - empty/whitespace-only quote → ``"empty quote"``;
+    - excerpt missing or unreadable → ``"excerpt not found: …"`` (hash and
+      quote checks are then skipped, because there is nothing to check);
+    - ``expected_sha256`` given (non-empty) and not equal to
+      ``sha256_file(excerpt)`` → ``"hash mismatch: …"``;
+    - excerpt is not valid UTF-8 → ``"excerpt is not valid utf-8: …"``.
+      Decoding is **strict** UTF-8 by design: evidence excerpts are text
+      files, and silently replacing undecodable bytes could hide a corrupt
+      or wrong excerpt behind a passing substring match;
+    - quote does not match the excerpt text → ``"quote not found in excerpt"``.
+    """
+    errors: list[str] = []
+    path = (
+        Path(excerpt_path)
+        if excerpt_path is not None and str(excerpt_path) != ""
+        else None
+    )
+    path_label = str(path) if path is not None else None
+
+    if not normalize_text(quote):
+        errors.append("empty quote")
+
+    if path is None or not path.is_file():
+        errors.append(f"excerpt not found: {excerpt_path}")
+        return QuoteCheck(
+            source_id=source_id,
+            ok=False,
+            errors=errors,
+            excerpt_path=path_label,
+        )
+
+    if expected_sha256 and str(expected_sha256).strip():
+        expected = str(expected_sha256).strip().lower()
+        try:
+            actual = sha256_file(path)
+        except OSError as exc:
+            errors.append(f"could not hash excerpt: {exc}")
+        else:
+            if actual != expected:
+                errors.append(
+                    f"hash mismatch: expected {expected}, got {actual}"
+                )
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        errors.append(f"excerpt is not valid utf-8: {exc}")
+    except OSError as exc:
+        errors.append(f"could not read excerpt: {exc}")
+    else:
+        if normalize_text(quote) and not quote_matches(quote, text):
+            errors.append("quote not found in excerpt")
+
+    return QuoteCheck(
+        source_id=source_id,
+        ok=not errors,
+        errors=errors,
+        excerpt_path=path_label,
+    )
+
+
+def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
+    """Verify every quote in ``<case_dir>/sources.csv`` against its excerpt.
+
+    For each data row, the excerpt path is ``case_dir / url_or_reference``.
+    A row whose ``url_or_reference`` is empty, a remote URL, or otherwise
+    not an existing local file is a failure with
+    ``"unverifiable: no local excerpt"`` — it is never silently passed,
+    because provenance cannot be machine-checked without the excerpt.
+    Existing files are checked with :func:`verify_quote`, using the row's
+    ``file_hash_sha256`` when present.
+
+    Header expectations are deliberately loose (columns are read by name
+    with defaults); full schema validation stays in
+    :mod:`src.source_table`. Wholly blank rows are skipped and not counted.
+
+    Edge cases:
+
+    - Header-only ``sources.csv`` → ``rows_checked=0`` and ``ok=True``.
+      This vacuous pass is documented behaviour: there are no quotes to
+      fabricate, and other checks (e.g. maturity criteria) own the
+      "does this case have enough sources" question.
+    - Missing ``sources.csv`` → ``rows_checked=0``, ``ok=False``, with one
+      failure check naming the missing file (mirrors the report style of
+      ``src.source_table.validate_case``, which reports rather than raises).
+    """
+    base = Path(case_dir)
+    sources_path = base / "sources.csv"
+    report = CaseQuoteReport()
+
+    if not sources_path.is_file():
+        check = QuoteCheck(
+            source_id="",
+            ok=False,
+            errors=[f"missing sources.csv: {sources_path}"],
+            excerpt_path=None,
+        )
+        report.checks.append(check)
+        report.failures.append(check)
+        return report
+
+    with sources_path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+
+    for row in rows:
+        values = [
+            value.strip()
+            for value in row.values()
+            if isinstance(value, str)
+        ]
+        if not any(values):
+            continue
+
+        source_id = (row.get("source_id") or "").strip()
+        quote = row.get("verbatim_quote") or ""
+        reference = (row.get("url_or_reference") or "").strip()
+        expected = (row.get("file_hash_sha256") or "").strip() or None
+
+        report.rows_checked += 1
+        local = base / reference if reference else None
+        if local is None or not local.is_file():
+            check = QuoteCheck(
+                source_id=source_id,
+                ok=False,
+                errors=["unverifiable: no local excerpt"],
+                excerpt_path=reference or None,
+            )
+        else:
+            check = verify_quote(
+                quote,
+                local,
+                expected_sha256=expected,
+                source_id=source_id,
+            )
+        report.checks.append(check)
+        if not check.ok:
+            report.failures.append(check)
+
+    return report
