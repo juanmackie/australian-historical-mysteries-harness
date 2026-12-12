@@ -50,12 +50,33 @@ python -m pip install -r requirements.txt      # no third-party packages
 python -m unittest discover -s tests -v        # all tests pass
 python cases/000-synthetic-test-case/run_case.py
 python methodology/verify.py                  # PASS: ... 0 failed
+python -m src.gui                            # optional local GUI at 127.0.0.1:8765
 ```
 
 If `venv` reports that `ensurepip` is unavailable (some Debian/Ubuntu
 installations need the `python3-venv` package), use `virtualenv .venv`, or skip
 the virtual environment: there are no dependencies. The quickstart was run on
 Python 3.13 with `virtualenv` for this reason.
+
+## Local GUI
+
+```sh
+python -m src.gui            # http://127.0.0.1:8765
+python -m src.gui --port 9000 --no-browser
+```
+
+The GUI is a small local web app built from the Python standard library
+(`http.server`) with no CDN and no build step. It lets you:
+
+- choose a case;
+- run the case, validate sources, run the tests, or run the verifier;
+- read the ranked table with its score breakdowns;
+- view the public-safe SVG map;
+- read the action log.
+
+It binds to `127.0.0.1` only. It does not serve private files, `sources.csv`, or
+precise coordinates. Actions are a fixed whitelist, not arbitrary commands.
+Tkinter is not required, so the GUI also works over SSH.
 
 The map is written to `cases/000-synthetic-test-case/figures/case000_map.svg`.
 Open it in a browser.
@@ -90,6 +111,7 @@ Open it in a browser.
     drift.py                  time-stepped drift and sensitivity interface
     source_table.py           sources.csv validation and citation checks
     geo_output.py             CSV/GeoJSON export, redaction, SVG map
+    gui.py                    lightweight local web GUI (stdlib only)
     connectors/
       trove_stub.py           Trove search plan; API-ready stub
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
@@ -110,6 +132,7 @@ Open it in a browser.
     test_coordinate_redaction.py
     test_drift.py
     test_connectors.py
+    test_gui.py
 ```
 
 Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`

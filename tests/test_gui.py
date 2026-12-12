@@ -1,0 +1,125 @@
+"""Tests for the lightweight local web GUI."""
+
+import json
+import sys
+import threading
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.gui import (  # noqa: E402
+    DEFAULT_CASE,
+    INDEX_HTML,
+    list_cases,
+    load_results,
+    make_server,
+    map_file,
+    resolve_case,
+    run_action,
+)
+
+
+class CaseResolutionTests(unittest.TestCase):
+    def test_valid_case_resolves(self):
+        self.assertEqual(resolve_case(DEFAULT_CASE).name, DEFAULT_CASE)
+
+    def test_traversal_and_unknown_names_are_rejected(self):
+        for name in ("", ".", "..", ".git", "../README.md", "000-synthetic-test-case/../001-pilot-template", "nope"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    resolve_case(name)
+
+    def test_case_list_flags_runners(self):
+        cases = {item["name"]: item for item in list_cases()}
+        self.assertIn(DEFAULT_CASE, cases)
+        self.assertIn("001-pilot-template", cases)
+        self.assertTrue(cases[DEFAULT_CASE]["has_runner"])
+        self.assertFalse(cases["001-pilot-template"]["has_runner"])
+
+
+class ResultsTests(unittest.TestCase):
+    def test_results_are_public_summaries(self):
+        data = load_results(DEFAULT_CASE)
+        self.assertEqual(len(data["ranked"]), 5)
+        self.assertEqual(data["reconstruction"]["true_bearing_deg"], 253.5)
+        self.assertIn("/api/map", data["map"])
+        self.assertNotIn("position_lat", json.dumps(data))
+
+    def test_map_file_is_resolved_by_name(self):
+        path = map_file(DEFAULT_CASE, "case000_map.svg")
+        self.assertEqual(path.suffix, ".svg")
+        with self.assertRaises(ValueError):
+            map_file(DEFAULT_CASE, "../sources.csv")
+
+
+class ActionTests(unittest.TestCase):
+    def test_unknown_action_is_rejected(self):
+        with self.assertRaises(ValueError):
+            run_action("rm -rf", DEFAULT_CASE)
+
+    def test_source_validation_runs(self):
+        output, ok = run_action("validate-sources", DEFAULT_CASE)
+        self.assertTrue(ok, output)
+        self.assertIn("PASS", output)
+
+    def test_case_without_runner_reports_clearly(self):
+        output, ok = run_action("run-case", "001-pilot-template")
+        self.assertFalse(ok)
+        self.assertIn("no run_case.py", output)
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.server = make_server(port=0)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+    def test_index_is_served(self):
+        with urlopen(self.base + "/", timeout=5) as response:
+            body = response.read().decode("utf-8")
+        self.assertEqual(response.status, 200)
+        self.assertIn("Australian Historical Mysteries Harness", body)
+        self.assertIn("/api/run", body)
+
+    def test_cases_and_results_endpoints(self):
+        with urlopen(self.base + "/api/cases", timeout=5) as response:
+            cases = json.loads(response.read())["cases"]
+        self.assertTrue(any(item["name"] == DEFAULT_CASE for item in cases))
+        with urlopen(self.base + "/api/results?case=" + DEFAULT_CASE, timeout=5) as response:
+            results = json.loads(response.read())
+        self.assertEqual(len(results["ranked"]), 5)
+
+    def test_map_endpoint_serves_svg(self):
+        with urlopen(
+            self.base + f"/api/map?case={DEFAULT_CASE}&file=case000_map.svg", timeout=5
+        ) as response:
+            body = response.read().decode("utf-8")
+            content_type = response.headers.get_content_type()
+        self.assertEqual(content_type, "image/svg+xml")
+        self.assertIn("<svg", body)
+
+    def test_invalid_case_returns_400(self):
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(self.base + "/api/results?case=../README.md", timeout=5)
+        self.assertEqual(caught.exception.code, 400)
+
+
+class TemplateTests(unittest.TestCase):
+    def test_html_has_no_external_resources(self):
+        self.assertNotIn("http://", INDEX_HTML)
+        self.assertNotIn("https://", INDEX_HTML)
+        self.assertIn("<!doctype html>", INDEX_HTML)
+
+
+if __name__ == "__main__":
+    unittest.main()
