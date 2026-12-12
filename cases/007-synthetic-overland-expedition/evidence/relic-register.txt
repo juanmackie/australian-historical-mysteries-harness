@@ -1,0 +1,6 @@
+SYNTHETIC - NOT A REAL CLAIM
+Fictional relic register invented for the overland-expedition pipeline test.
+
+Three fictional relics were recorded: a camp relic on the planned route, an off-route relic, and a distant relic far beyond any plausible day's travel.
+
+The positions are placed from the plugin geometry, not surveyed.

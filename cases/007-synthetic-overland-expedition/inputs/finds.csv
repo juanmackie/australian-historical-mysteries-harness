@@ -1,0 +1,4 @@
+find_id,label,lat,lon,date_found,source_ids,notes
+FIND-001,Fictional camp relic,-24.38,135.98,1935-06-07,SRC-O003,SYNTHETIC find. On-route mid-route position recorded six days after the last sighting.
+FIND-002,Fictional off-route relic,-23.67,136.05,1935-06-09,SRC-O003,SYNTHETIC find. Off-route position recorded eight days after the last sighting.
+FIND-003,Fictional distant relic,-21.50,138.50,1935-06-04,SRC-O003,SYNTHETIC find. Far position recorded three days after the last sighting.

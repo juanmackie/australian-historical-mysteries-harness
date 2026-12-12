@@ -1,0 +1,91 @@
+{
+  "case_id": "007-synthetic-overland-expedition",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "method": "route-corridor, reach and along-track scoring; finds projected onto the planned route in a local tangent plane anchored at the first route point on a spherical Earth",
+  "last_known": {
+    "public_lat": -25.0,
+    "public_lon": 135.0,
+    "date": "1935-06-01"
+  },
+  "route_points": [
+    {
+      "public_lat": -25.0,
+      "public_lon": 135.0
+    },
+    {
+      "public_lat": -24.6,
+      "public_lon": 135.6
+    },
+    {
+      "public_lat": -24.2,
+      "public_lon": 136.3
+    },
+    {
+      "public_lat": -23.7,
+      "public_lon": 136.9
+    }
+  ],
+  "movement": {
+    "max_daily_km": 25.0,
+    "search_as_of": "1935-06-15",
+    "corridor_width_km": 25.0,
+    "days_to_search_as_of": 14,
+    "reach_by_search_date_km": 350.0
+  },
+  "weights": {
+    "corridor": 40.0,
+    "reach": 40.0,
+    "along_track": 20.0,
+    "corridor_scale_km": 25.0,
+    "reach_scale_km": 50.0
+  },
+  "finds": [
+    {
+      "find_id": "FIND-001",
+      "rank": 1,
+      "total": 67.82,
+      "eliminated": false,
+      "elimination_reason": "",
+      "dist_lastknown_km": 120.6,
+      "perp_route_km": 0.3,
+      "along_fraction": 0.501,
+      "days_elapsed": 6,
+      "reachable_km": 150.0,
+      "public_lat": -24.38,
+      "public_lon": 135.98,
+      "source_ids": "SRC-O003"
+    },
+    {
+      "find_id": "FIND-002",
+      "rank": 2,
+      "total": 23.68,
+      "eliminated": false,
+      "elimination_reason": "",
+      "dist_lastknown_km": 182.2,
+      "perp_route_km": 60.3,
+      "along_fraction": 0.746,
+      "days_elapsed": 8,
+      "reachable_km": 200.0,
+      "public_lat": -23.67,
+      "public_lon": 136.05,
+      "source_ids": "SRC-O003"
+    },
+    {
+      "find_id": "FIND-003",
+      "rank": 3,
+      "total": 0.0,
+      "eliminated": true,
+      "elimination_reason": "beyond reachable distance by find date",
+      "dist_lastknown_km": 528.4,
+      "perp_route_km": 291.9,
+      "along_fraction": 1.0,
+      "days_elapsed": 3,
+      "reachable_km": 75.0,
+      "public_lat": -21.5,
+      "public_lon": 138.5,
+      "source_ids": "SRC-O003"
+    }
+  ],
+  "note": "Search-priority scoring from a synthetic last-known place, date and route. Not a discovered location."
+}

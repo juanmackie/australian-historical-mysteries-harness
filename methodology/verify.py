@@ -89,18 +89,29 @@ DATING_COMPARE = (
     "results/dating_ranked.md",
     "results/dating_report.json",
 )
+OVERLAND_COMPARE = (
+    "results/ranked.csv",
+    "results/ranked.md",
+    "results/reconstruction.json",
+)
 COMPARE_BY_TYPE = {
     "wreck-matching": COMPARE,
     "drift-reconstruction": DRIFT_COMPARE,
     "aviation-loss": AVIATION_COMPARE,
     "identity-resolution": IDENTITY_COMPARE,
     "dating-provenance": DATING_COMPARE,
+    "overland-expedition": OVERLAND_COMPARE,
 }
 # Types whose outputs include an SVG figure at ``figure_relpath``.
 # ``identity-resolution`` and ``dating-provenance`` have no coordinates
 # and deliberately no figure.
 FIGURE_BY_TYPE = frozenset(
-    {"wreck-matching", "drift-reconstruction", "aviation-loss"}
+    {
+        "wreck-matching",
+        "drift-reconstruction",
+        "aviation-loss",
+        "overland-expedition",
+    }
 )
 
 

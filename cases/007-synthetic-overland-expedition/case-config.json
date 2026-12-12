@@ -1,0 +1,27 @@
+{
+  "case_id": "007-synthetic-overland-expedition",
+  "type": "overland-expedition",
+  "synthetic": true,
+  "label": "SYNTHETIC - NOT A REAL CLAIM",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "finds_csv": "inputs/finds.csv",
+  "last_known": {
+    "lat": -25.0,
+    "lon": 135.0,
+    "date": "1935-06-01"
+  },
+  "route_points": [
+    {"lat": -25.0, "lon": 135.0},
+    {"lat": -24.6, "lon": 135.6},
+    {"lat": -24.2, "lon": 136.3},
+    {"lat": -23.7, "lon": 136.9}
+  ],
+  "movement": {
+    "max_daily_km": 25.0,
+    "search_as_of": "1935-06-15",
+    "corridor_width_km": 25.0
+  }
+}

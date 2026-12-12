@@ -1,0 +1,4 @@
+rank,find_id,label,total,max_score,eliminated,elimination_reason,dist_lastknown_km,perp_route_km,along_fraction,public_lat,public_lon,source_ids
+1,FIND-001,Fictional camp relic,67.82,100.0,no,,120.6,0.3,0.501,-24.38,135.98,SRC-O003
+2,FIND-002,Fictional off-route relic,23.68,100.0,no,,182.2,60.3,0.746,-23.67,136.05,SRC-O003
+3,FIND-003,Fictional distant relic,0.0,100.0,yes,beyond reachable distance by find date,528.4,291.9,1.0,-21.5,138.5,SRC-O003
