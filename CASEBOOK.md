@@ -41,11 +41,14 @@ newspaper column and the 1841 Tyers journal entry is the next step. See
 
 The whole case reads as one self-contained page:
 `cases/009-mahogany-ship/results/case-report.html`, regenerated with
-`python -m src.case_report 009-mahogany-ship`.
+`python -m src.case_report 009-mahogany-ship --control`
+`methodology/mahogany-locus-control.md`.
 
-A companion control turns the one reported distance into a sector: two statute
-miles from Warrnambool toward Belfast puts the 1847 wreck about 1.7 km west of
-Levys Point, with a 1.4 km radius, in the stretch later work favours. The
+A companion control turns the one reported distance into a sector, and the
+public figure for it is `cases/009-mahogany-ship/figures/mahogany_sector.svg`
+(`python methodology/mahogany_sector_map.py`): two statute miles from
+Warrnambool toward Belfast puts the 1847 wreck about 1.7 km west of Levys Point,
+with a 1.4 km radius, in the stretch later work favours. The
 geomagnetic step of that method cannot run on this record: no account gives a
 compass bearing, and IGRF starts in 1900. See
 `methodology/mahogany-locus-control.md`.

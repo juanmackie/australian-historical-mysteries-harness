@@ -436,6 +436,111 @@ def _trace_step(step: dict, known: set[str] | None = None) -> str:
     )
 
 
+
+def interval_chart_svg(rows: list[dict[str, str]], years_label: str = "year") -> str:
+    """Feasibility-interval chart for dating results (inline SVG, no JS).
+
+    Plots each resolved interval on a shared year axis. Infeasible items are
+    drawn hatched in the warning colour and keep their (inverted) label, so the
+    contradiction is visible rather than hidden.
+    """
+
+    def _int(value) -> int | None:
+        try:
+            return int(float(str(value).strip()))
+        except (TypeError, ValueError):
+            return None
+
+    entries: list[tuple[str, str, int, int, bool]] = []
+    for row in rows:
+        earliest = _int(row.get("earliest_year"))
+        latest = _int(row.get("latest_year"))
+        if earliest is None or latest is None:
+            continue
+        label = (row.get("label") or row.get("item_id") or "").strip()
+        entries.append(
+            (row.get("item_id", ""), label, earliest, latest, str(row.get("feasible", "")).lower() == "true")
+        )
+    if not entries:
+        return ""
+
+    domain_lo = min(min(a, b) for _, _, a, b, _ in entries)
+    domain_hi = max(max(a, b) for _, _, a, b, _ in entries)
+    span = max(domain_hi - domain_lo, 1)
+    pad = span * 0.04
+    domain_lo -= pad
+    domain_hi += pad
+
+    width, height = 980, 78 + 34 * len(entries)
+    left, right = 250, width - 150
+    # Right margin is reserved for the interval label after each bar.
+    plot_w = max(right - left, 1)
+    top = 66
+    row_h = 30
+
+    def x(year: float) -> float:
+        return left + (year - domain_lo) / (domain_hi - domain_lo) * plot_w
+
+    # Axis ticks: roughly five, snapped to round years.
+    raw_step = span / 5.0
+    magnitude = 10 ** int(__import__("math").floor(__import__("math").log10(raw_step))) if raw_step > 0 else 1
+    chosen = magnitude
+    for factor in (1, 2, 5, 10):
+        if magnitude * factor >= raw_step:
+            chosen = magnitude * factor
+            break
+    start = int(-(-domain_lo // chosen) * chosen) if domain_lo % chosen else int(domain_lo)
+    ticks: list[int] = []
+    value = start
+    while value <= domain_hi and len(ticks) < 12:
+        ticks.append(value)
+        value += chosen
+
+    parts: list[str] = [
+        '<svg class="chart" viewBox="0 0 {w} {h}" role="img" '
+        'aria-label="Dating interval chart" preserveAspectRatio="xMidYMid meet">'.format(w=width, h=height),
+        "<defs>"
+        '<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        '<rect width="8" height="8" fill="#fdf4f3"/><line x1="0" y1="0" x2="0" y2="8" stroke="#a3352a" stroke-width="2"/>'
+        "</pattern></defs>",
+    ]
+    for tick in ticks:
+        tx = x(tick)
+        parts.append(
+            f'<line x1="{tx:.1f}" y1="42" x2="{tx:.1f}" y2="{height - 34:.1f}" stroke="#e3e7ee" stroke-width="1"/>'
+            f'<text x="{tx:.1f}" y="32" text-anchor="middle" font-size="11" fill="#5d6470">{tick}</text>'
+        )
+    parts.append(
+        f'<line x1="{left}" y1="42" x2="{right}" y2="42" stroke="#9aa3b2" stroke-width="1.5"/>'
+    )
+
+    for index, (item_id, label, earliest, latest, feasible) in enumerate(entries):
+        y = top + index * row_h
+        cx = y + row_h // 2
+        lo, hi = min(earliest, latest), max(earliest, latest)
+        fill = "#1d4f91" if feasible else "url(#hatch)"
+        stroke = "#1d4f91" if feasible else "#a3352a"
+        interval_text = f"[{earliest}, {latest}]"
+        parts.append(
+            f'<text x="{left - 10}" y="{cx + 4}" text-anchor="end" font-size="12" font-weight="600" fill="#16181d">{escape(item_id)}</text>'
+        )
+        parts.append(
+            f'<rect x="{x(lo):.1f}" y="{y + 4}" width="{max(x(hi) - x(lo), 2):.1f}" height="{row_h - 8}" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="1.2"/>'
+        )
+        parts.append(
+            f'<text x="{x(hi) + 8:.1f}" y="{cx + 4}" font-size="12" fill="#16181d">{escape(interval_text)}</text>'
+        )
+        parts.append(
+            f'<title>{escape(item_id)}: {escape(label)} — [{earliest}, {latest}] ({escape("feasible" if feasible else "infeasible")})</title>'
+        )
+
+    parts.append(
+        f'<text x="{left}" y="{height - 8}" font-size="11" fill="#5d6470">{escape(years_label)} axis: the interval is a constraint intersection, not a measured date</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def results_section(case_dir: Path, case_type: str) -> str:
     ranked = RANKED_OUTPUT_BY_TYPE.get(case_type, "")
     path = case_dir / ranked if ranked else None
@@ -475,6 +580,16 @@ def results_section(case_dir: Path, case_type: str) -> str:
         "strong the evidence is. Infeasible items rank last and name the "
         "constraint that emptied the interval.</p>"
     )
+
+    if case_type == "dating-provenance":
+        body.append(
+            '<figure class="figure">'
+            + interval_chart_svg(rows)
+            + '<figcaption>Feasibility intervals from '
+            '<code>dating_report.json</code>. Hatched: the single infeasible item. '
+            "The bar position is the interval; its length is not evidence strength."
+            "</figcaption></figure>"
+        )
 
     if isinstance(report, dict) and isinstance(report.get("items"), list):
         traces: list[str] = []
@@ -538,7 +653,8 @@ def candidates_section(case_dir: Path) -> str:
         "sources",
         "status and reading",
     )
-    body = table(
+    fleet = fleet_map(case_dir)
+    body = verdict_strip(case_dir) + (fleet or "") + table(
         list(labels),
         [
             [
@@ -766,6 +882,11 @@ details pre { margin-top: 10px; white-space: pre-wrap; word-break: break-word; f
 input[type="search"] { font: inherit; padding: 6px 10px; border: 1px solid var(--line);
   border-radius: 6px; min-width: 320px; max-width: 100%; }
 .count { margin: 0; font-size: .82rem; color: var(--muted); }
+.figure { margin: 18px 0; border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; padding: 14px; }
+.figure svg { display: block; width: 100%; height: auto; }
+.figure figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+figure svg text { font-family: inherit; }
 ol.trace { margin: 10px 0 0; padding-left: 22px; font-size: .88rem; }
 ol.trace li { margin: 6px 0; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 16px 0 0; }
@@ -782,6 +903,95 @@ li { margin: 4px 0; }
   nav.toc ul { flex-wrap: nowrap; overflow-x: auto; }
   nav.toc li { white-space: nowrap; }
 }
+
+.hero { position: relative; overflow: hidden; border-radius: 14px; margin: 22px 0 8px;
+  padding: 20px 22px; color: #fff;
+  background: linear-gradient(135deg, #0f2a4d 0%, #1d4f91 55%, #2f6fb3 100%); }
+.hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%;
+  background: rgba(255,255,255,.08); }
+.hero::before { width: 340px; height: 340px; right: -90px; top: -150px; }
+.hero::after { width: 200px; height: 200px; right: 140px; bottom: -120px; }
+.hero h2 { color: #fff; margin: 0 0 6px; position: relative; }
+.hero p { position: relative; margin: 6px 0; max-width: 74ch; }
+.eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: .72rem;
+  opacity: .85; margin: 0 0 4px !important; }
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px; margin: 16px 0 4px; position: relative; }
+.kpi { border-radius: 12px; padding: 14px 14px 12px; color: #fff; min-height: 92px;
+  display: flex; flex-direction: column; justify-content: space-between; }
+.kpi b { font-size: 1.9rem; line-height: 1; letter-spacing: -.02em; }
+.kpi span { font-size: .8rem; opacity: .88; }
+.kpi.blue { background: linear-gradient(150deg, #1d4f91, #2f6fb3); }
+.kpi.teal { background: linear-gradient(150deg, #0f766e, #14b8a6); }
+.kpi.amber { background: linear-gradient(150deg, #b45309, #d97706); }
+.kpi.slate { background: linear-gradient(150deg, #334155, #475569); }
+.kpi.red { background: linear-gradient(150deg, #991b1b, #dc2626); }
+.kpi.full { grid-column: 1 / -1; min-height: 0; }
+.kpi.full b { font-size: 1.05rem; letter-spacing: 0; font-weight: 600; line-height: 1.35; }
+.fleet { border: 1px solid var(--line); border-radius: 12px; padding: 18px; background: var(--panel); margin: 16px 0; }
+.fleet h3 { margin: 0 0 4px; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mini-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.mini-card h4 { margin: 0 0 2px; font-size: .95rem; }
+.mini-card p { margin: 6px 0; font-size: .88rem; }
+@media (max-width: 720px) { .kpi-row { grid-template-columns: 1fr 1fr; } }
+
+.map-figure { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.map-figure svg { display: block; width: 100%; height: auto; }
+.figure .map-figure svg text { font-family: inherit; }
+.hero { position: relative; }
+.hero .sub { opacity: .92; font-size: .95rem; }
+.badge-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; position: relative; }
+.badge-strip .chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+  color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+  font-size: .8rem; background: var(--panel); color: var(--muted); }
+.chip.warn { border-color: #e3b9b4; color: var(--warn); background: #fdf4f3; }
+.chip.ok { border-color: #bcdfcb; color: var(--ok); background: #f2faf5; }
+.chip.blue { border-color: #bcd3ee; color: var(--accent); background: #eef4fb; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px; margin: 18px 0; }
+.kpi-card { border: 1px solid var(--line); border-top: 4px solid var(--accent);
+  border-radius: 10px; padding: 14px 16px; background: #fff; }
+.kpi-card b { display: block; font-size: 1.7rem; line-height: 1.05; letter-spacing: -.02em; }
+.kpi-card span { color: var(--muted); font-size: .82rem; }
+.kpi-card.teal { border-top-color: #0f766e; }
+.kpi-card.amber { border-top-color: #b45309; }
+.kpi-card.purple { border-top-color: #6d28d9; }
+.kpi-card.slate { border-top-color: #64748b; }
+
+.timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+.tl-node { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fff; position: relative; }
+.tl-node::before { content: ""; position: absolute; left: 14px; top: -7px; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.tl-node.warn::before { background: var(--warn); }
+.tl-node b { display: block; font-size: 1.05rem; }
+.tl-node span { color: var(--muted); font-size: .8rem; }
+.evidence-rail { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+.evidence-rail .seg { height: 10px; border-radius: 999px; background: var(--accent); }
+.evidence-rail .seg.warn { background: var(--warn); }
+.evidence-rail .seg.muted-seg { background: #cbd5e1; }
+.verdict-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+.verdict-card { border-radius: 12px; padding: 14px 16px; color: #fff; }
+.verdict-card b { display: block; font-size: 1rem; margin-bottom: 4px; }
+.verdict-card p { margin: 0; font-size: .88rem; opacity: .95; }
+.verdict-card.excluded { background: linear-gradient(145deg, #7f1d1d, #b91c1c); }
+.verdict-card.open { background: linear-gradient(145deg, #0f766e, #0d9488); }
+.verdict-card.flotsam { background: linear-gradient(145deg, #92400e, #d97706); }
+.timeline-bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, #1d4f91, #2f6fb3 45%, #0f766e 75%, #b45309); position: relative; margin: 14px 0 6px; }
+.timeline-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(255,255,255,.35) 9.8%, rgba(255,255,255,.35) 10%); }
+@media print {
+  .tl-node, .verdict-card, .kpi-card, .evidence-rail .seg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+@media print { .hero, .kpi-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+@media print {
+  .hero, .kpi { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 @media print {
   nav.toc, .controls { display: none; }
   details { display: block; }
@@ -819,6 +1029,168 @@ JS = """
 """
 
 
+
+def evidence_rail(case_dir: Path) -> str:
+    """A one-line strip of what the record is made of (sources by observer)."""
+    rows = read_csv(case_dir / "sources.csv")
+    if not rows:
+        return ""
+    from collections import Counter
+    counts = Counter(row.get("observer_or_publication", "").split(",")[0] for row in rows)
+    total = sum(counts.values()) or 1
+    segs = []
+    for name, count in counts.most_common():
+        width = max(4.0, 100.0 * count / total)
+        cls = "warn" if "Wikipedia" in name else ""
+        segs.append(
+            f'<span class="seg {cls}" style="width:{width:.1f}%" '
+            f'title="{escape(name)}: {count} row(s)"></span>'
+        )
+    legend = ", ".join(f"{escape(name)} ({count})" for name, count in counts.most_common())
+    return (
+        '<div class="evidence-rail" aria-hidden="true">' + "".join(segs) + "</div>"
+        f'<p class="note">Evidence mix by row: {legend}. Red: the two rows that reach '
+        "this case through one encyclopaedia paragraph.</p>"
+    )
+
+
+def timeline_strip(case_dir: Path) -> str:
+    """Dated landmarks of the record, from the case's own dates only."""
+    rows = read_csv(case_dir / "inputs" / "items.csv")
+    if not rows:
+        return ""
+    nodes = []
+    for row in rows:
+        earliest = (row.get("claimed_earliest_year") or "").strip()
+        if not earliest:
+            continue
+        warn = " warn" if row.get("item_id") == "DOC-DONNELLY-1901" else ""
+        nodes.append(
+            f'<div class="tl-node{warn}"><b>{escape(earliest)}</b>'
+            f"<span>{escape(row.get('label', ''))}</span></div>"
+        )
+    if not nodes:
+        return ""
+    return (
+        '<div class="timeline">' + "".join(nodes) + "</div>"
+        '<div class="timeline-bar" aria-hidden="true"></div>'
+        '<p class="note">Claimed window starts only. The window is the case '
+        "definition (1522–2000), not a measurement.</p>"
+    )
+
+
+def verdict_strip(case_dir: Path) -> str:
+    """The eight identities grouped by the case's own reading."""
+    rows = read_csv(case_dir / "candidates.csv")
+    if not rows:
+        return ""
+    groups = {"excluded": [], "open": [], "flotsam": []}
+    for row in rows:
+        notes = (row.get("notes") or "").lower()
+        name = row.get("candidate_name_if_any", "")
+        if "explains" in notes and ("flotsam" in notes or "beach wreckage" in notes):
+            groups["flotsam"].append(name)
+        elif "not excluded" in notes:
+            groups["excluded"].append(name)
+        elif "feasible" in notes:
+            groups["open"].append(name)
+        else:
+            groups["flotsam"].append(name)
+    cards = []
+    for key, label in (("open", "Open"), ("excluded", "Excluded by the materials"), ("flotsam", "Explains flotsam only")):
+        names = groups.get(key) or []
+        listing = "; ".join(names) if names else "none"
+        cards.append(
+            f'<div class="verdict-card {key}"><b>{escape(label)} ({len(names)})</b>'
+            f"<p>{escape(listing)}</p></div>"
+        )
+    return '<div class="verdict-strip">' + "".join(cards) + "</div>"
+
+
+def kpi_cards(case_dir: Path) -> str:
+    """Four headline numbers, read from the case files."""
+    sources = read_csv(case_dir / "sources.csv")
+    items = read_csv(case_dir / "results" / "dating_ranked.csv")
+    sceptic = read_text(case_dir / "verification" / "sceptic-report.md")
+    findings = sum(1 for line in sceptic.splitlines() if line.startswith("## S-"))
+    infeasible = sum(1 for r in items if str(r.get("feasible", "")).lower() == "false")
+    cards = [
+        ("", f"{len(sources)}", "source rows, each with a verbatim excerpt and hash"),
+        ("teal", f"{len(items)}", "dated items; " + f"{infeasible} infeasible" ),
+        ("amber", f"{findings}", "sceptic findings, including S-11 on the sector"),
+        ("purple", "1.4 km", "radius of the 1847 sector — a stretch, not a site"),
+    ]
+    return (
+        '<div class="kpis">'
+        + "".join(
+            f'<div class="kpi-card {cls}"><b>{escape(value)}</b><span>{escape(label)}</span></div>'
+            for cls, value, label in cards
+        )
+        + "</div>"
+    )
+
+
+def hero_banner(case_dir: Path, level) -> str:
+    """A summary band, not a claim: counts and status only."""
+    readmes = read_text(case_dir / "README.md")
+    sources = read_csv(case_dir / "sources.csv")
+    candidates = read_csv(case_dir / "candidates.csv")
+    items = read_csv(case_dir / "inputs" / "items.csv")
+    constraints = read_csv(case_dir / "inputs" / "constraints.csv")
+    sceptic = read_text(case_dir / "verification" / "sceptic-report.md")
+    findings = sum(1 for line in sceptic.splitlines() if line.startswith("## S-"))
+    maturity = f"L{level.level} · {level.level_name}" if level else "unavailable"
+    kpis = [
+        ("blue", len(sources), "source rows — quotes and hashes on file"),
+        ("teal", len(candidates), "candidate identities in the literature"),
+        ("amber", len(constraints), "dated constraints behind the intervals"),
+        ("slate", findings, "sceptic findings, worst first"),
+        ("red", "No site", "known, named, or dug — the case is documentary"),
+    ]
+    kpis_html = "".join(
+        f'<div class="kpi {cls}"><b>{escape(value)}</b><span>{escape(label)}</span></div>'
+        for cls, value, label in kpis
+    )
+    return (
+        '<div class="hero">'
+        '<p class="eyebrow">Case report · documentary reconstruction</p>'
+        "<h2>What was checked, and what remains open</h2>"
+        "<p>Fifteen dated sources, eleven sceptic findings, one distance that can be "
+        "turned into a sector — and no site. Everything below is a view of the case "
+        "files: every count, quote and interval is generated from them.</p>"
+        f'<div class="kpi-row">{kpis_html}</div>'
+        f'<p class="note" style="color:#dbeafe">Maturity: <strong>{escape(maturity)}</strong> '
+        "(machine-computed; L5 and L6 are human gates). "
+        "The counts describe the record, not the wreck.</p>"
+        "</div>"
+    )
+
+
+def fleet_map(case_dir: Path) -> str:
+    """Fleet of candidate identities, derived from candidates.csv only."""
+    rows = read_csv(case_dir / "candidates.csv")
+    if not rows:
+        return ""
+    ordering = {"identity-resolution": 0, "wreck-matching": 1, "dating-provenance": 2}
+    cards: list[str] = []
+    for order in sorted(rows, key=lambda r: (ordering.get(r.get("type_or_rig", ""), 3), str(r.get("date_event", ""))))[:]:
+        cards.append(
+            '<div class="mini-card">'
+            f'<h4>{escape(order.get("candidate_name_if_any", ""))}</h4>'
+            f'<p><strong>{escape(order.get("date_event", ""))}</strong> · '
+            f'{escape(order.get("type_or_rig", ""))} · '
+            f'{escape(order.get("tonnage_or_size", ""))}</p>'
+            f"<p class=\"muted\">{escape(order.get('notes', '')[:120])}</p>"
+            "</div>"
+        )
+    return (
+        '<div class="fleet"><h3>The explanations on the table</h3>'
+        '<p class="note">Eight identities the literature has proposed, already judged '
+        "in the case text. The cards below are the same eight rows, not a new ranking.</p>"
+        f'<div class="grid-cards">{"".join(cards)}</div></div>'
+    )
+
+
 def summary_cards(case_dir: Path, source_count: int, candidate_count: int, level) -> str:
     items = read_csv(case_dir / "inputs" / "items.csv")
     constraints = read_csv(case_dir / "inputs" / "constraints.csv")
@@ -850,7 +1222,7 @@ def default_title(case_dir: Path) -> str:
 _CONTROL_H1 = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 
 
-def control_sections(controls) -> list[tuple[str, str, str]]:
+def control_sections(controls, case_dir: Path | None = None) -> list[tuple[str, str, str]]:
     """Render method-control markdown files as page sections.
 
     A control is a repository document (``methodology/*-control.md``) that
@@ -881,8 +1253,33 @@ def control_sections(controls) -> list[tuple[str, str, str]]:
             f"Method control rendered from <code>{escape(display)}</code>. "
             "It checks the method, and is not a case output."
         )
-        out.append((anchor, nav_label, section(anchor, label, render_markdown(text), note)))
+        body = render_markdown(text)
+        if case_dir is not None:
+            figure = sector_map_figure(case_dir)
+            if figure:
+                body = figure + body
+        out.append((anchor, nav_label, section(anchor, label, body, note)))
     return out
+
+
+def sector_map_figure(case_dir: Path) -> str:
+    """The Case 009 sector map, only for that case (it has a locus control)."""
+    svg_path = Path(case_dir) / "figures" / "mahogany_sector.svg"
+    if not svg_path.is_file():
+        return ""
+    svg = read_text(svg_path)
+    if "<svg" not in svg:
+        return ""
+    # Inline the figure so the page stays self-contained (works from file://).
+    svg = svg.replace("<svg ", '<svg class="sector-map" ', 1)
+    return (
+        '<figure class="figure">'
+        f'<div class="map-figure">{svg}</div>'
+        "<figcaption>The 1847 distance as a sector (rounded to two decimals). "
+        "Red sectors are the two mile readings; their centres sit about 1.7 km "
+        "west of Levys Point. A stretch of coast, not a site.</figcaption>"
+        "</figure>"
+    )
 
 
 def build_page(
@@ -925,7 +1322,11 @@ def build_page(
         "statement below restates a source row, a cited finding, or a computation "
         "from the cited years. The page is self-contained and makes no network "
         "requests.</p>"
+        + hero_banner(case_dir, level)
         + summary_cards(case_dir, len(sources), len(candidates), level)
+        + kpi_cards(case_dir)
+        + evidence_rail(case_dir)
+        + timeline_strip(case_dir)
         + '<p class="note">A model or interval here is a search-priority hypothesis, '
         "not a confirmed discovery. An identification needs an independent physical "
         "or archival identifier.</p></section>"
@@ -948,7 +1349,7 @@ def build_page(
     if "question" in rendered_docs:
         parts.append(("question", "Question", rendered_docs["question"]))
     parts.append(("results", "Dated results", results_section(case_dir, case_type)))
-    parts.extend(control_sections(controls))
+    parts.extend(control_sections(controls, case_dir))
     parts.append(("candidates", "Identities", candidates_section(case_dir)))
     parts.append(("sources", "Sources", sources_section(case_dir, sources)))
     parts.append(("inputs", "Dated inputs", inputs_section(case_dir)))

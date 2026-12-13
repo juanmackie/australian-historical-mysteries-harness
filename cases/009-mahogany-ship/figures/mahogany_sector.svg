@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" viewBox="0 0 880 560" font-family="Helvetica, Arial, sans-serif">
+<rect width="880" height="560" fill="#fbfaf7"/>
+<rect x="38" y="38" width="804" height="484" fill="none" stroke="#d8d3c8"/>
+<line x1="216.0" y1="56" x2="216.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="66.0" x2="824" y2="66.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="219.0" y="518" font-size="10" fill="#8a8578">-16 km E</text>
+<text x="16" y="63.0" font-size="10" fill="#8a8578">-16 km N</text>
+<line x1="244.0" y1="56" x2="244.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="94.0" x2="824" y2="94.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="247.0" y="518" font-size="10" fill="#8a8578">-14 km E</text>
+<text x="16" y="91.0" font-size="10" fill="#8a8578">-14 km N</text>
+<line x1="272.0" y1="56" x2="272.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="122.0" x2="824" y2="122.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="275.0" y="518" font-size="10" fill="#8a8578">-12 km E</text>
+<text x="16" y="119.0" font-size="10" fill="#8a8578">-12 km N</text>
+<line x1="300.0" y1="56" x2="300.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="150.0" x2="824" y2="150.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="303.0" y="518" font-size="10" fill="#8a8578">-10 km E</text>
+<text x="16" y="147.0" font-size="10" fill="#8a8578">-10 km N</text>
+<line x1="328.0" y1="56" x2="328.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="178.0" x2="824" y2="178.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="331.0" y="518" font-size="10" fill="#8a8578">-8 km E</text>
+<text x="16" y="175.0" font-size="10" fill="#8a8578">-8 km N</text>
+<line x1="356.0" y1="56" x2="356.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="206.0" x2="824" y2="206.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="359.0" y="518" font-size="10" fill="#8a8578">-6 km E</text>
+<text x="16" y="203.0" font-size="10" fill="#8a8578">-6 km N</text>
+<line x1="384.0" y1="56" x2="384.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="234.0" x2="824" y2="234.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="387.0" y="518" font-size="10" fill="#8a8578">-4 km E</text>
+<text x="16" y="231.0" font-size="10" fill="#8a8578">-4 km N</text>
+<line x1="412.0" y1="56" x2="412.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="262.0" x2="824" y2="262.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="415.0" y="518" font-size="10" fill="#8a8578">-2 km E</text>
+<text x="16" y="259.0" font-size="10" fill="#8a8578">-2 km N</text>
+<line x1="440.0" y1="56" x2="440.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="290.0" x2="824" y2="290.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="443.0" y="518" font-size="10" fill="#8a8578">+0 km E</text>
+<text x="16" y="287.0" font-size="10" fill="#8a8578">+0 km N</text>
+<line x1="468.0" y1="56" x2="468.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="318.0" x2="824" y2="318.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="471.0" y="518" font-size="10" fill="#8a8578">+2 km E</text>
+<text x="16" y="315.0" font-size="10" fill="#8a8578">+2 km N</text>
+<line x1="496.0" y1="56" x2="496.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="346.0" x2="824" y2="346.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="499.0" y="518" font-size="10" fill="#8a8578">+4 km E</text>
+<text x="16" y="343.0" font-size="10" fill="#8a8578">+4 km N</text>
+<line x1="524.0" y1="56" x2="524.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="374.0" x2="824" y2="374.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="527.0" y="518" font-size="10" fill="#8a8578">+6 km E</text>
+<text x="16" y="371.0" font-size="10" fill="#8a8578">+6 km N</text>
+<line x1="552.0" y1="56" x2="552.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="402.0" x2="824" y2="402.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="555.0" y="518" font-size="10" fill="#8a8578">+8 km E</text>
+<text x="16" y="399.0" font-size="10" fill="#8a8578">+8 km N</text>
+<line x1="580.0" y1="56" x2="580.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="430.0" x2="824" y2="430.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="583.0" y="518" font-size="10" fill="#8a8578">+10 km E</text>
+<text x="16" y="427.0" font-size="10" fill="#8a8578">+10 km N</text>
+<line x1="608.0" y1="56" x2="608.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="458.0" x2="824" y2="458.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="611.0" y="518" font-size="10" fill="#8a8578">+12 km E</text>
+<text x="16" y="455.0" font-size="10" fill="#8a8578">+12 km N</text>
+<line x1="636.0" y1="56" x2="636.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="486.0" x2="824" y2="486.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="639.0" y="518" font-size="10" fill="#8a8578">+14 km E</text>
+<text x="16" y="483.0" font-size="10" fill="#8a8578">+14 km N</text>
+<line x1="664.0" y1="56" x2="664.0" y2="504" stroke="#e7e2d8" stroke-width="1"/>
+<line x1="56" y1="514.0" x2="824" y2="514.0" stroke="#e7e2d8" stroke-width="1"/>
+<text x="667.0" y="518" font-size="10" fill="#8a8578">+16 km E</text>
+<text x="16" y="511.0" font-size="10" fill="#8a8578">+16 km N</text>
+<polygon points="464.4,336.4 464.4,336.4 464.4,336.4 464.4,336.4 464.4,336.4 464.4,336.4 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 464.4,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,336.4 476.7,336.4 476.7,336.4 476.7,336.4 464.4,336.4" fill="#c0392b" fill-opacity="0.14" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="470.4" y="330.4" font-size="11" fill="#c0392b">1847 report, statute miles</text>
+<polygon points="452.2,336.4 452.2,336.4 452.2,336.4 452.2,336.4 452.2,336.4 452.2,336.4 452.2,336.4 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 452.2,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,321.0 476.7,336.4 476.7,336.4 476.7,336.4 476.7,336.4 476.7,336.4 452.2,336.4" fill="#c0392b" fill-opacity="0.14" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="458.2" y="330.4" font-size="11" fill="#c0392b">1847 report, nautical miles</text>
+<line x1="513.3" y1="321.0" x2="214.2" y2="325.4" stroke="#7f8c8d" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="368.8" y="318.2" font-size="11" fill="#5d574c">towards Belfast</text>
+<path d="M 513.3 313.0 L 515.7 318.6 L 521.3 321.0 L 515.7 323.4 L 513.3 329.0 L 510.9 323.4 L 505.3 321.0 L 510.9 318.6 Z" fill="#111111"/>
+<text x="522.3" y="325.0" font-size="11" fill="#3c3830">Warrnambool</text>
+<path d="M 220.0 328.4 L 222.4 334.0 L 228.0 336.4 L 222.4 338.8 L 220.0 344.4 L 217.6 338.8 L 212.0 336.4 L 217.6 334.0 Z" fill="#111111"/>
+<text x="229.0" y="340.4" font-size="11" fill="#3c3830">Port Fairy (Belfast)</text>
+<rect x="484.9" y="332.4" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="497.9" y="340.4" font-size="11" fill="#3c3830">Levys Point</text>
+<rect x="448.2" y="286.0" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="461.2" y="294.0" font-size="11" fill="#3c3830">Dennington</text>
+<rect x="411.6" y="239.6" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="424.6" y="247.6" font-size="11" fill="#3c3830">Illowa</text>
+<rect x="362.7" y="224.1" width="8" height="8" fill="#1f5f8b" stroke="#ffffff" stroke-width="1"/>
+<text x="375.7" y="232.1" font-size="11" fill="#3c3830">Tower Hill</text>
+<circle cx="464.4" cy="321.0" r="6" fill="none" stroke="#c0392b" stroke-width="2"/>
+<line x1="455.4" y1="321.0" x2="473.4" y2="321.0" stroke="#c0392b" stroke-width="1"/>
+<line x1="464.4" y1="312.0" x2="464.4" y2="330.0" stroke="#c0392b" stroke-width="1"/>
+<text x="473.4" y="313.0" font-size="11" fill="#3c3830">1847 report (statute miles)</text>
+<circle cx="464.4" cy="321.0" r="6" fill="none" stroke="#c0392b" stroke-width="2"/>
+<line x1="455.4" y1="321.0" x2="473.4" y2="321.0" stroke="#c0392b" stroke-width="1"/>
+<line x1="464.4" y1="312.0" x2="464.4" y2="330.0" stroke="#c0392b" stroke-width="1"/>
+<text x="281.8" y="325.0" font-size="11" fill="#3c3830">1847 report (nautical miles)</text>
+<text x="56" y="30" font-size="17" font-weight="600" fill="#26231d">Case 009 locus: the 1847 report as a sector</text>
+<text x="56" y="48" font-size="11" fill="#a33a2c" font-weight="600">1847 Portland Guardian distance, rounded to two decimals; a stretch of coast, not a site</text>
+<path d="M 812 62 L 806 80 L 812 75 L 818 80 Z" fill="#3c3830"/>
+<text x="808" y="94" font-size="11" fill="#3c3830">N</text>
+<line x1="56" y1="530" x2="84.0" y2="530" stroke="#26231d" stroke-width="2"/>
+<line x1="56" y1="526" x2="56" y2="534" stroke="#26231d" stroke-width="2"/>
+<line x1="84.0" y1="526" x2="84.0" y2="534" stroke="#26231d" stroke-width="2"/>
+<text x="56" y="522" font-size="10" fill="#3c3830">2 km</text>
+<rect x="624" y="394" width="196" height="96" fill="#ffffff" fill-opacity="0.85" stroke="#d8d3c8"/>
+<rect x="634" y="400" width="10" height="10" fill="#111111"/>
+<text x="650" y="408" font-size="10" fill="#3c3830">Warrnambool</text>
+<rect x="634" y="418" width="10" height="10" fill="#111111"/>
+<text x="650" y="426" font-size="10" fill="#3c3830">Port Fairy (Belfast)</text>
+<rect x="634" y="436" width="10" height="10" fill="#1f5f8b"/>
+<text x="650" y="444" font-size="10" fill="#3c3830">Levys Point</text>
+<rect x="634" y="454" width="10" height="10" fill="#1f5f8b"/>
+<text x="650" y="462" font-size="10" fill="#3c3830">Dennington</text>
+<text x="56" y="552" font-size="9" fill="#8a8578">Two statute miles from Warrnambool towards Belfast (269 deg, +/-10 deg, +/-0.5 mile) puts the 1847 wreck about 1.7 km west of Levys Point with a 1.4 km radius; the nautical reading moves it 0.5 km west, inside that uncertainty. See methodology/mahogany-locus-control.md.</text>
+</svg>

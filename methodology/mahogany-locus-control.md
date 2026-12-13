@@ -98,6 +98,13 @@ No compass bearing appears in the record, and IGRF cannot reach 1847, so the fie
 3. Historic plans or parish maps for the demolished iron church and the two
    sandhills.
 
+## Public figure
+
+`cases/009-mahogany-ship/figures/mahogany_sector.svg`, regenerated with
+`python methodology/mahogany_sector_map.py`. It uses the repository's map writer
+(`src/geo_output.py`), rounds every coordinate to two decimals, and publishes the
+sector radius rather than a site. The HTML case report inlines it.
+
 ## Limits
 
 - Coordinates are OpenStreetMap centroids and paths, not survey marks.
