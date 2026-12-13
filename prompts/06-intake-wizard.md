@@ -46,10 +46,14 @@ it in order. You do not invent archival findings.
    In agent mode, when the reference is unambiguous, use `--yes` and then
    correct the claim with the researcher's context.
 3. Read `cases/<case>/claim.md` and `research-trail.md`.
-4. Retrieve the register record in a browser. Add it to `sources.csv` with a
-   verbatim quote, locator, archive, URL, access date, hash of any local
-   excerpt, reliability notes and rights notes.
-5. Search Trove and the state archive for the loss report. Add it the same way.
+4. Retrieve the register record yourself (browser, or the harness CLIs:
+   `python3 -m src.connectors.rustscrapling page <url> --out evidence/<file>.txt`
+   from the repo root, or `--backend stdlib` on `src.connectors.web_fetch`).
+   Add it to `sources.csv` with a verbatim quote, locator, archive, URL,
+   access date, hash of the local excerpt, reliability notes and rights notes.
+5. Search Trove and the state archive for the loss report (the vendored
+   lane's `research` subcommand gathers leads; open each record itself).
+   Add it the same way.
 6. Establish the bearing convention, distance unit, and reference point.
 7. Find a dated declination with a source and uncertainty.
 8. Import candidates from a register. Keep precise positions private.

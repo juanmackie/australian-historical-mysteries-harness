@@ -12,8 +12,15 @@ apply to any region.
 
 | case | title | status | claim |
 | --- | --- | --- | --- |
-| 000 | Synthetic pipeline test | Complete (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 000 | Synthetic test case | Complete (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
 | 001 | Real pilot template | Not started | Open question only; no identification claim |
+| 002 | Synthetic drift reconstruction | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 003 | Synthetic aviation loss | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 004 | Bass Strait register-loss matching | Scoping; no evidence yet | Open question only; no identification claim |
+| 005 | Synthetic identity resolution | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 006 | Synthetic dating and provenance | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 007 | Synthetic overland expedition | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 008 | Synthetic event reconstruction | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
 
 ## Pilot direction assessment
 

@@ -149,15 +149,9 @@ Open it in a browser.
     001-pilot-template/       real pilot scoping; no evidence yet
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
       sources.csv  candidates.csv  results/  figures/  verification/
-  tests/
-    test_navigation.py
-    test_scoring.py
-    test_source_schema.py
-    test_coordinate_redaction.py
-    test_drift.py
-    test_connectors.py
-    test_gui.py
-    test_wizard.py
+  tests/                      unittest modules mirroring src/ (navigation,
+                              vetamore, proactive/agent loop, connectors,
+                              type plugins, gui, wizard, metrics, ...)
 ```
 
 Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`

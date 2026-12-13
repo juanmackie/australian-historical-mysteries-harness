@@ -1,9 +1,11 @@
 # Factory v1: triage and deterministic orchestrator
 
-Status: v1. Stdlib only, no network, no LLM calls. Agent roles enter only
-through the file-backed advisory seam (see Proactive solving). The factory
-orders cases and re-runs the existing deterministic pipeline. It does not
-think.
+Status: v1. The factory queue itself is deterministic (stdlib only,
+no network, no LLM calls) and does not think. Autonomous solving lives
+in the proactive loop + pi agent driver documented below
+(`agent_driver solve`): a planner-led LLM loop whose every write is
+re-checked by the deterministic stages. This project is standalone —
+pi is a local subprocess, with no host service or session required.
 
 ## Queue ordering
 

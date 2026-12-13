@@ -16,7 +16,10 @@ on assumptions. You do not turn a model output into a discovered location.
 
 1. `{case_dir}/results/reconstruction.json`: reference point, corrected
    bearing, distance, centre position, uncertainty radius, polygon, and the
-   input values with their sources.
+   input values with their sources. Multi-observation (Vetamore) cases
+   also write `results/vetamore_comparison.csv` and the best-combination
+   fields (`best_convention`, `best_unit`, `endpoint_gap_km`,
+   `consistent_winner_id`) in `reconstruction.json`.
 2. `{case_dir}/results/drift_track.csv`,
    `{case_dir}/results/drift_sensitivity.csv`, and
    `{case_dir}/results/drift_positions.geojson` when drift is in scope.
