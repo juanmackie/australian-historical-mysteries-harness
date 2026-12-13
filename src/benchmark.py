@@ -153,7 +153,11 @@ def count_source_rows(case_dir: str | Path) -> tuple[int, int, int]:
 
 
 def _data_rows(case_dir: str | Path) -> list[dict[str, str]]:
-    """Every non-blank row of a case's ``sources.csv`` (empty if absent)."""
+    """Every non-blank row of a case's ``sources.csv`` (empty if absent).
+
+    Callers that decide a verdict (the leak check) treat a present but
+    unreadable file as a failure to read, never as an empty table.
+    """
     path = Path(case_dir) / "sources.csv"
     if not path.is_file():
         return []
@@ -239,7 +243,16 @@ def leak_check(case_dir: str | Path, cutoff_date: str | None) -> dict:
     ``scored_rows``, ``excluded_rows`` as ``[{"source_id", "reason"}]``
     and ``reasons`` describing a failure.
     """
-    rows = _data_rows(case_dir)
+    try:
+        rows = _data_rows(case_dir)
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
+        return {
+            "verdict": LEAK_FAIL,
+            "cutoff_date": cutoff_date,
+            "scored_rows": 0,
+            "excluded_rows": [],
+            "reasons": [f"sources.csv exists but cannot be read ({exc})"],
+        }
     scored: list[str] = []
     excluded: list[dict[str, str]] = []
 
@@ -305,14 +318,25 @@ def circularity_check(label_ids: list[str], observation_ids: list[str]) -> dict:
 
 
 def _case_model_input(case_dir: Path) -> dict | None:
+    """Model input if present, else ``None``.
+
+    A malformed file raises ``ValueError`` naming the case, matching
+    :func:`_load_model_input`: the readiness path used to swallow it and
+    report the case as unmeasured, which is a silent drop of a stated
+    measurement.
+    """
     path = case_dir / "model-input.json"
     if not path.is_file():
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(
+            f"model-input.json for {case_dir.name!r} is not valid JSON: {exc}"
+        ) from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"model-input.json for {case_dir.name!r} must be a JSON object")
+    return data
 
 
 def label_source_ids(entry: dict, case_dir: Path) -> list[str]:
@@ -340,7 +364,11 @@ def label_provenance(
     case_dir: Path, source_ids: list[str], cutoff_date: str | None
 ) -> dict:
     """Classify each label source row: usable, provisional, late or missing."""
-    rows = {(_row.get("source_id") or "").strip(): _row for _row in _data_rows(case_dir)}
+    try:
+        all_rows = _data_rows(case_dir)
+    except (OSError, csv.Error, UnicodeDecodeError):
+        all_rows = []
+    rows = {(_row.get("source_id") or "").strip(): _row for _row in all_rows}
     checked: list[dict[str, str]] = []
     usable = 0
     for source_id in source_ids:

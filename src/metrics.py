@@ -105,18 +105,24 @@ def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def _load_config(case_dir: Path) -> dict:
+def _load_config(case_dir: Path) -> dict | None:
+    """Case config, ``{}`` when absent, ``None`` when present but unreadable.
+
+    Metrics must not silently drop a case's type or its synthetic flag, so
+    an unreadable config is returned as ``None`` and the caller names it.
+    """
     path = case_dir / "case-config.json"
     if not path.is_file():
         return {}
     try:
         data = json.loads(_read_text(path))
     except (ValueError, OSError):
-        return {}
+        return None
     return data if isinstance(data, dict) else {}
 
 
-def _source_row_count(case_dir: Path) -> int:
+def _source_row_count(case_dir: Path) -> int | None:
+    """Data rows in sources.csv; ``None`` when present but unreadable."""
     path = case_dir / "sources.csv"
     if not path.is_file():
         return 0
@@ -128,12 +134,18 @@ def _source_row_count(case_dir: Path) -> int:
                 if any((value or "").strip() for value in (row or {}).values())
             ]
     except (OSError, csv.Error, UnicodeDecodeError):
-        return 0
+        return None
     return len(rows)
 
 
-def _is_synthetic(case_dir: Path) -> bool:
-    config = _load_config(case_dir)
+def _is_synthetic(case_dir: Path, config: dict | None = None) -> bool:
+    if config is None:
+        config = _load_config(case_dir)
+    if config is None:
+        # An unreadable config must not be read as "not synthetic": the
+        # claim.md fallback decides, and the case is named in the metrics
+        # report regardless.
+        return "synthetic" in _read_text(case_dir / "claim.md").lower()
     if config.get("synthetic") is True:
         return True
     if "synthetic" in str(config.get("label", "")).lower():
@@ -141,9 +153,35 @@ def _is_synthetic(case_dir: Path) -> bool:
     return "synthetic" in _read_text(case_dir / "claim.md").lower()
 
 
-def _mystery_type(case_dir: Path) -> str:
-    value = str(_load_config(case_dir).get("type", "")).strip()
+def _mystery_type(case_dir: Path, config: dict | None = None) -> str:
+    if config is None:
+        config = _load_config(case_dir)
+    if config is None:
+        return DEFAULT_TYPE
+    value = str(config.get("type", "")).strip()
     return value or DEFAULT_TYPE
+
+
+def _case_problems(
+    case_dirs: list[Path], assessed: dict,
+) -> dict[str, list[str]]:
+    """Per-case unreadable files, so metrics failures are named, not hidden.
+
+    Every case whose config or sources.csv exists but cannot be read is
+    listed. The headline counts stay as computed; the names travel
+    alongside them, so a reader can see which case a dropped count came
+    from.
+    """
+    problems: dict[str, list[str]] = {}
+    for case_dir in case_dirs:
+        issues: list[str] = []
+        if _load_config(case_dir) is None:
+            issues.append("case-config.json unreadable")
+        if _source_row_count(case_dir) is None:
+            issues.append("sources.csv unreadable")
+        if issues:
+            problems[case_dir.name] = issues
+    return problems
 
 
 def _connector_files(connectors_dir: Path) -> list[Path]:
@@ -358,16 +396,21 @@ def compute_metrics(
         and assessments[case_dir.name].level >= 2
         and not _is_synthetic(case_dir)
     )
+    case_problems = _case_problems(case_dirs, assessments)
 
     connectors = _connector_files(connectors_path)
     loc_total, loc_runnable = _run_case_lines(case_dirs)
     cases_total = len(case_dirs)
 
+    readable_source_counts = [
+        count
+        for case_dir in case_dirs
+        if (count := _source_row_count(case_dir)) is not None
+    ]
     return {
         "cases_total": cases_total,
-        "cases_with_sources": sum(
-            1 for case_dir in case_dirs if _source_row_count(case_dir) >= 1
-        ),
+        "cases_with_sources": sum(1 for count in readable_source_counts if count >= 1),
+        "case_problems": case_problems,
         "real_cases_at_l2_plus": real_at_l2_plus,
         "cases_by_level": cases_by_level,
         "mystery_types": sorted({_mystery_type(d) for d in case_dirs}),

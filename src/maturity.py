@@ -103,11 +103,17 @@ def _source_rows(path: Path) -> list[dict[str, str]]:
 
 
 def _data_rows(path: Path) -> list[dict[str, str]]:
-    """Data rows of a CSV file (header excluded); [] if missing/unreadable."""
-    try:
-        return _source_rows(path)
-    except (OSError, csv.Error, UnicodeDecodeError):
+    """Data rows of a CSV file (header excluded).
+
+    A missing file is an empty table, which is a legitimate state: a
+    template case has headers only. An unreadable or undecodable file is
+    not an empty table, and ``_source_rows`` raises; the assessment
+    records that as an unmet criterion rather than as "no sources" so a
+    broken file can never read as a clean downgrade.
+    """
+    if not path.is_file():
         return []
+    return _source_rows(path)
 
 
 def has_falsifier(text: str) -> bool:
@@ -154,7 +160,19 @@ def _level_reasons(
         )
 
     # L2 Sourced
-    rows = _data_rows(case_dir / "sources.csv")
+    sources_path = case_dir / "sources.csv"
+    try:
+        rows = _data_rows(sources_path)
+        table_unreadable = ""
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
+        # A present, unreadable table is not "no sources yet": record it so
+        # the level drops with a reason a reader can act on.
+        rows = []
+        table_unreadable = str(exc)
+    if table_unreadable:
+        reasons[2].append(
+            f"L2 Sourced: sources.csv exists but cannot be read ({table_unreadable})"
+        )
     if len(rows) < 3:
         reasons[2].append(
             f"L2 Sourced: sources.csv needs >=3 data rows (found {len(rows)})"

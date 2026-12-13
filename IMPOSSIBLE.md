@@ -3,11 +3,53 @@
 Empirical log of ambitious tasks the agent tried and failed to pass under real
 verification. Re-run entries as checks, prompts and sources improve.
 
+Two kinds of entries live here. **Walls** are tries that could not be completed
+and carry a diagnosis. **Solved** entries are tries that needed an automated
+check built first; they stay here as the record of how the check was proven,
+with the revert proof that a test fails when the defect is restored.
+
 Diagnosis values follow the `be-superintelligent` skill (`underspecified`,
-`missing-check`, `model-ceiling`) with one addition: `missing-input` means the
-goal and the check are both clear and working, and the only blocker is a
-source, credential or datum that is not in the repository. Forcing that case
-into one of the three would misreport where the ceiling is.
+`missing-check`, `model-ceiling`), plus:
+
+- `missing-input` — the goal and the check are both clear and working; the
+  only blocker is data, a source, or a credential not in the repository.
+- `silent-failure` — the check existed but a damaged input let it pass by
+  shrinking what it checked. Not a flavour of the three: the mechanism is
+  different (a missing rung, not a missing ceiling), and naming it wrong
+  would send the next run looking for a model that does not exist.
+
+---
+
+## [2026-12-13] No corrupt input may silently change a published number
+
+- **Status:** `SOLVED`
+- **Diagnosis:** `silent-failure`
+- **Model / Harness:** repo at `cc0f38a`; class-fixed in five modules
+- **Goal:** every one of the five probed silent sites fails loudly, with the
+  file and the case named, while identical healthy inputs produce identical
+  output.
+- **Sites (enumerated by AST sweep of all 42 Python files, probe-confirmed):**
+  1. `methodology/verify.py` `case_type` — a corrupt `case-config.json`
+     turned the re-run into a SKIP: **PASS with 78 checks instead of 88**.
+  2. `src/maturity.py` `_data_rows` — an undecodable `sources.csv` became an
+     empty table: case level **4→1** with a reason about row count, not the
+     file.
+  3. `src/metrics.py` `_load_config` / `_source_row_count` — a corrupt config
+     removed a type and dropped a level (4→2) with nothing naming the case.
+  4. `src/benchmark.py` `_case_model_input` — a corrupt `model-input.json`
+     was reported as merely unmeasured while the readiness report still
+     called the case **freeze-ready**.
+  5. `src/triage.py` `rank_cases` — a case that raised in triage disappeared
+     from the queue instead of ranking last with a reason.
+- **Failing check (before):**
+  `.venv/bin/python /tmp/probe.py` (temporary copies; the real tree untouched).
+- **Next time, try:** `tests/test_no_silent_failures.py`. Revert-proof run for
+  two sites: restoring the swallow makes that site's test fail; restoring the
+  fix makes it pass.
+- **Solved on:** 2026-12-13. Corrupt config → verify FAILs naming the file;
+  unreadable table → maturity names it and drops the level; metrics lists it
+  in `case_problems`; benchmark readiness refuses; triage keeps the case as an
+  excluded entry. 717 tests, 360 verifier checks, gate PASS.
 
 ---
 
@@ -15,7 +57,7 @@ into one of the three would misreport where the ceiling is.
 
 - **Status:** `OPEN`
 - **Diagnosis:** `missing-input`
-- **Model / Harness:** DeepSeek V4.1 Flash in pi; repo at `da8df44`
+- **Model / Harness:** DeepSeek V4.1 Flash in pi; repo at `cc0f38a`
 - **Goal:** Every benchmark case frozen (or explicitly dropped) so the
   retrodiction set measures something, not nothing.
 - **Prompt used:**
@@ -73,7 +115,7 @@ into one of the three would misreport where the ceiling is.
 
 - **Status:** `OPEN`
 - **Diagnosis:** `underspecified`
-- **Model / Harness:** repo at `da8df44`
+- **Model / Harness:** repo at `cc0f38a`
 - **Goal:** Report how close a reconstruction gets to where a wreck actually
   lies, not merely whether two sources agree.
 - **Prompt used:**
@@ -87,4 +129,5 @@ into one of the three would misreport where the ceiling is.
 - **Next time, try:** a gitignored held-out position file
   (`MH_PRIVATE_DIR/`) with a documented decimal tolerance and provenance,
   read only by the scorer, so public outputs keep rounded coordinates while
-  the benchmark can measure true miss distance.
+  the benchmark can measure true miss distance. The reader exists
+  (`load_private_labels`); the file does not.

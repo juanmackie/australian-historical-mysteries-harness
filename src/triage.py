@@ -92,21 +92,33 @@ def _read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def load_case_config(case_dir: str | Path) -> dict:
-    """Return ``case-config.json`` as a dict, or ``{}`` if missing/unreadable."""
+def load_case_config(case_dir: str | Path) -> dict | None:
+    """Case configuration, ``{}`` when absent, ``None`` when present but bad.
+
+    A malformed config must not read as "no config": queue triage would
+    then score the case as unconfigured with no trace of why. ``None`` is
+    the named state, and callers record it.
+    """
     path = Path(case_dir) / "case-config.json"
     if not path.is_file():
         return {}
     try:
         data = json.loads(_read_text(path))
     except (OSError, ValueError):
-        return {}
+        return None
     return data if isinstance(data, dict) else {}
 
 
-def case_type(case_dir: str | Path) -> str:
-    """Configured type, stripped; empty string when absent or not a string."""
-    value = load_case_config(case_dir).get("type")
+def case_type(case_dir: str | Path) -> str | None:
+    """Configured type, stripped; ``""`` when absent, ``None`` when unreadable.
+
+    ``None`` is the named state for a present-but-malformed config, and it
+    is falsy for the callers that only ask "does this case have a runner".
+    """
+    config = load_case_config(case_dir)
+    if config is None:
+        return None
+    value = config.get("type")
     return value.strip() if isinstance(value, str) else ""
 
 
@@ -173,6 +185,8 @@ def triage_case(case_dir: str | Path) -> TriageResult:
     }
 
     reasons: list[str] = []
+    if load_case_config(path) is None:
+        reasons.append("case-config.json unreadable")
     if ethics_risk >= ETHICS_EXCLUSION_THRESHOLD:
         reasons.append("consultation_required")
     if axes["falsifiability"] == 0.0:
@@ -220,11 +234,29 @@ def rank_cases(cases_dir: str | Path) -> list[TriageResult]:
             continue
         try:
             results.append(triage_case(child))
-        except (ValueError, OSError):
-            # Per-case isolation: a case removed mid-scan or with an
-            # unreadable file must not break ranking for every other
-            # case (callers such as the GUI surface it as unranked).
-            continue
+        except (ValueError, OSError) as exc:
+            # Per-case isolation: a case removed mid-scan must not break
+            # ranking for every other case. The failure is still recorded,
+            # as an excluded zero-priority entry naming the case, so a
+            # broken case no longer disappears from the queue silently.
+            results.append(
+                TriageResult(
+                    case_id=child.name,
+                    priority=0.0,
+                    excluded=True,
+                    exclusion_reasons=(f"unrankable: {exc}",),
+                    axes={
+                        "boundedness": 0.0,
+                        "data_availability": 0.0,
+                        "falsifiability": 0.0,
+                        "reconstructability": 0.0,
+                        "ethics_risk": 1.0,
+                        "expected_info_gain": 0.0,
+                        "est_cost": EST_COST_V1,
+                    },
+                    level=0,
+                )
+            )
     return sorted(
         results,
         key=lambda item: (item.excluded, item.level, -item.priority, item.case_id),
