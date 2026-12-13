@@ -12,7 +12,7 @@ here is evidence about a real vessel.
 ## What it measures
 
 `score.py` runs `src.identity_sweep.find_identity_pairs` at its default
-thresholds over two invented registers of the same 40 cases and compares
+thresholds over two invented registers of the same 47 cases and compares
 the returned pairs with the answer key written into each case:
 
 ```sh
@@ -29,7 +29,7 @@ METRIC linkage_f1=<value>
 `linkage_f1` is the harmonic mean of
 
 - precision = correct returned pairs / all returned pairs;
-- recall = correct returned pairs / 28 true pairs.
+- recall = correct returned pairs / 35 true pairs.
 
 A pair is correct only when it is the exact `(AUCHD entry, STATE entry)`
 pair the corpus designates. The 12 lure pairs are cases where the two
@@ -56,6 +56,9 @@ is not returned, the script reports a broken measurement. That separates
 | `lure-qualifier` | one name plus a distinguishing extra word | C35 |
 | `lure-unrelated` | no name overlap | C36-C37 |
 | `lure-compound` | one name, with the type and tonnage fields disagreeing by several times | C38-C40 |
+| `numeral` | digits in one register, words or roman numerals in the other | C41-C43 |
+| `split` | a compound name written as one word in one register, two in the other | C44-C45 |
+| `translation` | the same vessel under its name in another language; no string measure can find this, so C46-C47 are a stated ceiling, not a target | C46-C47 |
 
 The lure families exist so that recall cannot be raised by pairing
 everything that looks familiar. Read every case note in `corpus.py`

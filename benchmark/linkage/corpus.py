@@ -11,8 +11,8 @@ judged by a threshold nobody calibrated.
 
 Shape of the corpus
 -------------------
-Two registers of the same 40 cases, ``AUCHD`` (rows ``A01``..``A40``)
-and ``STATE`` (rows ``B01``..``B40``). A case carries one row per
+Two registers of the same 47 cases, ``AUCHD`` (rows ``A01``..``A47``)
+and ``STATE`` (rows ``B01``..``B47``). A case carries one row per
 register; ``pair`` says whether the two rows describe one vessel.
 
 The noise families are the ones registers actually show (see
@@ -30,6 +30,12 @@ The noise families are the ones registers actually show (see
 ``lure-qualifier``    one name plus a distinguishing extra word.
 ``lure-unrelated``    no name overlap.
 ``lure-compound``     one name, but several independent fields disagree.
+``numeral``           one register writes a number as digits, the other as
+                      words or roman numerals.
+``split``             one register writes a compound name as two words.
+``translation``       the same vessel under its name in another language: no
+                      string measure can find this, so it is a stated
+                      ceiling of the corpus, not a target.
 
 Truth is fixed by construction, not by any algorithm's output: it is the
 ``pair`` flag written with each case. No rule in this module reads
@@ -375,6 +381,65 @@ CASES: tuple[dict[str, Any], ...] = (
         "a": ("Barrow Fen", "steamer", 1895, 900),
         "b": ("Barow Fen", "barque", 1904, 260),
         "pair": False,
+    },
+    # --- numeral -------------------------------------------------------
+    {
+        "case_id": "C41",
+        "family": "numeral",
+        "note": "digits in one register, words in the other",
+        "a": ("Alert 47", "steamer", 1902, 780),
+        "b": ("Alert Forty Seven", "steamer", 1902, 780),
+        "pair": True,
+    },
+    {
+        "case_id": "C42",
+        "family": "numeral",
+        "note": "roman numeral in one register, word in the other",
+        "a": ("Queenscliff IX", "ketch", 1889, 58),
+        "b": ("Queenscliff Nine", "ketch", 1889, 58),
+        "pair": True,
+    },
+    {
+        "case_id": "C43",
+        "family": "numeral",
+        "note": "digits in one register, word in the other",
+        "a": ("Swan 12", "barque", 1875, 210),
+        "b": ("Swan Twelve", "barque", 1875, 210),
+        "pair": True,
+    },
+    # --- split ---------------------------------------------------------
+    {
+        "case_id": "C44",
+        "family": "split",
+        "note": "one word in one register, two in the other",
+        "a": ("Goldfields", "steamer", 1897, 1100),
+        "b": ("Gold Fields", "steamer", 1897, 1100),
+        "pair": True,
+    },
+    {
+        "case_id": "C45",
+        "family": "split",
+        "note": "one word in one register, two in the other",
+        "a": ("Saltwater", "schooner", 1871, 96),
+        "b": ("Salt Water", "schooner", 1871, 96),
+        "pair": True,
+    },
+    # --- translation ---------------------------------------------------
+    {
+        "case_id": "C46",
+        "family": "translation",
+        "note": "German name in the state register, English name in AUCHD",
+        "a": ("Silver Falcon", "barque", 1893, 340),
+        "b": ("Silberfalke", "barque", 1893, 340),
+        "pair": True,
+    },
+    {
+        "case_id": "C47",
+        "family": "translation",
+        "note": "German name in the state register, English name in AUCHD",
+        "a": ("Queensland Star", "steamer", 1901, 920),
+        "b": ("Stern von Queensland", "steamer", 1901, 920),
+        "pair": True,
     },
 )
 

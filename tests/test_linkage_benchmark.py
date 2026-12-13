@@ -83,12 +83,15 @@ class CorpusTests(unittest.TestCase):
                 "lure-qualifier",
                 "lure-unrelated",
                 "lure-compound",
+                "numeral",
+                "split",
+                "translation",
             },
         )
         self.assertEqual(len(families - truth_families), 5)  # the lure families
 
     def test_positive_and_lure_counts_are_as_documented(self):
-        self.assertEqual(len(corpus.truth()), 28)
+        self.assertEqual(len(corpus.truth()), 35)
         self.assertEqual(len(corpus.negative_pairs()), 12)
 
     def test_control_pair_is_a_true_pair(self):
@@ -125,7 +128,7 @@ class ScorerTests(unittest.TestCase):
         second = self.scorer.build_report()
         self.assertEqual(first, second)
         self.assertTrue(first["control_ok"])
-        self.assertEqual(first["scores"]["truth"], 28)
+        self.assertEqual(first["scores"]["truth"], 35)
 
     def test_report_records_false_pairs_by_design(self):
         report = self.scorer.build_report()
