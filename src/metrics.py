@@ -388,8 +388,14 @@ def _ledger_metrics(
         "ledger_hours": round(span / 3600.0, 3),
         "iterations_with_progress": progress_events,
         "sources_verified": verified_rows,
+        # A rate needs at least one budget unit of span to mean anything:
+        # a one-second factory run would otherwise report tens of thousands
+        # of sources per budget. Shorter spans report None (absent
+        # measurement), per this module's honesty convention.
         "sources_verified_per_budget": (
-            round(verified_rows / (span / BUDGET_SECONDS), 3) if span > 0 else None
+            round(verified_rows / (span / BUDGET_SECONDS), 3)
+            if span >= BUDGET_SECONDS
+            else None
         ),
         "verifier_checks": verifier_checks,
         "verifier_reject_rate": (

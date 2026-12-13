@@ -148,6 +148,28 @@ class LedgerMetricTests(unittest.TestCase):
         self.assertEqual(metrics["ledger_events"], 1)
         self.assertIsNone(metrics["sources_verified_per_budget"])
 
+    def test_sub_budget_span_reports_no_rate(self):
+        # A one-minute ledger span is real events but not a measurable
+        # per-budget rate; the factory queue finishes in seconds.
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            case_dir = write_case(base, "case-a")
+            write_ledger(
+                case_dir,
+                [
+                    {"ts": "2026-12-13T10:00:00+00:00", "iteration": 1},
+                    {"ts": "2026-12-13T10:01:00+00:00", "iteration": 2},
+                ],
+            )
+            metrics = compute_metrics(
+                cases_dir=base,
+                connectors_dir=base,
+                benchmark_manifest=None,
+                benchmark_cases_dir=None,
+            )
+        self.assertEqual(metrics["ledger_events"], 2)
+        self.assertIsNone(metrics["sources_verified_per_budget"])
+
     def test_verifier_reject_rate_counts_both_ledger_shapes(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
