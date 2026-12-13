@@ -221,6 +221,39 @@ the loop mostly proves the case is already as far as code can take it. It
 pays off only when solver stages can make progress across iterations
 (future agent roles). No LLM stage exists in v1.
 
+### Web ingestion
+
+`src.connectors.web_fetch` is the harness's own web lane for register,
+newspaper and government pages that are plain HTML or text:
+
+```
+python -m src.connectors.web_fetch <url> [--out excerpt.txt] \
+    [--refresh] [--cache-dir DIR]
+```
+
+It fetches with the standard library, caches the raw body under
+`cache/web` (gitignored), extracts readable text and can write the excerpt
+file that the normal source row and quote check consume
+(`ingest_to_excerpt` does the same in code and returns the excerpt hash).
+Choose the lane by source: `trove_client` for Trove metadata (it owns the
+API key, rate limit and 30-day NLA cache), `web_fetch` for ordinary public
+pages, and a manual import for anything behind a login or paywall.
+
+Limits: only http(s) URLs without embedded credentials; literal private,
+loopback, link-local, reserved or multicast IP hosts and
+`localhost`/`*.local` are refused, and every redirect target is checked
+again (SSRF guard; DNS rebinding between check and connection is out of
+scope in v1). Responses are capped at 2 MB, retried on 429/5xx/transport
+errors only, and cached without expiry (`--refresh` re-fetches; unlike
+Trove there is no NLA 30-day rule).
+
+JavaScript-rendered or aggressively blocked pages need a real browser.
+The `agent-browser` skill (vercel-labs) is an OPTIONAL external renderer on
+the operator's machine (`npm i -g agent-browser` plus Chrome), never a
+harness dependency: v1 never shells out to it. Save the rendered page
+text, place it as the excerpt file, and continue with the normal source
+row and quote check.
+
 ## What v1 does not do
 
 - No Archivist, Mapper, Physicist, Sceptic or Verifier agents. Those prompts

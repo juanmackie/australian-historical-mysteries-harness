@@ -1,7 +1,8 @@
 """Connectors to external archives and data providers.
 
-Every connector is either a manual-import tool, a clearly marked stub,
-or (``trove_client``) a live API client that stays inert until a
-``TROVE_API_KEY`` is configured. No connector invents archival results
-or API responses.
+Every connector is a manual-import tool, a clearly marked stub, a live
+API client (``trove_client``, inert until ``TROVE_API_KEY`` is set), or
+``web_fetch``, the guarded stdlib web-page fetcher with a local cache and
+HTML-to-text extraction. No connector invents archival results or API
+responses.
 """
