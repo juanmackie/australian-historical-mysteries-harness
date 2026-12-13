@@ -44,7 +44,8 @@ def write_sources(case_dir, rows):
         path = case_dir / row["url_or_reference"]
         path.parent.mkdir(parents=True, exist_ok=True)
         text = row["verbatim_quote"] + "\n"
-        path.write_text(text, encoding="utf-8")
+        # LF on every platform: the hash below is taken over these bytes.
+        path.write_text(text, encoding="utf-8", newline="\n")
         row["file_hash_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     with (case_dir / "sources.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=SOURCE_HEADER)

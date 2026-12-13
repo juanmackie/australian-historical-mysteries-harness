@@ -31,4 +31,19 @@ RUNNERS = {
     "event-reconstruction": _run_event_reconstruction,
 }
 
-__all__ = ["RUNNERS"]
+#: Ranked output file per case type, relative to the case directory. The L3
+#: maturity rule (``src.maturity``) and the wizard's next-step advice
+#: (``src.wizard``) both read this map, so a new plugin adds its entry here.
+RANKED_OUTPUT_BY_TYPE = {
+    "wreck-matching": "results/ranked.csv",
+    "drift-reconstruction": "results/sightings_ranked.csv",
+    "aviation-loss": "results/ranked.csv",
+    "identity-resolution": "results/identity_ranked.csv",
+    "dating-provenance": "results/dating_ranked.csv",
+    "overland-expedition": "results/ranked.csv",
+    "event-reconstruction": "results/events_ranked.csv",
+}
+#: Ranked files accepted when a case declares no known type (legacy cases).
+RANKED_OUTPUT_LEGACY = ("results/ranked.csv", "results/sightings_ranked.csv")
+
+__all__ = ["RUNNERS", "RANKED_OUTPUT_BY_TYPE", "RANKED_OUTPUT_LEGACY"]

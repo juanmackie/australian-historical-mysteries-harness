@@ -1,0 +1,112 @@
+{
+  "case_id": "009-mahogany-ship",
+  "synthetic": false,
+  "label": "",
+  "method": "temporal constraint intersection: claimed interval narrowed by terminus post quem / terminus ante quem rows; an empty intersection is infeasible",
+  "items": [
+    {
+      "item_id": "ART-AMPHORA",
+      "label": "Amphora found in the dunes near Levys Point in 1943",
+      "earliest_year": 1800,
+      "latest_year": 1943,
+      "width_years": 144,
+      "feasible": true,
+      "applied_constraints": [
+        {
+          "kind": "terminus_post_quem",
+          "year": 1800,
+          "source_ids": "SRC-MS05",
+          "note": "Type commonly made in North Africa during the 19th century; thermoluminescence dated to the mid-19th century",
+          "interval_after": [
+            1800,
+            1943
+          ]
+        }
+      ]
+    },
+    {
+      "item_id": "ART-DEVOT-COMPASS",
+      "label": "Keg and Devot of Havre boat compass recorded with the 1841 beach wreckage",
+      "earliest_year": 1522,
+      "latest_year": 1841,
+      "width_years": 320,
+      "feasible": true,
+      "applied_constraints": [
+        {
+          "kind": "terminus_ante_quem",
+          "year": 1841,
+          "source_ids": "SRC-TY41",
+          "note": "Tyers recorded the wreckage in 1841",
+          "interval_after": [
+            1522,
+            1841
+          ]
+        }
+      ]
+    },
+    {
+      "item_id": "ART-ALLEGED-TIMBERS",
+      "label": "Three pieces of timber said to come from the wreck (Eucalyptus sp.; Syzygium sp.; Syncarpia sp.)",
+      "earliest_year": 1522,
+      "latest_year": 1980,
+      "width_years": 459,
+      "feasible": true,
+      "applied_constraints": []
+    },
+    {
+      "item_id": "ART-WHITE-OAK",
+      "label": "White oak slab excavated from the dunes near Sandfly Rise in 2000",
+      "earliest_year": 1522,
+      "latest_year": 2000,
+      "width_years": 479,
+      "feasible": true,
+      "applied_constraints": [
+        {
+          "kind": "terminus_ante_quem",
+          "year": 2000,
+          "source_ids": "SRC-MS06",
+          "note": "Slab excavated from the dunes in 2000",
+          "interval_after": [
+            1522,
+            2000
+          ]
+        }
+      ]
+    },
+    {
+      "item_id": "DOC-DONNELLY-1901",
+      "label": "Donnelly's 1901 account of the 1836 incident (The Hopkins River Revisited)",
+      "earliest_year": 1901,
+      "latest_year": 1843,
+      "width_years": 0,
+      "feasible": false,
+      "applied_constraints": [
+        {
+          "kind": "terminus_post_quem",
+          "year": 1901,
+          "source_ids": "SRC-JF02",
+          "note": "Account published in 1901",
+          "interval_after": [
+            1901,
+            1901
+          ]
+        },
+        {
+          "kind": "terminus_ante_quem",
+          "year": 1843,
+          "source_ids": "SRC-JF01",
+          "note": "Fawcett: Donnelly did not arrive at Port Fairy until 1843",
+          "interval_after": [
+            1901,
+            1843
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "items": 5,
+    "feasible": 4,
+    "infeasible": 1
+  }
+}

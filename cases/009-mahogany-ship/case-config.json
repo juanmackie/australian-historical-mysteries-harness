@@ -1,0 +1,16 @@
+{
+  "case_id": "009-mahogany-ship",
+  "type": "dating-provenance",
+  "synthetic": false,
+  "runner_title": "Case 009 Mahogany Ship",
+  "public_precision": {
+    "model_decimals": 2,
+    "candidate_decimals": 2
+  },
+  "items_csv": "inputs/items.csv",
+  "constraints_csv": "inputs/constraints.csv",
+  "default_range": {
+    "earliest_year": 1522,
+    "latest_year": 2000
+  }
+}

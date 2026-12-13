@@ -21,6 +21,23 @@ apply to any region.
 | 006 | Synthetic dating and provenance | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
 | 007 | Synthetic overland expedition | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
 | 008 | Synthetic event reconstruction | Pipeline-proven (synthetic) | **SYNTHETIC - NOT A REAL CLAIM** |
+| 009 | The Mahogany Ship (Warrnambool, Victoria) | Contested (L4); no site, no identification | Open question; the run dates the finds and refutes one account, it does not name a vessel |
+
+## Case 009 · The Mahogany Ship
+
+The first real case at L4. The question is split on purpose: the runner dates the
+five items that make up the record, and the prose weighs the eight candidate
+identities. The dated result is unglamorous and useful — no recovered
+find can be dated from the cited records, no interval requires a pre-settlement
+origin, and one witness account (Donnelly, 1901) is inconsistent with its own
+timeline. The identity the evidence does not exclude is a vessel built ashore by
+escaped convicts after they took the schooner *Unity* in 1813, which predicts a
+standingway under the dunes and remains untested.
+
+Two of the case's fifteen rows reach it through one encyclopaedia paragraph; they
+are the oldest claims in the record and the weakest sourced. Retrieving the 1847
+newspaper column and the 1841 Tyers journal entry is the next step. See
+`cases/009-mahogany-ship/README.md` and its sceptic report.
 
 ## Pilot direction assessment
 

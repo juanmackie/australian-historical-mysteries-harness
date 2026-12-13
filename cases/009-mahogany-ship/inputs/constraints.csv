@@ -1,0 +1,6 @@
+item_id,kind,year,source_ids,note
+ART-AMPHORA,terminus_post_quem,1800,SRC-MS05,Type commonly made in North Africa during the 19th century; thermoluminescence dated to the mid-19th century
+ART-WHITE-OAK,terminus_ante_quem,2000,SRC-MS06,Slab excavated from the dunes in 2000
+ART-DEVOT-COMPASS,terminus_ante_quem,1841,SRC-TY41,Tyers recorded the wreckage in 1841
+DOC-DONNELLY-1901,terminus_post_quem,1901,SRC-JF02,Account published in 1901
+DOC-DONNELLY-1901,terminus_ante_quem,1843,SRC-JF01,Fawcett: Donnelly did not arrive at Port Fairy until 1843

@@ -115,17 +115,22 @@ class BinaryResolutionTests(unittest.TestCase):
 
     @mock.patch.object(rscr, "_vendored_binary", return_value=None)
     def test_path_fallback_prefers_rustscrapling_then_rscr(self, _vendored_none):
+        # find_binary returns an absolute path, so the expected value is resolved
+        # too: on Windows a bare /usr/bin literal differs from its absolute form.
         def fake_which(name):
             return "/usr/bin/rustscrapling" if name == "rustscrapling" else None
 
         with mock.patch.object(rscr.shutil, "which", side_effect=fake_which):
-            self.assertEqual(find_binary(env={}), Path("/usr/bin/rustscrapling"))
+            self.assertEqual(
+                find_binary(env={}),
+                Path(fake_which("rustscrapling")).resolve(),
+            )
 
         def fake_which_rscr(name):
             return "/usr/bin/rscr" if name == "rscr" else None
 
         with mock.patch.object(rscr.shutil, "which", side_effect=fake_which_rscr):
-            self.assertEqual(find_binary(env={}), Path("/usr/bin/rscr"))
+            self.assertEqual(find_binary(env={}), Path(fake_which_rscr("rscr")).resolve())
 
 
 class ConfigTests(unittest.TestCase):
@@ -459,16 +464,18 @@ class SubprocessRunnerTests(unittest.TestCase):
             self.assertNotIn(dropped, child)
         self.assertEqual(child["PATH"], "/usr/bin")
         self.assertEqual(child[rscr.PUBLIC_ONLY_ENV_VAR], "1")
+        # Compare through Path so the separator matches the platform.
+        state = Path("/state")
         self.assertEqual(
-            child["RUSTSCRAPLING_DAEMON_STATE_FILE"], "/state/daemon-state.json"
+            child["RUSTSCRAPLING_DAEMON_STATE_FILE"], str(state / "daemon-state.json")
         )
         self.assertFalse(Path(child["RUSTSCRAPLING_DAEMON_STATE_FILE"]).exists())
-        self.assertEqual(child["RUSTSCRAPLING_AUTH_DIR"], "/state/auth")
-        self.assertEqual(child["HOME"], "/state/home")
+        self.assertEqual(child["RUSTSCRAPLING_AUTH_DIR"], str(state / "auth"))
+        self.assertEqual(child["HOME"], str(state / "home"))
         # Windows temp/profile isolation (programs use TEMP/TMP/USERPROFILE).
-        self.assertEqual(child["TEMP"], "/state/tmp")
-        self.assertEqual(child["TMP"], "/state/tmp")
-        self.assertEqual(child["USERPROFILE"], "/state/home")
+        self.assertEqual(child["TEMP"], str(state / "tmp"))
+        self.assertEqual(child["TMP"], str(state / "tmp"))
+        self.assertEqual(child["USERPROFILE"], str(state / "home"))
 
     def test_streamed_stdout_over_cap_is_refused(self):
         with self.assertRaises(RustScraplingError) as caught:

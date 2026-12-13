@@ -1,0 +1,6 @@
+rank,item_id,label,earliest_year,latest_year,width_years,feasible,contradictions,source_ids
+1,ART-AMPHORA,Amphora found in the dunes near Levys Point in 1943,1800,1943,144,true,,SRC-MS05
+2,ART-DEVOT-COMPASS,Keg and Devot of Havre boat compass recorded with the 1841 beach wreckage,1522,1841,320,true,,SRC-TY41
+3,ART-ALLEGED-TIMBERS,Three pieces of timber said to come from the wreck (Eucalyptus sp.; Syzygium sp.; Syncarpia sp.),1522,1980,459,true,,SRC-MS04
+4,ART-WHITE-OAK,White oak slab excavated from the dunes near Sandfly Rise in 2000,1522,2000,479,true,,SRC-MS06
+5,DOC-DONNELLY-1901,Donnelly's 1901 account of the 1836 incident (The Hopkins River Revisited),1901,1843,0,false,terminus_ante_quem 1843 [SRC-JF01],SRC-JF02

@@ -161,7 +161,9 @@ class VerifyCaseQuotesTests(unittest.TestCase):
         case = Path(tmp) / "999-test-case"
         (case / "evidence").mkdir(parents=True, exist_ok=True)
         excerpt = case / "evidence" / "note.txt"
-        excerpt.write_text(excerpt_text, encoding="utf-8")
+        # The excerpt contract is LF on every platform: the recorded hash is taken
+        # over these bytes, so a text-mode write must not translate newlines.
+        excerpt.write_text(excerpt_text, encoding="utf-8", newline="\n")
         with (case / "sources.csv").open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=SOURCE_FIELDS)
             writer.writeheader()

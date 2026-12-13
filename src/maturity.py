@@ -52,6 +52,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.quote_verifier import verify_case_quotes
+from src.types import RANKED_OUTPUT_BY_TYPE
 
 LEVEL_NAMES = (
     "Queued",       # L0
@@ -207,15 +208,7 @@ def _level_reasons(
             config_ok = False
     if not config_ok:
         reasons[3].append("L3 Modelled: case-config.json missing or does not parse")
-    expected_ranked = {
-        "drift-reconstruction": "results/sightings_ranked.csv",
-        "wreck-matching": "results/ranked.csv",
-        "aviation-loss": "results/ranked.csv",
-        "identity-resolution": "results/identity_ranked.csv",
-        "dating-provenance": "results/dating_ranked.csv",
-        "overland-expedition": "results/ranked.csv",
-        "event-reconstruction": "results/events_ranked.csv",
-    }.get((config_data or {}).get("type"))
+    expected_ranked = RANKED_OUTPUT_BY_TYPE.get((config_data or {}).get("type"))
     if expected_ranked is not None:
         if len(_data_rows(case_dir / expected_ranked)) < 1:
             reasons[3].append(

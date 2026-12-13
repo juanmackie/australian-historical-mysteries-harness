@@ -51,7 +51,8 @@ def write_sources(case_dir, rows):
         excerpt = case_dir / row["url_or_reference"]
         excerpt.parent.mkdir(parents=True, exist_ok=True)
         text = row["verbatim_quote"] + "\n"
-        excerpt.write_text(text, encoding="utf-8")
+        # LF on every platform: the hash below is taken over these bytes.
+        excerpt.write_text(text, encoding="utf-8", newline="\n")
         row["file_hash_sha256"] = hashlib.sha256(
             text.encode("utf-8")
         ).hexdigest()

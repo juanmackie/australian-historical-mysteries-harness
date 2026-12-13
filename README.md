@@ -377,6 +377,9 @@ code or prose was copied. See `references/upstream-audit.md` and
 - Case 000 proves the pipeline, not a historical method.
 - Case 001 is a template. The recommended first pilot is direction A in
   `CASEBOOK.md`: bounded wreck matching in Bass Strait or coastal NSW.
+- Case 009 (The Mahogany Ship) is the first real case at L4 Contested. It dates the
+  finds and accounts that make up the record, excludes four candidate identities on
+  date or material grounds, and names no site. See `cases/009-mahogany-ship/README.md`.
 - Real work needs Trove access, register exports, a sourced historical
   declination, and heritage review before anything is published.
 - The drift model is a placeholder for a validated coastal model.

@@ -154,6 +154,31 @@ class NextStepsTests(unittest.TestCase):
         steps = next_steps(ROOT / "cases" / "000-synthetic-test-case")
         self.assertEqual(steps, ["Verify: python methodology/verify.py"])
 
+    def test_ranked_step_names_the_type_own_output(self):
+        # A dating-provenance case writes results/dating_ranked.csv, not
+        # results/ranked.csv, so the advice must follow the declared type.
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "009-dating-case"
+            (case_dir / "inputs").mkdir(parents=True)
+            (case_dir / "verification").mkdir()
+            (case_dir / "claim.md").write_text("# Claim\n\nQuestion.\n", encoding="utf-8")
+            (case_dir / "sources.csv").write_text("source_id\nSRC-1\n", encoding="utf-8")
+            (case_dir / "candidates.csv").write_text("candidate_id\nCND-1\n", encoding="utf-8")
+            (case_dir / "case-config.json").write_text(
+                '{"type": "dating-provenance"}', encoding="utf-8"
+            )
+            self.assertTrue(
+                any("dating_ranked.csv" in step for step in next_steps(case_dir))
+            )
+            (case_dir / "results").mkdir()
+            (case_dir / "results" / "dating_ranked.csv").write_text(
+                "rank,item_id\n1,ITEM-1\n", encoding="utf-8"
+            )
+            (case_dir / "verification" / "sceptic-report.md").write_text(
+                "finding", encoding="utf-8"
+            )
+            self.assertEqual(next_steps(case_dir), ["Verify: python methodology/verify.py"])
+
     def test_resolve_case_rejects_traversal(self):
         for name in ("../README.md", "..", "", ".git"):
             with self.subTest(name=name):

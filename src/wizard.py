@@ -33,6 +33,7 @@ from typing import Callable
 
 from src.connectors.shipwreck_register_import import CANDIDATE_FIELDS
 from src.source_table import SOURCE_FIELDS
+from src.types import RANKED_OUTPUT_BY_TYPE, RANKED_OUTPUT_LEGACY
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = ROOT / "cases"
@@ -389,6 +390,19 @@ def _consultation_required(claim_text: str) -> bool:
     )
 
 
+def _expected_ranked_path(case_dir: Path) -> str:
+    """Ranked output a case of this type should produce (see ``src.types``)."""
+    return RANKED_OUTPUT_BY_TYPE.get(_case_type(case_dir) or "", RANKED_OUTPUT_LEGACY[0])
+
+
+def _expected_ranked_exists(case_dir: Path) -> bool:
+    """True when this case already has its own ranked output."""
+    declared = RANKED_OUTPUT_BY_TYPE.get(_case_type(case_dir) or "")
+    if declared:
+        return (case_dir / declared).is_file()
+    return any((case_dir / name).is_file() for name in RANKED_OUTPUT_LEGACY)
+
+
 def next_steps(case_dir: Path) -> list[str]:
     """Read a case and return the next concrete actions."""
     case_dir = Path(case_dir)
@@ -416,8 +430,8 @@ def next_steps(case_dir: Path) -> list[str]:
             "Add case-config.json with a type (e.g. wreck-matching) "
             "when inputs are machine-readable."
         )
-    if not (case_dir / "results" / "ranked.csv").is_file():
-        steps.append("Run the case to produce results/ranked.csv.")
+    if not _expected_ranked_exists(case_dir):
+        steps.append(f"Run the case to produce {_expected_ranked_path(case_dir)}.")
     if not (case_dir / "verification" / "sceptic-report.md").is_file():
         steps.append("Run the Sceptic pass on the leading candidate (prompts/04-sceptic.md).")
     steps.append("Verify: python methodology/verify.py")

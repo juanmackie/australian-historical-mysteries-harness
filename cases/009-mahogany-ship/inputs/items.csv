@@ -1,0 +1,6 @@
+item_id,label,claimed_earliest_year,claimed_latest_year,source_ids,notes
+ART-ALLEGED-TIMBERS,Three pieces of timber said to come from the wreck (Eucalyptus sp.; Syzygium sp.; Syncarpia sp.),1522,1980,SRC-MS04,Lower bound is the earliest wreck origin in the literature; upper bound is the year the pieces were identified. The provenance of every piece is uncertain.
+ART-WHITE-OAK,White oak slab excavated from the dunes near Sandfly Rise in 2000,1522,2000,SRC-MS06,Shape and state show it was never part of a ship. A Falls of Halladale (1908) source is likely but is not encoded as a bound.
+ART-AMPHORA,Amphora found in the dunes near Levys Point in 1943,1522,1943,SRC-MS05,Reported as a 19th-century North African type and thermoluminescence dated to the mid-19th century.
+ART-DEVOT-COMPASS,Keg and Devot of Havre boat compass recorded with the 1841 beach wreckage,1522,1841,SRC-TY41,Recorded by Tyers in 1841; French manufacture; the wording reaches this case through a tertiary quotation.
+DOC-DONNELLY-1901,Donnelly's 1901 account of the 1836 incident (The Hopkins River Revisited),1836,1901,SRC-JF02,Claims participation in 1836; his own 1881 statement puts him with the whaling party from 1842.

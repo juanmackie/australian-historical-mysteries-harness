@@ -1,0 +1,14 @@
+# Byte-stable evidence excerpts.
+#
+# Every sources.csv row records a SHA-256 of its local excerpt, and the quote
+# verifier recomputes it. A checkout that rewrites CRLF changes those bytes and
+# invalidates every hash on that platform, so evidence files are stored and
+# checked out byte-exactly (`-text` disables all conversion, including
+# core.autocrlf). Re-generate the hashes if these rules ever change.
+cases/*/evidence/* -text
+benchmark/cases/*/evidence/* -text
+
+# Generated result CSVs are written with CRLF by the stdlib csv module on every
+# platform. Store them byte-exactly so the re-run comparison in
+# methodology/verify.py matches on Linux and Windows alike.
+cases/*/results/*.csv -text
