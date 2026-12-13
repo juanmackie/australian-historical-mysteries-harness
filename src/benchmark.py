@@ -286,6 +286,24 @@ def leak_check(case_dir: str | Path, cutoff_date: str | None) -> dict:
     }
 
 
+def circularity_check(label_ids: list[str], observation_ids: list[str]) -> dict:
+    """True when a label row is also the observation row.
+
+    A measurement compares a model's answer with a label. If the label and
+    the observation are the same row, the comparison proves only that the
+    row agrees with itself. That is decidable, so it is checked; a deeper
+    derivation (a label point projected from a *different* row's statement)
+    is reported in ``label.basis`` for a reader, not decided here.
+    """
+    overlap = sorted(set(label_ids) & set(observation_ids))
+    return {
+        "label_source_ids": sorted(label_ids),
+        "observation_source_ids": sorted(observation_ids),
+        "overlap": overlap,
+        "independent": not overlap,
+    }
+
+
 def _case_model_input(case_dir: Path) -> dict | None:
     path = case_dir / "model-input.json"
     if not path.is_file():
@@ -386,6 +404,9 @@ def _label_block_report(entry: dict, case_dir: Path) -> dict:
         problems.append("manifest entry has no label block")
     report["problems"] = problems
     report["ok"] = not problems
+    report["basis"] = (
+        str(label.get("basis")) if isinstance(label, dict) and label.get("basis") else None
+    )
     return report
 
 
@@ -733,10 +754,20 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         elif model_input.get("source_id"):
             observation_ids = [str(model_input["source_id"]).strip()]
     observation = label_provenance(case_dir, observation_ids, cutoff_date)
+    label_block_entry = entry.get("label")
+    label_basis = (
+        str(label_block_entry.get("basis"))
+        if isinstance(label_block_entry, dict) and label_block_entry.get("basis")
+        else None
+    )
+    circularity = circularity_check(
+        label_source_ids(entry, case_dir), observation_ids
+    )
     leak_clean = (
         leak["verdict"] == LEAK_PASS
         and provenance["clean"]
         and observation["clean"]
+        and circularity["independent"]
     )
     leak_block = {
         "verdict": leak["verdict"],
@@ -744,6 +775,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         "excluded_rows": leak["excluded_rows"],
         "label_provenance": provenance["rows"],
         "observation_provenance": observation["rows"],
+        "circularity": circularity,
         "clean": leak_clean,
         "reasons": leak["reasons"]
         + [
@@ -755,12 +787,17 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
             f"observation row {item['source_id']} is {item['status']}"
             for item in observation["rows"]
             if item["status"] != "ok"
+        ]
+        + [
+            f"label row {source_id} is also an observation row"
+            for source_id in circularity["overlap"]
         ],
     }
     if model_input is None:
         return {
             "case_id": case_id,
             "measured": False,
+            "label_basis": label_basis,
             "leak": leak_block,
             "covered": None,
             "miss_km": None,
@@ -803,6 +840,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         return {
             "case_id": case_id,
             "measured": True,
+            "label_basis": label_basis,
             "leak": leak_block,
             "leak_clean": leak_clean,
             "covered": covered,
@@ -850,6 +888,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
     return {
         "case_id": case_id,
         "measured": True,
+        "label_basis": label_basis,
         "leak": leak_block,
         "leak_clean": leak_clean,
         "covered": covered,
@@ -908,6 +947,14 @@ def build_measurement_report(
         "validated": {
             "measured": len(validated),
             "covered": sum(1 for entry in validated if entry["covered"] is True),
+            # How many of those compare a model against a label projected
+            # from another row's statement: a consistency check, not an
+            # accuracy score against an independent wreck position.
+            "consistency_only": sum(
+                1
+                for entry in validated
+                if (entry.get("label_basis") or "consistency") == "consistency"
+            ),
         },
     }
 
@@ -972,6 +1019,10 @@ def build_review(manifest_path: str | Path, cases_dir: str | Path) -> dict:
                     "reason": reason,
                     "leak_clean": measured.get("leak_clean"),
                 },
+                "label_basis": measured.get("label_basis"),
+                "independent": (measured.get("leak") or {})
+                .get("circularity", {})
+                .get("independent"),
             }
         )
     states = [entry["freeze"]["state"] for entry in entries]
@@ -1031,6 +1082,12 @@ def render_review(report: dict) -> str:
         lines.append(f"- label locality: {entry.get('locality_text') or '(none)'}")
         if entry.get("identifier_kind"):
             lines.append(f"- identifier kind: {entry['identifier_kind']}")
+        if entry.get("label_basis"):
+            lines.append(f"- label basis: `{entry['label_basis']}`")
+        if entry.get("independent") is not None:
+            lines.append(
+                f"- label and observation rows independent: {entry['independent']}"
+            )
         lines.append(
             f"- measurement: `{entry['measurement']['status']}`"
             + (

@@ -41,6 +41,28 @@ Fields:
   fetch/search/download function. ``trove_client.TroveClient.search``
   is a method, not a top-level function, so the live-capable client
   is not counted either (it stays inert without ``TROVE_API_KEY``).
+- ``ledger_cases`` / ``ledger_events``: case directories carrying
+  ``agent/ledger.jsonl`` and the events read from them.
+- ``ledger_hours``: wall span of those events, from the first to the last
+  ``ts``. A run too short to span a second reports 0.0.
+- ``sources_verified``: source rows whose quote verifies against its
+  excerpt, counted only for cases that carry a ledger.
+- ``sources_verified_per_budget``: verified rows divided by the ledger span
+  in 30-minute budgets (``BUDGET_SECONDS``). ``None`` when no ledger exists
+  or the span is zero: an absent measurement is reported as absent, never
+  as a flattering rate.
+- ``iterations_with_progress``: ledger events whose ``progress`` is true.
+- ``verifier_checks`` / ``verifier_reject_rate``: verification-stage
+  outcomes recorded in the ledgers (both the solve-loop ``stages`` shape
+  and the orchestrator ``stage``/``result`` shape) and the share that
+  failed. This is the slop meter: a rising rate means agent output is
+  being rejected more often.
+- ``benchmark_cases`` / ``benchmark_freeze_ready`` / ``benchmark_frozen`` /
+  ``benchmark_not_freezable`` / ``benchmark_leak_clean``: the
+  :mod:`src.benchmark` summary. ``frozen`` counts human-signed labels only;
+  a script can raise the ready count and never the signed count. All are
+  ``None`` when no benchmark manifest is readable, so an absent benchmark
+  cannot read as zero.
 - ``run_case_loc_total``: total lines in ``cases/*/run_case.py``.
 - ``loc_cases_runnable``: number of cases containing a ``run_case.py``.
 - ``loc_per_case``: ``run_case_loc_total / loc_cases_runnable`` (0 if

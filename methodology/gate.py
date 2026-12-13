@@ -112,6 +112,11 @@ def gate_leak(report: dict, measurement: dict) -> list[str]:
         raise GateFailure("summary.leak_clean disagrees with the per-case verdicts")
     if measurement["coverage"]["measured"] < measurement["validated"]["measured"]:
         raise GateFailure("validated exceeds the measured count")
+    if (
+        measurement["validated"]["consistency_only"]
+        > measurement["validated"]["measured"]
+    ):
+        raise GateFailure("consistency_only exceeds the validated count")
     notes.append(
         f"leak: {leak_clean} clean cases; validated "
         f"{measurement['validated']['measured']} measured, "

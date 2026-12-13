@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT))
 
 from src.benchmark import (  # noqa: E402
     FREEZE_BLOCKED,
+    build_measurement_report,
+    circularity_check,
     FREEZE_READY,
     FREEZE_SIGNED,
     LEAK_FAIL,
@@ -242,6 +244,38 @@ class RealBenchmarkStateTests(unittest.TestCase):
     def test_no_entry_is_signed_by_the_harness(self):
         for entry in self.report["entries"]:
             self.assertFalse(entry["freeze"]["signed"], entry["case_id"])
+
+
+class CircularityTests(unittest.TestCase):
+    def test_distinct_rows_are_independent(self):
+        report = circularity_check(["SRC-LABEL"], ["SRC-OBS"])
+        self.assertTrue(report["independent"])
+        self.assertEqual(report["overlap"], [])
+
+    def test_a_shared_row_is_circular(self):
+        report = circularity_check(["SRC-A", "SRC-B"], ["SRC-B"])
+        self.assertFalse(report["independent"])
+        self.assertEqual(report["overlap"], ["SRC-B"])
+
+    def test_southern_cloud_is_flagged_circular(self):
+        # Its label locality and its route evidence are the same row.
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entry = {item["case_id"]: item for item in report["entries"]}[
+            "1931-southern-cloud"
+        ]
+        self.assertFalse(entry["leak"]["circularity"]["independent"])
+        self.assertFalse(entry["leak_clean"])
+
+    def test_iron_crown_is_independent_and_consistency_based(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entry = {item["case_id"]: item for item in report["entries"]}[
+            "1942-ss-iron-crown"
+        ]
+        self.assertTrue(entry["leak"]["circularity"]["independent"])
+        self.assertEqual(entry["label_basis"], "consistency")
+        self.assertEqual(report["validated"]["measured"], 1)
+        self.assertEqual(report["validated"]["consistency_only"], 1)
+        self.assertEqual(report["validated"]["covered"], 0)
 
 
 class FreezeAssessmentTests(unittest.TestCase):

@@ -385,9 +385,17 @@ when it has no parseable date. The label is checked the same way through
 `benchmark/freeze-review.md` is the generated review packet. Today: **1 case is
 ready for a human signature (Iron Crown), 6 are not freezable** because their
 label locality rests on modern pages, and 0 are signed. Only Iron Crown's
-measurement is leak-clean, and it misses its label by 103.54 km against a
-40.69 km radius plus a 30 km tolerance. The old "2 of 3 covered" figure was
-indicative: two of those three labels came from post-cutoff pages.
+measurement is leak-clean: it misses its label by 103.54 km against a 40.69 km
+radius plus a 30 km tolerance, inside an uncertainty of 70.69 km. The old "2 of
+3 covered" figure was indicative: two of those three labels came from
+post-cutoff pages, and the Southern Cloud label is also its own observation row,
+which the scorer now reports as circular.
+
+That Iron Crown number is a **consistency check, not an accuracy score**: its
+label point is projected from the register locality in `SRC-IC02`, while the
+observation is the independent `SRC-IC01` statement. `--measure` reports
+`label.basis` per case and counts `validated.consistency_only`, so the
+distinction cannot be lost. `IMPOSSIBLE.md` records what stays blocked and why.
 
 Only a human signs a freeze, by setting `signoff.frozen_by` and
 `signoff.frozen_at` in `benchmark/manifest.json`. A script can raise the
