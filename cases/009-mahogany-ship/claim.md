@@ -38,6 +38,14 @@ column orders items by the width of the surviving interval, which is its documen
 meaning: the narrowest interval leaves the least search to do. A narrow interval is
 not stronger evidence, and rank is not a verdict.
 
+The one distance in the record has since been converted into a sector with the
+reported bearing-and-distance method, recorded in
+`methodology/mahogany-locus-control.md`: two statute miles from Warrnambool
+towards Belfast, using the modern coast direction as a stated stand-in with ±10°,
+puts the 1847 wreck about 1.7 km west of Levys Point with a 1.4 km radius. That is
+a stretch of coast, not a site, and it is not a fix. The geomagnetic step of that
+method does not apply: no account gives a compass bearing, and IGRF starts in 1900.
+
 ## Scope
 
 - **Area.** The dune belt and beach between Levys Point and Gorman's Road (formerly

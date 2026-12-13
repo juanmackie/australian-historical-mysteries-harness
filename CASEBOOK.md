@@ -43,6 +43,13 @@ The whole case reads as one self-contained page:
 `cases/009-mahogany-ship/results/case-report.html`, regenerated with
 `python -m src.case_report 009-mahogany-ship`.
 
+A companion control turns the one reported distance into a sector: two statute
+miles from Warrnambool toward Belfast puts the 1847 wreck about 1.7 km west of
+Levys Point, with a 1.4 km radius, in the stretch later work favours. The
+geomagnetic step of that method cannot run on this record: no account gives a
+compass bearing, and IGRF starts in 1900. See
+`methodology/mahogany-locus-control.md`.
+
 ## Pilot direction assessment
 
 Three directions were scored 1-5 on five axes. **All axes are scored so that 5

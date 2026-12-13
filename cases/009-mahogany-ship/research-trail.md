@@ -29,7 +29,7 @@
   Hill page on the Fawcett research now returns a 404; the archived copies that
   were reachable are listed above.
 
-## The locus question, which this case does not compute
+## The locus question, partly computed
 
 Three separate groups of accounts place the reported wreck(s) in three separate
 environments, and the compilation puts the three areas near Levys Point, towards
@@ -46,12 +46,31 @@ The record also carries three pieces of geometry:
 3. **An offset between two wrecks.** "an older wreck near Levy's Point and a more
    'modern' wreck about two miles further west" [S:SRC-MS02].
 
-Converting any of these into a search sector needs three things this case does not
-have: the position of each named landmark from a gazetteer, a dated magnetic
-declination for the period, and the primary wording of the transit. Turning
-"about two miles on the Belfast side" into a coordinate-bearing fix would be
-manufacturing a fix out of a phrase. That is why `src.run` is used only for the
-dating question.
+The bearing-and-distance method was applied to the one item with a distance, and
+the result is recorded in `methodology/mahogany-locus-control.md` (run
+`python methodology/mahogany_locus_control.py`):
+
+- Two statute miles from Warrnambool towards Belfast, using the modern coast
+direction as a stated stand-in for "the Belfast side" (±10°) and the reported
+distance (±0.5 mile), puts the 1847 wreck near -38.38, 142.44: roughly
+1.7 km west of Levys Point and 3.3 km from Dennington, with a 1.4 km radius.
+- The mile unit barely matters: the nautical reading moves the point 0.5 km west,
+inside the stated uncertainty.
+- The result is the Armstrong Bay stretch, which is the area later work favours,
+but it is a stretch of coast, not a site. The choice of which Warrnambool the
+1847 column means moves the point by about a kilometre.
+
+The geomagnetic step of the method does not apply here, for two independent
+reasons. No account gives a compass bearing: the 1890 and 1910 accounts are
+transits between fixed landmarks, and a transit is fixed by the landmarks'
+true positions, so a declination has nothing to correct. And IGRF starts in
+1900, so the model refuses 1847 and 1890; the historical field model that covers
+them is GUFM1, which is not implemented in this repository.
+
+Three things would still be needed to model the transits: the primary wording of
+the 1890 and 1910 accounts, positions for the landmarks they name (the demolished
+iron church, the two sandhills, Gorman's Lane, Sandfly Rise), and a pre-1900
+field model if a compass bearing ever appears.
 
 ## What must be retrieved next, in order
 

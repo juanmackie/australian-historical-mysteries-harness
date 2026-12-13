@@ -361,11 +361,21 @@ Hypotheses are in `hypotheses.md` with `hypothesis_id`, `statement`,
 ```sh
 python -m unittest discover -s tests -v
 python methodology/verify.py
+python methodology/vedamore_control.py
+python methodology/mahogany_locus_control.py
 ```
 
 The verifier re-runs Case 000 into a temporary directory and compares every
 published output. It also resolves citations, checks SHA-256 hashes, and scans
 public outputs for precise coordinate fields.
+
+The control tests the reconstruction on a real loss that has both a prose
+description and a recorded position (SS Vedamore, 1917), and reports whether any
+bearing and distance convention reproduces that position. Exit status 0 means no
+convention does; see `methodology/vedamore-control.md`. The Case 009 locus control
+applies the same method to the one Mahogany Ship account with a distance, and
+records why the geomagnetic step cannot run on that record:
+`methodology/mahogany-locus-control.md`.
 
 ## Upstream credit
 

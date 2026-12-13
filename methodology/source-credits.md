@@ -15,9 +15,15 @@ methods and names the sources below.
   (claim, research trail, evidence files, reproduction code, source credits,
   limits) and the independent verifier idea inspired this harness. The
   repository has no licence file; no code, prose or evidence was copied.
-- **X profile** <https://x.com/byrohanphilip>. Used only to identify the author
-  of the two repositories. The profile was not accessible without
-  authentication and no content was used.
+- **IGRF-14** (International Geomagnetic Reference Field, IAGA), evaluated with
+  **ppigrf** 2.2.0 (MIT) as a research step: one dated declination value for
+  1917, recorded with its checks in `methodology/vedamore-control.md`. No
+  coefficients or library are bundled and no runtime dependency is added.
+- **X profile** <https://x.com/byrohanphilip>. Used to identify the author of
+  the two repositories, and to record one public claim about the upstream
+  method. The profile page was not accessible without authentication; the post
+  was read through X's public embed endpoint and is paraphrased, not quoted, in
+  `references/upstream-audit.md`.
 
 ## Regional data sources: Australia (first set)
 

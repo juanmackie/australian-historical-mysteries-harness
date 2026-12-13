@@ -13,13 +13,14 @@ this repository. Australia is the first regional example.
 | --- | --- | --- |
 | <https://github.com/byrohan/Vetamore> | Cloned and read locally | `4c0c9f41228f1bb76d35c0c925cd0fcc4a3e461d` (2026-12-11) |
 | <https://github.com/byrohan/historical-findings-r1> | Cloned and read locally | `df7e0e7245918e5d961632c9a98c11543b434a16` (2026-11-28) |
-| <https://x.com/byrohanphilip> | Direct fetch returned HTTP 403 Forbidden. Search-result mirrors only. | Not a code repository; no revision |
+| <https://x.com/byrohanphilip> | Profile returns HTTP 403; one post read through X's public embed endpoint | Not a code repository; no revision |
 
-The X profile could not be read directly. Public search mirrors describe the account
-as the personal profile of Rohan Philip (EECS and business, UC Berkeley M.E.T.),
-covering AI products and research posts. Nothing from the profile is used in this
-repository beyond identifying the author of the two GitHub projects. A social profile
-is not a licensed code or data source.
+The profile page could not be read directly. The public embed endpoint
+(`publish.twitter.com/oembed`) returns one post's text and date without
+authentication. Public search mirrors describe the account as the personal
+profile of Rohan Philip (EECS and business, UC Berkeley M.E.T.), covering AI
+products and research posts. A social profile is not a licensed code or data
+source and is not evidence for any case.
 
 ## 1. Vetamore
 
@@ -166,10 +167,51 @@ Reimplement the structure and the verification idea; do not copy the files.
 ## 3. X profile (`@byrohanphilip`)
 
 - Not a code or data repository.
-- Direct access is blocked (HTTP 403) without authentication.
-- No licence applies to a personal social profile. Do not copy posts, images or
-  personal details.
-- Used here only to identify the author of the two GitHub projects.
+- Direct access is blocked (HTTP 403) without authentication, and the vendored
+  fetcher receives a login shell. One post is readable through X's own public
+  embed endpoint, which returns the text and date with no authentication.
+- No licence applies to a personal social profile. No post text, image or
+  personal detail is reproduced here; the claim below is paraphrased.
+- Used here to identify the author of the two GitHub projects, and to record
+  one public claim about the upstream method. It is not evidence for any case.
+
+### Post of 2026-12-12 (status 2131592830904918460)
+
+Retrieved 2026-12-13 through the public embed endpoint. Paraphrased: the author
+says he used a tool called "astra 6.3" for about 2.5 hours to reconstruct the
+geomagnetic field at the date of the SS Vedamore loss, and that this attributed
+the loss to a surveyed wreck that has no name. The post does not claim that the
+wreck's identity is proved; it includes a screenshot, which was not copied.
+
+Independent check made for this audit, not taken from the post:
+
+- **SS Vedamore.** Harland & Wolff ship 298, a cargo ship and cattle carrier
+  launched 19 October 1895 and delivered 28 March 1896: 6,329 grt, 450 x 48 ft,
+  official number 105378, registered Liverpool, owner Wm Johnston & Co.
+  Torpedoed by U-85 on 7 February 1917 on passage Baltimore to Liverpool. The
+  same page records the loss at 51.17N 10.03W, "20 miles west of Fastnet Rock"
+  (theyard.info, crediting wrecksite.eu).
+- **A second record disagrees on casualties.** The same date, submarine and
+  place appear, with 24 dead rather than 26 (maritimequest.com), so the loss
+  record itself is not settled.
+- **The recorded position is consistent with the report Vetamore uses.** Under a
+  spherical great-circle calculation with Fastnet Rock at 51.39N 9.60W and Bull
+  Rock at 51.55N 10.25W (both approximate), 51.17N 10.03W is 20.7 nautical miles
+  from Fastnet Rock and 24.3 from Bull Rock. That matches a two-constraint report
+  such as "20 miles south Bull Rock, 20 miles west Fastnet", which is the report
+  recorded in section 1. A reconstruction therefore has a documentary position to
+  compare against. It cannot, by itself, name a wreck.
+
+No case in this repository uses this loss. A future case would test
+`src/vetamore.py` against that recorded position, with survey data under its own
+licence, and would still publish a search-priority ranking rather than an
+identification.
+
+`methodology/vedamore-control.md` takes the first step of that test with no
+extra data: it reconstructs the report under each bearing and mile convention
+using the 1917 declination, and compares the result with the recorded position.
+No convention reproduces it, so the prose description alone does not locate the
+loss. The control supports no conclusion about the wreck.
 
 ## 4. Licence summary
 
@@ -177,7 +219,7 @@ Reimplement the structure and the verification idea; do not copy the files.
 | --- | --- | --- |
 | Vetamore | None; "Research use only" note | Concepts only. No code, prose, figures or results copied. Credit the method. |
 | historical-findings-r1 | None | Concepts only. No code, prose or evidence copied. Credit the method. |
-| X profile | Not applicable | No content used. |
+| X profile | Not applicable | One claim paraphrased for the audit; no text, image or personal detail reproduced. |
 | INFOMAR / UKHO data referenced by Vetamore | CC BY 4.0 / OGL v3 | Not bundled. If used later, follow each dataset's terms. |
 | Archimedes XML / PLOS figure referenced by historical-findings-r1 | CC BY 3.0 / CC BY 4.0 | Not bundled. If used later, follow each licence. |
 

@@ -61,7 +61,6 @@ hypothesis with an untested prediction: a standingway or slipway under the dunes
 | `verification/sceptic-report.md` | ten adversarial findings, including why the run's top row is not its best evidence |
 
 ## Read the case as one page
-
 ```sh
 python -m src.case_report 009-mahogany-ship
 # writes results/case-report.html — open it in any browser
@@ -72,6 +71,20 @@ embeds every source row with its excerpt and recorded SHA-256, re-checks each
 hash against the file on disk when it renders, links every citation to its row,
 and prints the machine-computed maturity level. It makes no network requests and
 needs no build step. Regenerate it after any change to the case.
+
+## The 1847 distance, as a sector
+
+`methodology/mahogany-locus-control.md` applies the reported bearing-and-distance
+method to the one account in the record that states a distance. Two statute miles
+from Warrnambool towards Belfast puts the 1847 wreck about 1.7 km west of Levys
+Point, with a 1.4 km radius: the Armstrong Bay stretch, which is what later work
+favours, but a stretch of coast and not a site. The geomagnetic step of that
+method cannot run here: no account gives a compass bearing, and IGRF starts in
+1900, so no declination is applied and none is invented.
+
+```sh
+python methodology/mahogany_locus_control.py
+```
 
 ## Next steps, in order
 
