@@ -350,8 +350,10 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
     """Verify every quote in ``<case_dir>/sources.csv`` against its excerpt.
 
     For each data row, the excerpt path is ``case_dir / url_or_reference``,
-    resolved and required to stay inside ``case_dir`` (a ``..`` or absolute
-    reference escaping the case is unverifiable). A row whose
+    resolved and required to stay under ``case_dir/evidence/`` (a ``..``
+    or absolute reference escaping the case, and any in-case file outside
+    ``evidence/`` — e.g. a gitignored ``raw/`` lead — is unverifiable:
+    only an ``evidence/`` excerpt can back a row). A row whose
     ``url_or_reference`` is empty, a remote URL, escapes the case, or is
     otherwise not an existing local file is a failure with
     ``"unverifiable: no local excerpt"`` — it is never silently passed,
@@ -418,6 +420,9 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         return report
 
     base_resolved = base.resolve()
+    # Lexical prefix only (not .resolve()d): an evidence/ symlink that
+    # points outside the case must not widen what can back a row.
+    evidence_dir = base_resolved / "evidence"
     # Per-call excerpt cache: rows citing the same excerpt share one read,
     # hash and normalisation instead of repeating all three per row. The
     # cache lives only for this call (one snapshot of each file), so a
@@ -444,7 +449,7 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         local = (base / reference).resolve() if reference else None
         if (
             local is None
-            or not local.is_relative_to(base_resolved)
+            or not local.is_relative_to(evidence_dir)
             or not local.is_file()
         ):
             check = QuoteCheck(

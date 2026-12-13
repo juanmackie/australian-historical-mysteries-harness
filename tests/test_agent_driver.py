@@ -160,6 +160,13 @@ class TaskTests(unittest.TestCase):
         self.assertIn(str(ROOT), task)
         self.assertIn("agent/verdict.md", task)
 
+    def test_task_states_raw_leads_evidence_tier(self):
+        task = build_task(CASES / FIXTURE, "archivist")
+        self.assertIn("raw/ is leads only", task)
+        self.assertIn("never backs a sources.csv row", task)
+        self.assertIn("url_or_reference at evidence/", task)
+        self.assertIn("/raw/research-leads.md", task)
+
     def test_state_summary_placeholder(self):
         task = build_task(
             CASES / FIXTURE,
@@ -223,6 +230,52 @@ class RunStageTests(unittest.TestCase):
 
         self.assertIn("results/evil.json", result.changed_files)
         self.assertTrue(any("results/evil.json" in item for item in result.violations))
+
+    def test_raw_leads_write_is_not_a_violation(self):
+        # raw/ is the leads tier (raw downloads, scratch HTML): writing
+        # or modifying it inside the case is allowed, even though a
+        # raw/ file can never back a sources.csv row (see TaskTests).
+        def write_raw(cwd):
+            (cwd / "raw" / "api-tmp.html").write_text(
+                "<html>lead</html>", encoding="utf-8"
+            )
+            with (cwd / "raw" / "seed.txt").open("a", encoding="utf-8") as handle:
+                handle.write("more lead\n")
+
+        runner = fake_runner(on_run=write_raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "raw").mkdir()
+            (Path(tmp) / "raw" / "seed.txt").write_text(
+                "seed\n", encoding="utf-8"
+            )
+            result = run_pi_stage(tmp, "archivist", "task", runner=runner)
+
+        self.assertEqual(
+            result.changed_files, ("raw/api-tmp.html", "raw/seed.txt")
+        )
+        self.assertEqual(result.violations, ())
+
+    def test_src_and_other_case_writes_are_still_violations(self):
+        def write_disallowed(cwd):
+            (cwd / "src").mkdir()
+            (cwd / "src" / "evil.py").write_text("x = 1\n", encoding="utf-8")
+            (cwd / "other-case").mkdir()
+            (cwd / "other-case" / "claim.md").write_text(
+                "not this case", encoding="utf-8"
+            )
+
+        runner = fake_runner(on_run=write_disallowed)
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_pi_stage(tmp, "archivist", "task", runner=runner)
+
+        self.assertTrue(
+            any("src/evil.py" in item for item in result.violations),
+            result.violations,
+        )
+        self.assertTrue(
+            any("other-case/claim.md" in item for item in result.violations),
+            result.violations,
+        )
 
     def test_deletion_of_allowed_file_is_a_violation(self):
         def delete_evidence(cwd):

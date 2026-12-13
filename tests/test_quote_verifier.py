@@ -233,6 +233,34 @@ class VerifyCaseQuotesTests(unittest.TestCase):
                 report.failures[0].errors,
             )
 
+    def test_raw_backed_row_is_unverifiable(self):
+        # raw/ is leads-only (gitignored): even with the quote present
+        # and the hash correct, a raw/ file cannot back a row — only a
+        # hashed excerpt under evidence/ can.
+        with tempfile.TemporaryDirectory() as tmp:
+            digest = hashlib.sha256(EXCERPT_TEXT.encode("utf-8")).hexdigest()
+            case, _excerpt = self.make_case(
+                tmp,
+                [
+                    base_row(
+                        url_or_reference="raw/lead.html",
+                        file_hash_sha256=digest,
+                    )
+                ],
+            )
+            raw = case / "raw"
+            raw.mkdir()
+            (raw / "lead.html").write_text(EXCERPT_TEXT, encoding="utf-8")
+            report = verify_case_quotes(case)
+            self.assertFalse(report.ok)
+            self.assertTrue(
+                any(
+                    "unverifiable: no local excerpt" in e
+                    for e in report.failures[0].errors
+                ),
+                report.failures[0].errors,
+            )
+
     def test_excerpt_escaping_case_dir_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             outside = Path(tmp) / "outside.txt"

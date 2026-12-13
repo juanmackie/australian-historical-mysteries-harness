@@ -50,10 +50,14 @@ Allowed writes
 --------------
 An agent may change only case inputs and its own output::
 
-    agent/  evidence/  inputs/  verification/
+    agent/  evidence/  inputs/  raw/  verification/
     sources.csv  hypotheses.md  claim.md  assumptions-log.md
     research-trail.md  candidates.csv
 
+``raw/`` is leads material only (raw downloads, scratch HTML, search
+output; gitignored). A ``raw/`` file never backs a ``sources.csv`` row:
+only a verbatim excerpt under ``evidence/``, hashed in the row, does
+(``src.quote_verifier.verify_case_quotes`` enforces this).
 Everything else (``results/``, ``case-config.json``, markdown not listed,
 any deletion anywhere) is a violation. Violations are recorded, not
 prevented. The owner chose full bash tools for research (the vendored
@@ -116,7 +120,8 @@ MODEL_PROBE_TIMEOUT_SECONDS = 5.0
 _MODEL_PROBE_CACHE: set[tuple[str, str]] = set()
 
 # Files and directory prefixes an agent stage may change. Anything else,
-# and any deletion, is a violation.
+# and any deletion, is a violation. ``raw/`` is leads-only (see the module
+# docstring): writable here, but it can never back a sources.csv row.
 ALLOWED_FILES = frozenset(
     {
         "sources.csv",
@@ -127,7 +132,7 @@ ALLOWED_FILES = frozenset(
         "candidates.csv",
     }
 )
-ALLOWED_PREFIXES = ("agent/", "evidence/", "inputs/")
+ALLOWED_PREFIXES = ("agent/", "evidence/", "inputs/", "raw/")
 
 # Exact verification outputs per role: a sceptic report only counts
 # when the sceptic wrote it, likewise the verifier report — otherwise
@@ -158,15 +163,21 @@ Rules:
   * open one public page into an evidence excerpt:
     python3 -m src.connectors.rustscrapling page <url> --out {case_dir}/evidence/<file>.txt
   * web research leads (not evidence by themselves):
-    python3 -m src.connectors.rustscrapling research "<query>" --out {case_dir}/evidence/research-leads.md
+    python3 -m src.connectors.rustscrapling research "<query>" --out {case_dir}/raw/research-leads.md
   * stdlib lane: python3 -m src.connectors.web_fetch <url> --backend stdlib --out {case_dir}/evidence/<file>.txt
   Paths in --out are relative to your cwd (the repo root after cd),
-  so always pass absolute {case_dir}/evidence/... paths like these.
+  so always pass absolute {case_dir}/evidence/... or
+  {case_dir}/raw/... paths like these.
   Do NOT run `python3 -m src.run` yourself: the controller runs it
   (it writes results/, which the stage audit forbids for agents).
   Keep writes inside this case directory (plus the repo cache/).
 - Do not invent a source, page, date or quotation. Research leads and
   search snippets are not evidence: open the record itself first.
+- Two tiers: raw/ is leads only (raw downloads, scratch HTML, search
+  output; gitignored). Put downloads and working files under raw/.
+  A raw/ file never backs a sources.csv row. Only a verbatim excerpt
+  under evidence/, hashed in the row, backs a row: point
+  url_or_reference at evidence/<file>.txt, never at raw/.
 - Every quotation must be a verbatim excerpt from a source row or an
   evidence file in this case, with its locator. A new sources.csv row
   needs its excerpt file under evidence/ hashed (the quote check will
