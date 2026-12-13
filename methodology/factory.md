@@ -221,6 +221,72 @@ the loop mostly proves the case is already as far as code can take it. It
 pays off only when solver stages can make progress across iterations
 (future agent roles). No LLM stage exists in v1.
 
+### Pi agent driver (optional)
+
+`src.agent_driver` plugs the [pi](https://github.com/earendil-works/pi)
+coding agent into the same `solver` seam as one bounded subprocess stage.
+The kernel does not change: pi writes case files, then the deterministic
+stages and the file seam re-read and check them. pi is optional; the
+harness does not need it installed.
+
+```sh
+# Manual smoke only. pi must be installed and authenticated in its own
+# config. Never run this in the test suite.
+python -m src.agent_driver /tmp/case-copy --role archivist \
+    [--model subq/subq-savant-1.4] [--thinking max] \
+    [--timeout-seconds 600] [--task "..."]
+```
+
+```python
+# Wire it into the proactive loop instead of the default solver.
+from src.agent_driver import make_pi_solver
+from src.proactive import proactive_solve
+
+proactive_solve("cases/002-synthetic-drift-reconstruction", 600,
+                solver=make_pi_solver("archivist"))
+```
+
+The argv is:
+
+```
+pi -p --no-session [--provider P] --model MODEL:THINKING \
+   --tools read,write,edit --append-system-prompt <role prompt text> \
+   -- <task>
+```
+
+- `--provider` is added only when the model names one
+  (`subq/subq-savant-1.4` -> `subq`). `--model` keeps the full pattern plus
+  the thinking suffix, which pi parses as `provider/id:thinking`.
+- `--append-system-prompt` gets the role prompt TEXT from `prompts/`, not
+  a path. pi reads a value as a file only when that path exists, and the
+  repo prompt path is not relative to the case directory pi runs in.
+- `--no-session` keeps the run ephemeral.
+- `--tools read,write,edit` is the v1 allowlist: no `bash`. A shell would
+  make any path reachable, so v1 defers it. pi can still write case files
+  with `write`/`edit`; the audit below is the backstop, not the
+  allowlist alone. `--api-key` is never passed: pi uses its own auth.
+- Roles: archivist, mapper, physicist, sceptic, verifier (`ROLE_PROMPTS`).
+
+File audit: `run_pi_stage` hashes every file under the case directory
+before and after the run (`__pycache__` and symlinks skipped). Allowed
+writes are `agent/`, `evidence/`, `inputs/`, `sources.csv`,
+`hypotheses.md`, `claim.md`, `assumptions-log.md`, `research-trail.md` and
+`candidates.csv`. Any other added or modified path, and any deletion, is a
+violation. A violation, a timeout or a non-zero exit sets the `agent`
+stage to `error` with the reason in `stage_details.agent`, whatever the
+agent file says. The audit detects, it does not prevent: inspect the case
+diff after a run.
+
+`file_stage` is unchanged: it still reads `agent/stage-results.json`, and
+its token stays advisory, so the success gate is still `validate` +
+`quotes` + maturity level. The CLI exits 0 when pi exited 0 with no
+violations, 1 for a stage failure or violations, and 2 for a setup error
+(bad case directory, unknown role, missing pi binary).
+
+Cost: each stage is a full LLM call with the role prompt and the thinking
+level, and the driver does not measure tokens. Measure one real pilot
+before queue-scale use; `est_cost` stays constant until then.
+
 ### Web ingestion
 
 `src.connectors.web_fetch` is the harness's own web lane for register,
