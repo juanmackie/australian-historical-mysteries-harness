@@ -19,6 +19,7 @@ the same passage. Only the transformations documented on
 from __future__ import annotations
 
 import csv
+import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -149,7 +150,8 @@ def verify_quote(
     except OSError as exc:
         errors.append(f"could not read excerpt: {exc}")
     else:
-        if normalize_text(quote) and not quote_matches(quote, text):
+        needle = normalize_text(quote)
+        if needle and needle not in normalize_text(text):
             errors.append("quote not found in excerpt")
 
     return QuoteCheck(
@@ -157,6 +159,76 @@ def verify_quote(
         ok=not errors,
         errors=errors,
         excerpt_path=path_label,
+    )
+
+
+@dataclass
+class _CachedExcerpt:
+    """One excerpt file read once for a whole ``verify_case_quotes`` call.
+
+    Exactly one of ``normalized_text`` / ``decode_error`` / ``read_error``
+    describes the content outcome; ``sha256`` is computed lazily from the
+    same bytes on first need (rows with a blank expected hash never pay
+    for it, matching :func:`verify_quote`).
+    """
+
+    path: Path
+    normalized_text: str | None = None
+    decode_error: str | None = None
+    read_error: str | None = None
+    data: bytes | None = None
+    sha256: str | None = None
+
+
+def _load_excerpt(path: Path) -> _CachedExcerpt:
+    cached = _CachedExcerpt(path=path)
+    try:
+        cached.data = path.read_bytes()
+    except OSError as exc:
+        cached.read_error = str(exc)
+        return cached
+    try:
+        cached.normalized_text = normalize_text(cached.data.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        cached.decode_error = str(exc)
+    return cached
+
+
+def _check_cached_quote(
+    quote: str,
+    cached: _CachedExcerpt,
+    expected_sha256: str | None = None,
+    source_id: str = "",
+) -> QuoteCheck:
+    """``verify_quote`` for an already-loaded excerpt; same errors/order."""
+    errors: list[str] = []
+    needle = normalize_text(quote)
+    if not needle:
+        errors.append("empty quote")
+
+    if expected_sha256 and str(expected_sha256).strip():
+        expected = str(expected_sha256).strip().lower()
+        if cached.read_error is not None:
+            errors.append(f"could not hash excerpt: {cached.read_error}")
+        else:
+            if cached.sha256 is None:
+                cached.sha256 = hashlib.sha256(cached.data or b"").hexdigest()
+                cached.data = None  # bytes no longer needed once hashed
+            if cached.sha256 != expected:
+                errors.append(f"hash mismatch: expected {expected}, got {cached.sha256}")
+
+    if cached.read_error is not None:
+        errors.append(f"could not read excerpt: {cached.read_error}")
+    elif cached.decode_error is not None:
+        errors.append(f"excerpt is not valid utf-8: {cached.decode_error}")
+    elif needle and needle not in (cached.normalized_text or ""):
+        errors.append("quote not found in excerpt")
+
+    return QuoteCheck(
+        source_id=source_id,
+        ok=not errors,
+        errors=errors,
+        excerpt_path=str(cached.path),
     )
 
 
@@ -170,7 +242,8 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
     otherwise not an existing local file is a failure with
     ``"unverifiable: no local excerpt"`` — it is never silently passed,
     because provenance cannot be machine-checked without the excerpt.
-    Existing files are checked with :func:`verify_quote`. The row's
+    Existing files are checked against one cached read per excerpt (the
+    same checks as :func:`verify_quote`). The row's
     ``file_hash_sha256`` is REQUIRED here (unlike the direct
     :func:`verify_quote` API): a blank hash is a failure
     (``"missing file_hash_sha256"``), because the invariant is both the
@@ -231,6 +304,11 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         return report
 
     base_resolved = base.resolve()
+    # Per-call excerpt cache: rows citing the same excerpt share one read,
+    # hash and normalisation instead of repeating all three per row. The
+    # cache lives only for this call (one snapshot of each file), so a
+    # later call always re-reads from disk.
+    excerpt_cache: dict[Path, _CachedExcerpt] = {}
 
     for row in rows:
         values = [
@@ -262,9 +340,13 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
                 excerpt_path=reference or None,
             )
         else:
-            check = verify_quote(
+            cached = excerpt_cache.get(local)
+            if cached is None:
+                cached = _load_excerpt(local)
+                excerpt_cache[local] = cached
+            check = _check_cached_quote(
                 quote,
-                local,
+                cached,
                 expected_sha256=expected,
                 source_id=source_id,
             )

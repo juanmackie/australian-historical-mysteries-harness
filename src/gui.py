@@ -354,7 +354,9 @@ def main(argv: list[str] | None = None) -> int:
     if not options.no_browser:
         webbrowser.open(url)
     try:
-        server.serve_forever()
+        # Short poll interval so shutdown() is not delayed up to the
+        # 0.5 s socketserver default; wakeups are 20/s, negligible here.
+        server.serve_forever(poll_interval=0.05)
     except KeyboardInterrupt:
         pass
     finally:

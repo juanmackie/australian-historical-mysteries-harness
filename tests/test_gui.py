@@ -138,7 +138,11 @@ class ActionTests(unittest.TestCase):
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.server = make_server(port=0)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread = threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.05},  # fast shutdown() in tearDown
+            daemon=True,
+        )
         self.thread.start()
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
 

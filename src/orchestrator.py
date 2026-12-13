@@ -3,19 +3,22 @@
 ``run_queue`` ranks the case directories with :func:`src.triage.rank_cases`
 and advances each non-excluded case through fixed stages, appending one JSON
 object per stage event to a run ledger. v1 has **no** LLM or agent roles:
-every stage is a deterministic file check or a subprocess of an existing
-module. Role agents, leases across machines and the Sceptic stage are later
-work (see ``methodology/factory.md``).
+every stage is a deterministic file check or an in-process call to an
+existing module (``src.run`` for the run stage, ``methodology/verify.py``
+loaded as a module for the verify stage; their stdout/stderr is captured
+for the ledger detail exactly as a subprocess capture was). Role agents,
+leases across machines and the Sceptic stage are later work (see
+``methodology/factory.md``).
 
 Stage order per case:
 
 1. ``validate`` -- :func:`src.source_table.validate_case` is ok.
 2. ``maturity_before`` -- :func:`src.maturity.assess_case` level before work.
-3. ``run`` -- ``python -m src.run <case_id>``, only when the configured type
+3. ``run`` -- ``src.run.main([case_dir])``, only when the configured type
    is in :data:`src.types.RUNNERS`; otherwise ``skipped_no_runner``. In
    proactive mode (``proactive_budget_seconds`` set) this stage is replaced
    by :func:`src.proactive.proactive_solve` for every non-excluded case.
-4. ``verify`` -- ``python methodology/verify.py --case <case_id>``.
+4. ``verify`` -- ``methodology/verify.py`` ``main`` with ``--case <id>``.
 5. ``maturity_after`` -- :func:`src.maturity.assess_case` level after verify.
 
 Every stage is guarded: an exception is recorded as result ``"error"`` with
@@ -33,9 +36,12 @@ the queue stops (CLI exit 3).
 
 Budget: ``budget_seconds`` is wall-clock (monotonic) for the whole queue. It
 is checked before each case with ``elapsed >= budget``, so ``0`` stops
-immediately with ``processed=0``. Each subprocess stage also gets a
-timeout bounded by the remaining budget, so a hung case cannot ignore
-the budget. On stop the ledger gets a ``budget_exhausted`` event and
+immediately with ``processed=0``. Each in-process stage also gets a
+timeout bounded by the remaining budget, enforced with ``SIGALRM`` when
+``run_queue`` runs on the main thread (the CLI case); from a non-main
+thread a stage cannot be interrupted this way, so the budget is then
+only checked between cases, not during a hung stage. On stop the ledger
+gets a ``budget_exhausted`` event and
 ``stopped_reason`` is ``budget_exhausted``.
 
 Proactive mode: when ``proactive_budget_seconds`` is set (> 0), the ``run``
@@ -62,13 +68,18 @@ counts every excluded case in the ranking, whether or not it was reached.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib.util
+import io
 import json
 import os
-import subprocess
+import signal
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import ModuleType
 
 from src.maturity import assess_case
 from src.proactive import (
@@ -76,6 +87,7 @@ from src.proactive import (
     KILL_SWITCH as PROACTIVE_KILL_SWITCH,
     proactive_solve,
 )
+from src.run import main as _run_case_main
 from src.source_table import validate_case
 from src.triage import case_type, rank_cases
 from src.types import RUNNERS
@@ -112,26 +124,98 @@ def _append_ledger(
         os.fsync(handle.fileno())
 
 
-def _subprocess_stage(
-    argv: list[str], cwd: Path, timeout: float | None = None
+class _StageTimeout(Exception):
+    """Raised by the SIGALRM handler when an in-process stage overruns."""
+
+
+def _inprocess_stage(
+    call, timeout: float | None = None
 ) -> tuple[str, str]:
-    """Run one stage command; return (result, short detail)."""
+    """Run one stage callable in-process; return (result, short detail).
+
+    ``call`` returns an exit-code-style int (or ``None`` for success).
+    Stdout/stderr are captured and mapped to the ledger detail exactly as
+    the former subprocess capture did: pass on 0, else ``exit N`` plus the
+    last output line. ``timeout`` is enforced via ``SIGALRM`` only on the
+    main thread (see module docstring); elsewhere it is not enforced
+    during the stage. Other exceptions propagate to the caller's
+    per-stage guard, which records them as ``error``.
+    """
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+
+    def invoke() -> int:
+        try:
+            with (
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
+                code = call()
+        except SystemExit as exit_error:
+            code = exit_error.code
+        return code if isinstance(code, int) else (0 if code is None else 1)
+
+    enforce_timeout = (
+        timeout is not None
+        and threading.current_thread() is threading.main_thread()
+        and hasattr(signal, "setitimer")
+    )
     try:
-        completed = subprocess.run(
-            argv, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
-        )
-    except subprocess.TimeoutExpired:
+        if enforce_timeout:
+            def _handler(signum, frame):
+                raise _StageTimeout
+
+            previous_handler = signal.getsignal(signal.SIGALRM)
+            previous_timer = signal.getitimer(signal.ITIMER_REAL)
+            started = time.monotonic()
+            signal.signal(signal.SIGALRM, _handler)
+            signal.setitimer(signal.ITIMER_REAL, timeout)
+            try:
+                returncode = invoke()
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, previous_handler)
+                if previous_timer[0] > 0:
+                    remaining = previous_timer[0] - (time.monotonic() - started)
+                    if remaining > 0:
+                        signal.setitimer(
+                            signal.ITIMER_REAL, remaining, previous_timer[1]
+                        )
+        else:
+            returncode = invoke()
+    except _StageTimeout:
         return "error", f"timeout after {timeout:g}s"
-    except OSError as error:
-        return "error", f"cannot start {argv[0]}: {error}"
-    if completed.returncode == 0:
+    if returncode == 0:
         return "pass", ""
-    output = (completed.stderr or "").strip() or (completed.stdout or "").strip()
+    output = stderr.getvalue().strip() or stdout.getvalue().strip()
     last_line = output.splitlines()[-1] if output else ""
-    detail = f"exit {completed.returncode}"
+    detail = f"exit {returncode}"
     if last_line:
         detail += f": {last_line}"
     return "fail", detail
+
+
+_VERIFY_MODULES: dict[Path, ModuleType] = {}
+
+
+def _load_verify_module(project_root: Path) -> ModuleType:
+    """Load ``<project_root>/methodology/verify.py`` once per root.
+
+    The script's own ``ROOT``/``CASES_DIR`` then resolve inside the given
+    checkout, matching the former ``cwd=project_root`` subprocess call.
+    """
+    path = (project_root / "methodology" / "verify.py").resolve()
+    cached = _VERIFY_MODULES.get(path)
+    if cached is not None:
+        return cached
+    spec = importlib.util.spec_from_file_location("methodology_verify", path)
+    if spec is None or spec.loader is None:
+        raise OSError(f"cannot load verify script: {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    _VERIFY_MODULES[path] = module
+    return module
 
 
 def _maturity_stage(case_dir: Path) -> tuple[str, str, str]:
@@ -157,8 +241,9 @@ def run_queue(
 ) -> dict:
     """Run the deterministic queue and return the summary dict.
 
-    ``root`` is the project root used as the subprocess working directory
-    (default: this checkout). It is not the cases directory.
+    ``root`` is the project root whose ``methodology/verify.py`` is loaded
+    for the verify stage (default: this checkout). It is not the cases
+    directory.
 
     ``proactive_budget_seconds`` (default ``None``) keeps the single-pass
     behaviour. When set it must be positive (``ValueError`` otherwise) and
@@ -344,9 +429,8 @@ def run_queue(
                 )
             else:
                 try:
-                    result, detail = _subprocess_stage(
-                        [sys.executable, "-m", "src.run", str(case_dir)],
-                        project_root,
+                    result, detail = _inprocess_stage(
+                        lambda case_dir=case_dir: _run_case_main([str(case_dir)]),
                         timeout=_remaining_timeout(),
                     )
                     stages["run"] = result
@@ -357,22 +441,14 @@ def run_queue(
 
         # verify
         try:
+            verify_module = _load_verify_module(project_root)
             if cases_path == (project_root / "cases").resolve():
-                verify_argv = [
-                    sys.executable,
-                    "methodology/verify.py",
-                    "--case",
-                    case_id,
-                ]
+                verify_argv = ["--case", case_id]
             else:
-                verify_argv = [
-                    sys.executable,
-                    "methodology/verify.py",
-                    "--case-path",
-                    str(case_dir),
-                ]
-            result, detail = _subprocess_stage(
-                verify_argv, project_root, timeout=_remaining_timeout()
+                verify_argv = ["--case-path", str(case_dir)]
+            result, detail = _inprocess_stage(
+                lambda verify_module=verify_module, verify_argv=verify_argv: verify_module.main(verify_argv),
+                timeout=_remaining_timeout(),
             )
             stages["verify"] = result
             _append_ledger(ledger, case_id, "verify", result, detail)
