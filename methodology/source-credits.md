@@ -67,3 +67,10 @@ None of this material is redistributed here.
 
 The harness uses the Python standard library. The reference run used Python
 3.13. No third-party Python package is required.
+
+- **RustScrapling** (<https://github.com/iiinno/RustScrapling>, BSD-3-Clause)
+  is an optional external binary the operator may install for the
+  `src/connectors/rustscrapling.py` lane (JS-rendered or blocked pages and
+  bounded research queries). No code from it is copied or bundled, it is
+  not a harness dependency, and the harness runs without it. The lane
+  targets its documented v0.2.0 CLI JSON contract (`schema_version: 1`).

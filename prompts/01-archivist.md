@@ -8,6 +8,9 @@ summarise from memory and you do not fill gaps with plausible detail.
 - The case research question and scope (`{case_dir}/claim.md`).
 - Archive catalogues, finding aids, Trove search results, digitised page
   images, transcribed records, or register exports supplied by the researcher.
+- Optional page text or research leads produced by
+  `src.connectors.rustscrapling` (`page` / `research` subcommands) for
+  JavaScript-rendered or blocked public pages. Leads are not evidence.
 - The existing `{case_dir}/sources.csv`, if any.
 - The citation convention: prose cites a source as `[S:<source_id>]`.
 
@@ -41,6 +44,10 @@ summarise from memory and you do not fill gaps with plausible detail.
   may be reproduced. Do not copy restricted material into the repo.
 - **Hash local files** with SHA-256 when a digital file is kept in the case.
   Raw downloads belong under `cache/` or `raw/`, not in the tracked tree.
+- **Research output is a finding aid, not a source.** A RustScrapling
+  `research` result (or any search snippet) never becomes a `sources.csv`
+  row by itself. Open the record, quote it verbatim with a locator, and
+  hash the excerpt file; only then add the row.
 - **No precise coordinates from a register** go into public files. If a record
   contains one, record that it was seen and route it to the private file
   process; flag referral to the relevant heritage authority.

@@ -78,7 +78,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable, Mapping
@@ -729,20 +729,81 @@ def main(argv: list[str] | None = None) -> int:
         "--cache-dir", metavar="DIR", help="cache directory (default "
         f"{DEFAULT_CACHE_DIR})"
     )
+    parser.add_argument(
+        "--backend",
+        choices=("stdlib", "rustscrapling"),
+        default="stdlib",
+        help="page retrieval backend (default stdlib; rustscrapling "
+        "is the optional external binary, see "
+        "src.connectors.rustscrapling)",
+    )
+    parser.add_argument(
+        "--binary",
+        metavar="PATH",
+        help="rustscrapling executable (rustscrapling backend only)",
+    )
+    parser.add_argument(
+        "--tier",
+        choices=("auto", "http"),
+        default=None,
+        help="rustscrapling acquisition tier (default auto; "
+        "rustscrapling backend only)",
+    )
     args = parser.parse_args(argv)
+
+    if args.backend == "stdlib" and (args.binary or args.tier):
+        print(
+            "web_fetch: --binary/--tier require --backend rustscrapling",
+            file=sys.stderr,
+        )
+        return 2
 
     config = (
         WebFetchConfig(cache_dir=Path(args.cache_dir))
         if args.cache_dir
         else WebFetchConfig()
     )
+    transport = None
+    # Under `python -m src.connectors.web_fetch` this module is
+    # __main__, while the lane imports src.connectors.web_fetch as a
+    # second copy: lane exceptions are instances of that copy's
+    # classes, not __main__'s. Catch both copies explicitly.
+    lane_error_types: tuple[type[BaseException], ...] = ()
+    if args.backend == "rustscrapling":
+        # Local import: rustscrapling imports this module, so a
+        # top-level import here would be circular.
+        from src.connectors.rustscrapling import (
+            RustScraplingConfig,
+            RustScraplingError,
+            rustscrapling_transport,
+        )
+        from src.connectors.web_fetch import (
+            WebFetchError as _LaneWebFetchError,
+        )
+
+        lane_error_types = (RustScraplingError, _LaneWebFetchError)
+        transport = rustscrapling_transport(
+            RustScraplingConfig(
+                binary=args.binary,
+                tier=args.tier or "auto",
+                timeout_seconds=config.timeout_seconds,
+                max_chars=config.max_bytes,
+            )
+        )
+        # Same namespace rule as rustscrapling.retrieve_page: lane
+        # bodies never stand in for stdlib bodies in the shared cache.
+        config = replace(
+            config, cache_dir=Path(config.cache_dir) / "rustscrapling"
+        )
     try:
-        page = get_page(args.url, refresh=args.refresh, config=config)
+        page = get_page(
+            args.url, refresh=args.refresh, config=config, transport=transport
+        )
         if args.out:
             out_path = Path(args.out)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(page.text, encoding="utf-8")
-    except (WebFetchError, ValueError, OSError) as error:
+    except (WebFetchError, ValueError, OSError, *lane_error_types) as error:
         print(f"web_fetch: {error}", file=sys.stderr)
         return 2
 

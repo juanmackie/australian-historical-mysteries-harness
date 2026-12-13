@@ -314,11 +314,49 @@ errors only, and cached without expiry (`--refresh` re-fetches; unlike
 Trove there is no NLA 30-day rule).
 
 JavaScript-rendered or aggressively blocked pages need a real browser.
-The `agent-browser` skill (vercel-labs) is an OPTIONAL external renderer on
-the operator's machine (`npm i -g agent-browser` plus Chrome), never a
-harness dependency: v1 never shells out to it. Save the rendered page
-text, place it as the excerpt file, and continue with the normal source
-row and quote check.
+`src.connectors.rustscrapling` is the OPTIONAL external lane for those:
+it shells out (no shell, captured output, timeout) only to a
+RustScrapling binary the operator installed (`--binary`, then
+`RUSTSCRAPLING_BIN`, then `rustscrapling`/`rscr` on PATH) and only for
+one page (`auto`/`get`) or one bounded research query (`research`,
+`--no-input` always):
+
+```
+python -m src.connectors.rustscrapling doctor
+python -m src.connectors.rustscrapling page <url> [--out excerpt.txt] \
+    [--tier auto|http] [--timeout S] [--refresh] [--cache-dir DIR]
+python -m src.connectors.web_fetch <url> --backend rustscrapling
+python -m src.connectors.rustscrapling research "<query>" \
+    [--max-urls N] [--format md|jsonl] [--out leads.md]
+```
+
+Page retrieval reuses the `web_fetch` pipeline unchanged (SSRF guard
+before and on the reported final URL, 2 MB cap, `retrieve_to_excerpt`
+excerpt hash for the quote check) with one namespace change: lane
+bodies cache under `cache/web/rustscrapling/`, so stdlib and
+RustScrapling bodies for one URL never stand in for each other
+(`--refresh` is then only about freshness). Every run sets
+`RUSTSCRAPLING_PUBLIC_ONLY=1`, so private or loopback destinations
+(including redirects and browser subresources) are refused inside the
+binary before any request, and the final-URL check above is a second
+line of defence. The child also runs with a minimal allowlisted
+environment (parent API keys, vault passphrases, search-provider and
+proxy settings are dropped) and a fresh per-run state directory whose
+nonexistent daemon-state file means no running daemon, saved auth
+grant, playbook or plugin is reused; stdout/stderr are streamed
+under byte caps and killed on overflow or timeout. Error messages
+show only an allowlisted typed kind, any upstream HTTP status, and a
+fixed hint — never upstream message text or page content. The
+binary's own retries apply; the harness adds no second retry loop.
+Research output is cited leads material, never evidence rows: open
+each record, quote it verbatim and hash the excerpt as usual. Auth
+vaults, sessions, daemons, MCP serving, proxies and `--limitbreak`
+are deliberately not exposed. With no binary installed the lane
+fails with a typed `not_found` error; the stdlib lane is unaffected
+and no test needs the binary (fake-runner tests in
+`tests/test_rustscrapling.py`). This
+supersedes the earlier "never shells out to an external renderer"
+stance for `agent-browser`, which remains a manual option only.
 
 ## What v1 does not do
 

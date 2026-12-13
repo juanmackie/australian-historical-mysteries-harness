@@ -25,7 +25,8 @@ and a case, and the same pipeline applies.
   map it with uncertainty, reconstruct physical conditions, rank candidate
   explanations, and publish a reproducible evidence trail.
 - A set of small, documented Python modules with no third-party runtime
-  dependencies.
+  dependencies. The one optional external tool is the RustScrapling binary
+  (see below); it is never required and never downloaded by the harness.
 - A worked synthetic case (Case 000) that proves the pipeline end-to-end.
 - A verified template (Case 001) for the first real pilot, with a casebook
   assessment of three directions.
@@ -36,7 +37,9 @@ and a case, and the same pipeline applies.
 - It is not a salvage, dive, or site-access tool. It contains no instructions
   to disturb a site.
 - It is not a live Trove or weather client. The connectors are manual-import
-  tools or explicit stubs that never invent results.
+  tools or explicit stubs that never invent results. The optional
+  RustScrapling lane only runs a binary the operator installed; without
+  one it fails clearly and the stdlib lane is unchanged.
 - It is not a validated drift model. The drift module is a transparent
   interface with sensitivity runs.
 - It is not legal advice on heritage law.
@@ -129,6 +132,7 @@ Open it in a browser.
       trove_stub.py           Trove search plan; API-ready stub
       trove_client.py         Trove API v3 client (mock-tested; live use needs TROVE_API_KEY)
       web_fetch.py            guarded stdlib web-page fetcher: cache + HTML-to-text
+      rustscrapling.py        optional RustScrapling binary lane: JS/blocked pages + research leads
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
       weather_import.py       BOM / reanalysis CSV -> drift environment
       ausseabed_import.py     AusSeabed survey metadata catalogue
@@ -216,6 +220,39 @@ You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
 7. Run `python methodology/verify.py`.
 
 The `prompts/01-archivist.md` prompt gives the full procedure.
+
+### Optional: RustScrapling for JS-rendered or blocked pages
+
+Plain HTML is handled by the stdlib lane (`python -m src.connectors.web_fetch`).
+For JavaScript-rendered or bot-walled pages, and for one-shot web research
+queries, the harness can shell out to the operator-installed
+[RustScrapling](https://github.com/iiinno/RustScrapling) binary
+(`rustscrapling`/`rscr`, BSD-3-Clause). It is not bundled, vendored or
+downloaded by this repository, and no test or case run needs it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/iiinno/RustScrapling/main/scripts/install.sh | sh -s -- --no-browser  # operator install, HTTP-only build
+python -m src.connectors.rustscrapling doctor                    # found? version?
+python -m src.connectors.rustscrapling page <url> --out cases/<case>/evidence/<file>.txt
+python -m src.connectors.web_fetch <url> --backend rustscrapling # same cache pipeline
+python -m src.connectors.rustscrapling research "<query>" --max-urls 8 --out cases/<case>/evidence/research-leads.md
+```
+
+The binary is resolved from `--binary`, then `RUSTSCRAPLING_BIN`, then
+`PATH`. Only `auto`/`get` for one page and `research` for one query are
+ever invoked (always `--no-input`); auth, vault, daemon, MCP-serving and
+robots-ignoring modes are not exposed. Every run also sets upstream's
+`RUSTSCRAPLING_PUBLIC_ONLY=1` guard inside the binary (private or
+loopback destinations refused before any request, including redirects
+and browser subresources), uses an isolated per-run state directory
+with no daemon or saved-auth reuse, and drops parent secrets from the
+child environment. URLs additionally pass the stdlib SSRF guard,
+output is streamed under size caps and a timeout, and a missing binary
+is a clear error, never a silent fallback. Research output is leads
+material only: open each promising record yourself, then add the source
+row and excerpt hash as above. RustScrapling pages cache under a
+separate `rustscrapling/` namespace, so the two backends never stand
+in for each other; `--refresh` is only for freshness.
 
 ## How to add candidates from a register
 
