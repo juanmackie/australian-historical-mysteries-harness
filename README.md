@@ -359,11 +359,17 @@ Hypotheses are in `hypotheses.md` with `hypothesis_id`, `statement`,
 ```sh
 python -m unittest discover -s tests -v
 python methodology/verify.py
+python benchmark/linkage/score.py     # METRIC linkage_f1=<value>
 ```
 
 The verifier re-runs Case 000 into a temporary directory and compares every
 published output. It also resolves citations, checks SHA-256 hashes, and scans
 public outputs for precise coordinate fields.
+
+The linkage benchmark measures cross-register identity resolution against a
+synthetic answer key and prints a single metric line. It is a measurement, not
+a gate: the number is compared between candidate matchers. See
+`benchmark/linkage/README.md` before changing it.
 
 ## Upstream credit
 
