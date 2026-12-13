@@ -726,7 +726,63 @@ def _segment_closest_point(
     )
 
 
-def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
+def private_labels_path() -> Path:
+    """Where held-out precise labels may live; never committed.
+
+    ``MH_PRIVATE_DIR`` points at a gitignored directory (see
+    ``.env.example``); without it the default is ``private/``. The file is
+    optional: the benchmark must work, and report reason, without it.
+    """
+    import os
+
+    base = os.environ.get("MH_PRIVATE_DIR") or (ROOT / "private")
+    return Path(base) / "benchmark-labels.json"
+
+
+def load_private_labels(path: str | Path | None = None) -> dict[str, dict]:
+    """Read ``benchmark-labels.json``; return an empty map when absent.
+
+    Schema::
+
+        {"version": 1,
+         "cases": {"1942-ss-iron-crown": {
+             "point_lat": -38.2412, "point_lon": 149.5123,
+             "tolerance_km": 5.0,
+             "provenance": "how this position was established"}}}
+
+    A malformed file raises ``ValueError`` naming the path: silently
+    ignoring it would score a case against the wrong label.
+    """
+    target = Path(path) if path is not None else private_labels_path()
+    if not target.is_file():
+        return {}
+    where = f"private labels {str(target)!r}"
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{where} is not readable JSON: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), dict):
+        raise ValueError(f"{where} must be an object with a cases object")
+    labels: dict[str, dict] = {}
+    for case_id, label in data["cases"].items():
+        if not isinstance(label, dict):
+            raise ValueError(f"{where} case {case_id!r} must be an object")
+        for key, low, high in (
+            ("point_lat", -90.0, 90.0),
+            ("point_lon", -180.0, 180.0),
+        ):
+            value = label.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{where} case {case_id!r} needs numeric {key}")
+            if not low <= float(value) <= high:
+                raise ValueError(f"{where} case {case_id!r} {key} is out of range")
+        labels[str(case_id)] = label
+    return labels
+
+
+def _measurement_entry(
+    entry: dict, cases_dir: Path, private_labels: dict[str, dict] | None = None
+) -> dict:
     if not isinstance(entry, dict):
         raise ValueError(
             f"manifest entry must be an object (got {type(entry).__name__})"
@@ -769,6 +825,8 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         and observation["clean"]
         and circularity["independent"]
     )
+    # Overwritten below when a model input exists and is measured.
+    label_source = "none"
     leak_block = {
         "verdict": leak["verdict"],
         "scored_rows": leak["scored_rows"],
@@ -798,6 +856,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
             "case_id": case_id,
             "measured": False,
             "label_basis": label_basis,
+            "label_source": label_source,
             "leak": leak_block,
             "covered": None,
             "miss_km": None,
@@ -807,6 +866,19 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         }
 
     label = model_input["label"]
+    private = (private_labels or {}).get(case_id)
+    if private:
+        # A held-out precise position replaces the public coarse point. The
+        # reported numbers stay rounded; the point itself never enters a
+        # report.
+        label = {
+            **label,
+            "point_lat": float(private["point_lat"]),
+            "point_lon": float(private["point_lon"]),
+            "tolerance_km": float(private.get("tolerance_km", label.get("tolerance_km", 0.0))),
+        }
+        label_basis = "independent_position"
+    label_source = "private_heldout" if private else "public_model_input"
     if model_input.get("model", "bearing_distance") == "route_corridor":
         route = model_input["route"]
         from_lat = float(route["from_lat"])
@@ -841,6 +913,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
             "case_id": case_id,
             "measured": True,
             "label_basis": label_basis,
+            "label_source": label_source,
             "leak": leak_block,
             "leak_clean": leak_clean,
             "covered": covered,
@@ -889,6 +962,7 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         "case_id": case_id,
         "measured": True,
         "label_basis": label_basis,
+        "label_source": label_source,
         "leak": leak_block,
         "leak_clean": leak_clean,
         "covered": covered,
@@ -932,8 +1006,10 @@ def build_measurement_report(
         raise ValueError(f"benchmark cases directory does not exist: {base}")
 
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    private_labels = load_private_labels()
     entries = [
-        _measurement_entry(entry, base) for entry in manifest.get("cases", [])
+        _measurement_entry(entry, base, private_labels)
+        for entry in manifest.get("cases", [])
     ]
     validated = [entry for entry in entries if entry.get("leak_clean") is True]
     return {
@@ -954,6 +1030,11 @@ def build_measurement_report(
                 1
                 for entry in validated
                 if (entry.get("label_basis") or "consistency") == "consistency"
+            ),
+            "independent_labels": sum(
+                1
+                for entry in validated
+                if entry.get("label_source") == "private_heldout"
             ),
         },
     }
@@ -978,7 +1059,7 @@ def build_review(manifest_path: str | Path, cases_dir: str | Path) -> dict:
             raise ValueError("manifest entry has no case_id")
         case_dir = base / case_id
         report = _entry_report(entry, base)
-        measured = _measurement_entry(entry, base)
+        measured = _measurement_entry(entry, base, load_private_labels())
         measurement = (
             entry.get("measurement")
             if isinstance(entry.get("measurement"), dict)
@@ -1020,6 +1101,7 @@ def build_review(manifest_path: str | Path, cases_dir: str | Path) -> dict:
                     "leak_clean": measured.get("leak_clean"),
                 },
                 "label_basis": measured.get("label_basis"),
+                "label_source": measured.get("label_source"),
                 "independent": (measured.get("leak") or {})
                 .get("circularity", {})
                 .get("independent"),
@@ -1083,7 +1165,14 @@ def render_review(report: dict) -> str:
         if entry.get("identifier_kind"):
             lines.append(f"- identifier kind: {entry['identifier_kind']}")
         if entry.get("label_basis"):
-            lines.append(f"- label basis: `{entry['label_basis']}`")
+            lines.append(
+                f"- label basis: `{entry['label_basis']}`"
+                + (
+                    f" (source `{entry['label_source']}`)"
+                    if entry.get("label_source")
+                    else ""
+                )
+            )
         if entry.get("independent") is not None:
             lines.append(
                 f"- label and observation rows independent: {entry['independent']}"

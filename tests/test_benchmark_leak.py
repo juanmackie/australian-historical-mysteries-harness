@@ -7,6 +7,7 @@ case and the check must catch it.
 """
 
 import csv
+import json
 import sys
 import tempfile
 import unittest
@@ -317,6 +318,95 @@ class FreezeAssessmentTests(unittest.TestCase):
         report = freeze_assessment(entry, leak, self._label(), True)
         self.assertNotEqual(report["state"], FREEZE_SIGNED)
         self.assertIn("planted row", " ".join(report["blockers"]))
+
+
+class PrivateLabelTests(unittest.TestCase):
+    """A held-out precise label turns a consistency check into accuracy."""
+
+    def setUp(self):
+        import os
+
+        self.os = os
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.private = self.dir / "benchmark-labels.json"
+        self._previous = os.environ.get("MH_PRIVATE_DIR")
+        os.environ["MH_PRIVATE_DIR"] = str(self.dir)
+
+    def tearDown(self):
+        if self._previous is None:
+            self.os.environ.pop("MH_PRIVATE_DIR", None)
+        else:
+            self.os.environ["MH_PRIVATE_DIR"] = self._previous
+        self.tmp.cleanup()
+
+    def _write(self, payload) -> None:
+        self.private.write_text(
+            payload if isinstance(payload, str) else json.dumps(payload),
+            encoding="utf-8",
+        )
+
+    def test_absent_file_keeps_the_public_consistency_label(self):
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entry = {e["case_id"]: e for e in report["entries"]}["1942-ss-iron-crown"]
+        self.assertEqual(entry["label_basis"], "consistency")
+        self.assertEqual(entry["label_source"], "public_model_input")
+
+    def test_private_point_replaces_the_label_and_changes_the_score(self):
+        self._write(
+            {
+                "version": 1,
+                "cases": {
+                    "1942-ss-iron-crown": {
+                        "point_lat": -38.2412,
+                        "point_lon": 149.5123,
+                        "tolerance_km": 5.0,
+                        "provenance": "test fixture only",
+                    }
+                },
+            }
+        )
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entry = {e["case_id"]: e for e in report["entries"]}["1942-ss-iron-crown"]
+        self.assertEqual(entry["label_basis"], "independent_position")
+        self.assertEqual(entry["label_source"], "private_heldout")
+        self.assertNotEqual(entry["miss_km"], 103.54)
+        self.assertEqual(report["validated"]["independent_labels"], 1)
+        self.assertEqual(report["validated"]["consistency_only"], 0)
+
+    def test_precise_point_never_appears_in_the_report(self):
+        self._write(
+            {
+                "cases": {
+                    "1942-ss-iron-crown": {
+                        "point_lat": -38.2412,
+                        "point_lon": 149.5123,
+                    }
+                }
+            }
+        )
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        payload = json.dumps(report)
+        self.assertNotIn("149.5123", payload)
+        self.assertNotIn("-38.2412", payload)
+
+    def test_malformed_file_raises_naming_the_path(self):
+        self._write("{not json")
+        with self.assertRaises(ValueError) as raised:
+            build_measurement_report(MANIFEST, CASES_DIR)
+        self.assertIn("benchmark-labels.json", str(raised.exception))
+
+    def test_out_of_range_point_raises(self):
+        self._write({"cases": {"1942-ss-iron-crown": {"point_lat": 91, "point_lon": 0}}})
+        with self.assertRaises(ValueError) as raised:
+            build_measurement_report(MANIFEST, CASES_DIR)
+        self.assertIn("point_lat", str(raised.exception))
+
+    def test_a_case_without_a_private_label_stays_public(self):
+        self._write({"cases": {"some-other-case": {"point_lat": 0, "point_lon": 0}}})
+        report = build_measurement_report(MANIFEST, CASES_DIR)
+        entry = {e["case_id"]: e for e in report["entries"]}["1942-ss-iron-crown"]
+        self.assertEqual(entry["label_source"], "public_model_input")
 
 
 class ReviewPacketTests(unittest.TestCase):

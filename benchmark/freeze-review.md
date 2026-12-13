@@ -28,7 +28,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `freeze_ready_pending_signoff`
 - label locality: Bass Strait, 44 miles SSW of Gabo Island (register entry S340)
 - identifier kind: register locality with the vessel's loss record
-- label basis: `consistency`
+- label basis: `consistency` (source `public_model_input`)
 - label and observation rows independent: True
 - measurement: `measured`
 - pre-cutoff rows usable: 5
@@ -52,7 +52,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: Kiandra, Snowy Mountains, New South Wales
 - identifier kind: airframe and engine components of VH-UMF
-- label basis: `consistency`
+- label basis: `consistency` (source `public_model_input`)
 - label and observation rows independent: False
 - measurement: `measured_leaked` (model input exists, but its label and observation rows are provisional)
 - pre-cutoff rows usable: 0
@@ -85,7 +85,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: off the Duke of York Islands, Papua New Guinea
 - identifier kind: morphology and photomosaic against the builder's plans
-- label basis: `no_point`
+- label basis: `no_point` (source `none`)
 - label and observation rows independent: True
 - measurement: `not_measurable` (no pre-cutoff bearing-and-distance or route statement in the scored rows)
 - pre-cutoff rows usable: 3
@@ -118,7 +118,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: off North Stradbroke Island, Queensland
 - identifier kind: hospital-ship markings (green band, red crosses, number 47) on ROV imagery
-- label basis: `consistency`
+- label basis: `consistency` (source `public_model_input`)
 - label and observation rows independent: True
 - measurement: `measured_leaked` (model input exists, but its label and observation rows are provisional)
 - pre-cutoff rows usable: 1
@@ -154,7 +154,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: off the Western Australian coast (coarse, as sourced)
 - identifier kind: ROV imagery matched feature by feature against the builder's plans
-- label basis: `no_point`
+- label basis: `no_point` (source `none`)
 - label and observation rows independent: True
 - measurement: `not_measurable` (no independent position or route statement in the scored rows)
 - pre-cutoff rows usable: 2
@@ -189,7 +189,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: off the Western Australian coast (coarse, as sourced)
 - identifier kind: German plans used during ROV inspection
-- label basis: `no_point`
+- label basis: `no_point` (source `none`)
 - label and observation rows independent: True
 - measurement: `not_measurable` (no independent position or route statement in the scored rows)
 - pre-cutoff rows usable: 3
@@ -223,7 +223,7 @@ here is a freeze: only a human signs, by setting `signoff.frozen_by` and
 - state: `not_freezable`
 - label locality: off the New South Wales coast near Port Kembla/Wollongong (as sourced)
 - identifier kind: dimensions, layout and damage matching (no nameplate survives)
-- label basis: `no_point`
+- label basis: `no_point` (source `none`)
 - label and observation rows independent: True
 - measurement: `not_measurable` (every source row is provisional, so no pre-cutoff observation exists)
 - pre-cutoff rows usable: 0
