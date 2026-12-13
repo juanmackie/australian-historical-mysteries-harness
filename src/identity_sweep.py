@@ -343,7 +343,15 @@ def find_identity_pairs(
     era (both years known and more than ``ERA_RULEOUT_YEARS`` apart).
     All thresholds are uncalibrated v1 defaults (see the module docstring).
 
-    Pairwise O(n^2) over usable rows; fine at register scale per chunk.
+    Candidate pairs come from the prefix filter (Mann et al., VLDB 2016,
+    https://www.vldb.org/pvldb/vol9/p636-mann.pdf): name tokens are
+    ordered by document frequency (rarest first), and an inverted index
+    over each row's prefix -- the first ``size - floor(threshold*size)
+    + 2`` tokens (capped at ``size``; the extra token is a
+    floating-point safety margin) -- yields every pair whose token
+    Jaccard can reach ``name_threshold``, since such a pair overlaps in
+    at least ``threshold*size`` tokens of either row. ``name_threshold
+    = 0.0`` opts out of filtering and considers every cross-source pair.
     Each pair's entries are in canonical (source, entry_id) order and the
     result is sorted by (-name_similarity, source_a, entry_a, source_b,
     entry_b), so output does not depend on input row order. If rows
@@ -357,22 +365,50 @@ def find_identity_pairs(
     usable = _usable_rows(rows)
 
     pairs: list[IdentityPair] = []
-    for index, row_a in enumerate(usable):
-        for row_b in usable[index + 1 :]:
-            if row_a.source == row_b.source:
-                continue
-            similarity = _token_similarity(row_a.tokens, row_b.tokens)
-            if similarity < name_threshold:
-                continue
-            if (
-                row_a.year is not None
-                and row_b.year is not None
-                and abs(row_a.year - row_b.year) > ERA_RULEOUT_YEARS
-            ):
-                continue
-            pairs.append(
-                _build_pair(row_a, row_b, similarity, max_year_diff, max_tonnage_ratio)
+
+    def consider(index: int, other: int) -> None:
+        row_a = usable[index]
+        row_b = usable[other]
+        if row_a.source == row_b.source:
+            return
+        similarity = _token_similarity(row_a.tokens, row_b.tokens)
+        if similarity < name_threshold:
+            return
+        if (
+            row_a.year is not None
+            and row_b.year is not None
+            and abs(row_a.year - row_b.year) > ERA_RULEOUT_YEARS
+        ):
+            return
+        pairs.append(
+            _build_pair(row_a, row_b, similarity, max_year_diff, max_tonnage_ratio)
+        )
+
+    if name_threshold == 0.0:
+        for index in range(len(usable)):
+            for other in range(index + 1, len(usable)):
+                consider(index, other)
+    else:
+        frequency: Counter[str] = Counter()
+        for row in usable:
+            frequency.update(row.tokens)
+        # Probe-then-index per row (see src/reprint_detector.py): candidate
+        # storage stays per-row even when many rows share a prefix token.
+        index_by_token: dict[str, list[int]] = {}
+        for index, row in enumerate(usable):
+            ordered = sorted(row.tokens, key=lambda token: (frequency[token], token))
+            prefix_len = min(
+                len(row.tokens),
+                len(row.tokens) - int(name_threshold * len(row.tokens)) + 2,
             )
+            prefix = ordered[:prefix_len]
+            probing: set[int] = set()
+            for token in prefix:
+                probing.update(index_by_token.get(token, ()))
+            for previous in probing:
+                consider(previous, index)
+            for token in prefix:
+                index_by_token.setdefault(token, []).append(index)
 
     pairs.sort(
         key=lambda pair: (

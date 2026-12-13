@@ -34,6 +34,7 @@ so empty quotes can never appear in a reported pair or group.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -156,8 +157,17 @@ def find_reprint_pairs(
     values are expected unique per case; two rows sharing one id never
     pair with each other (a self-pair is meaningless).
 
-    Pairwise O(n^2) over usable rows, with shingles computed once per
-    row; fine at case scale. Each pair's ids are stored in sorted order
+    Candidate pairs come from the prefix filter (Mann et al., VLDB 2016,
+    https://www.vldb.org/pvldb/vol9/p636-mann.pdf): tokens are ordered by
+    document frequency (rarest first), and an inverted index over each
+    row's prefix -- the first ``size - floor(threshold*size) + 2`` tokens
+    (capped at ``size``; the extra token is a floating-point safety
+    margin) -- yields every pair that can reach ``threshold``. A pair
+    at/above threshold overlaps in at least ``threshold*size`` tokens,
+    so fewer than that many tokens of either row lie outside the other
+    row, and the prefixes must share a token. ``threshold=0.0`` opts out
+    of filtering (see below). Shingles are computed once per row. Each
+    pair's ids are stored in sorted order
     and the result is sorted by (-similarity, source_a, source_b), so
     output is deterministic regardless of input row order. If rows
     duplicate a ``source_id``, cross-pairs are deduplicated by
@@ -171,16 +181,46 @@ def find_reprint_pairs(
     entries = _usable_entries(rows, shingle_size)
 
     best: dict[tuple[str, str], float] = {}
-    for index, (id_a, shingles_a) in enumerate(entries):
-        for id_b, shingles_b in entries[index + 1 :]:
-            if id_a == id_b:
-                continue
-            score = jaccard(shingles_a, shingles_b)
-            if score >= threshold:
-                first, second = (id_a, id_b) if id_a < id_b else (id_b, id_a)
-                key = (first, second)
-                if score > best.get(key, -1.0):
-                    best[key] = score
+
+    def consider(index: int, other: int) -> None:
+        id_a, shingles_a = entries[index]
+        id_b, shingles_b = entries[other]
+        if id_a == id_b:
+            return
+        score = jaccard(shingles_a, shingles_b)
+        if score >= threshold:
+            first, second = (id_a, id_b) if id_a < id_b else (id_b, id_a)
+            key = (first, second)
+            if score > best.get(key, -1.0):
+                best[key] = score
+
+    if threshold == 0.0:
+        # Every usable pair qualifies by definition, disjoint ones too.
+        for index in range(len(entries)):
+            for other in range(index + 1, len(entries)):
+                consider(index, other)
+    else:
+        frequency: Counter[tuple[str, ...]] = Counter()
+        for _source_id, shingles in entries:
+            frequency.update(shingles)
+        # Probe-then-index per row: candidates for a row are gathered from
+        # the inverted lists of its prefix tokens, evaluated, and only then
+        # is the row indexed -- so candidate storage stays per-row even
+        # when every row shares a prefix token.
+        index_by_token: dict[tuple[str, ...], list[int]] = {}
+        for index, (_source_id, shingles) in enumerate(entries):
+            ordered = sorted(shingles, key=lambda token: (frequency[token], token))
+            prefix_len = min(
+                len(shingles), len(shingles) - int(threshold * len(shingles)) + 2
+            )
+            prefix = ordered[:prefix_len]
+            probing: set[int] = set()
+            for token in prefix:
+                probing.update(index_by_token.get(token, ()))
+            for previous in probing:
+                consider(previous, index)
+            for token in prefix:
+                index_by_token.setdefault(token, []).append(index)
     pairs = [
         ReprintPair(first, second, score) for (first, second), score in best.items()
     ]

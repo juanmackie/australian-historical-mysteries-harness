@@ -23,6 +23,7 @@ the endpoint moves.
 from __future__ import annotations
 
 import csv
+from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import atan2, cos, degrees, hypot, isfinite, radians, sin
@@ -192,16 +193,6 @@ class DriftResult:
         return (self.end_time - self.start_time).total_seconds() / 3600.0
 
 
-def _sample_at(samples: Sequence[EnvironmentSample], moment: datetime) -> EnvironmentSample:
-    active = samples[0]
-    for sample in samples:
-        if sample.time <= moment:
-            active = sample
-        else:
-            break
-    return active
-
-
 def simulate(
     start_lat: float,
     start_lon: float,
@@ -221,6 +212,12 @@ def simulate(
         raise ValueError("at least one environment sample is required")
     ordered = sorted(samples, key=lambda sample: sample.time)
     policy = parameters or DriftParameters()
+    # Precomputed lookup tables: per step, the active sample and the next
+    # sample boundary are found by bisection over ``times`` (O(log n)) with
+    # ``velocities`` already evaluated, instead of rescanning every sample
+    # on every step. Values are identical to evaluating them per step.
+    times = [sample.time for sample in ordered]
+    velocities = [velocity_ms(sample, policy) for sample in ordered]
     finish = end_time or ordered[-1].time
     if finish < start_time:
         raise ValueError("end_time must not precede start_time")
@@ -232,14 +229,18 @@ def simulate(
     total = 0.0
     moment = start_time
     while moment < finish:
+        following = bisect_right(times, moment)
         if step_minutes is None:
-            next_boundary = min(
-                [sample.time for sample in ordered if sample.time > moment] + [finish]
-            )
+            next_boundary = times[following] if following < len(times) else finish
+            if next_boundary > finish:
+                next_boundary = finish
         else:
             next_boundary = min(moment + timedelta(minutes=step_minutes), finish)
         hours = (next_boundary - moment).total_seconds() / 3600.0
-        east, north = velocity_ms(_sample_at(ordered, moment), policy)
+        # Zero-order hold: last sample at or before ``moment``; before the
+        # first sample, the first sample is active.
+        active = following - 1 if following else 0
+        east, north = velocities[active]
         speed_kmh = hypot(east, north) * 3.6
         distance = speed_kmh * hours
         if distance > 0:
