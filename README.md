@@ -361,7 +361,8 @@ python -m unittest discover -s tests -v
 python methodology/verify.py
 python benchmark/linkage/score.py     # METRIC linkage_f1=<value>
 python benchmark/quotes/score.py      # METRIC quote_f1=<value>
-python methodology/gate.py            # freeze, leak, both rulers, planted-leak
+python benchmark/reconstruction/score.py   # METRIC reconstruction_median_km=<value>
+python methodology/gate.py            # freeze, leak, three rulers, planted-leak
 python -m src.benchmark --review      # the freeze review packet
 ```
 
@@ -414,6 +415,14 @@ The linkage benchmark measures cross-register identity resolution against a
 synthetic answer key and prints a single metric line. It is a measurement, not
 a gate: the number is compared between candidate matchers. See
 `benchmark/linkage/README.md` before changing it.
+
+The reconstruction benchmark generates bearing-and-distance scenarios from a
+known position, reports them with compass-point rounding, whole miles and a
+true-or-magnetic convention, and measures how far the reconstruction lands from
+the truth. Today: median 3.57 km, with the midpoint estimator ahead of both
+tuned solves, and `convention_ambiguous` set in 29 of 60 scenarios because
+rounding genuinely cannot separate the conventions. See
+`benchmark/reconstruction/README.md`.
 
 The quote benchmark measures quote provenance the same way: 28 invented
 excerpt/quote pairs where typography must be tolerated (OCR line breaks,

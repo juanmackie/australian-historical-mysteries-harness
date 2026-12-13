@@ -54,6 +54,8 @@ LINKAGE_SCORE = ROOT / "benchmark" / "linkage" / "score.py"
 LINKAGE_FLOOR = 0.96
 QUOTE_SCORE = ROOT / "benchmark" / "quotes" / "score.py"
 QUOTE_FLOOR = 0.95
+RECONSTRUCTION_SCORE = ROOT / "benchmark" / "reconstruction" / "score.py"
+RECONSTRUCTION_CEILING_KM = 4.5
 VALID_STATES = {
     "proposed_not_frozen",
     FREEZE_READY,
@@ -180,6 +182,35 @@ def gate_quote_ruler() -> list[str]:
     return [f"quote ruler: quote_f1 {value:.6f} (floor {QUOTE_FLOOR:.2f})"]
 
 
+def gate_reconstruction_ceiling() -> list[str]:
+    """Reconstruction error must stay under its measured ceiling."""
+    completed = subprocess.run(
+        [sys.executable, str(RECONSTRUCTION_SCORE)],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    if completed.returncode != 0:
+        raise GateFailure(f"reconstruction scorer exited {completed.returncode}")
+    match = re.search(
+        r"^METRIC reconstruction_median_km=([0-9.]+)$",
+        completed.stdout,
+        re.MULTILINE,
+    )
+    if not match:
+        raise GateFailure("reconstruction scorer printed no metric line")
+    value = float(match.group(1))
+    if value > RECONSTRUCTION_CEILING_KM:
+        raise GateFailure(
+            f"reconstruction median {value:.6f} km exceeds the ceiling "
+            f"{RECONSTRUCTION_CEILING_KM:.1f} km"
+        )
+    return [
+        f"reconstruction: median {value:.3f} km (ceiling "
+        f"{RECONSTRUCTION_CEILING_KM:.1f} km)"
+    ]
+
+
 def gate_planted_leak() -> list[str]:
     """Append a post-cutoff row to a temporary case copy; it must be rejected."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -232,6 +263,7 @@ def run() -> int:
         notes += gate_leak(report, measurement)
         notes += gate_ruler()
         notes += gate_quote_ruler()
+        notes += gate_reconstruction_ceiling()
         notes += gate_planted_leak()
     except GateFailure as failed:
         print(f"GATE FAIL: {failed}", file=sys.stderr)
