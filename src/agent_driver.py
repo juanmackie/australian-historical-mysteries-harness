@@ -198,7 +198,19 @@ def build_pi_argv(
     reaches the agent through the task text, not argv.
     """
     prompt = _prompt_text(role)
-    argv = [pi_binary, "-p", "--no-session"]
+    # Hermetic stage: no MCP servers (their tools would act outside the
+    # case-dir audit), no context-file/extension/skill/prompt-template
+    # loading from the (untrusted) case directory.
+    argv = [
+        pi_binary,
+        "-p",
+        "--no-session",
+        "--no-mcp",
+        "--no-context-files",
+        "--no-extensions",
+        "--no-skills",
+        "--no-prompt-templates",
+    ]
     if "/" in model:
         provider = model.split("/", 1)[0]
         argv.extend(["--provider", provider])
@@ -218,23 +230,38 @@ def build_pi_argv(
 
 
 def _snapshot(case_dir: Path) -> dict[str, str]:
-    """Map relative posix path to SHA-256 for regular files under the case.
+    """Map relative posix path to a content marker for everything under the case.
 
-    ``__pycache__`` directories and symlinks are skipped: the audit covers
-    files the agent wrote inside the case, and a symlink could point out.
+    Regular files map to their SHA-256; symlinks (files or dirs) map to
+    ``symlink-><target>`` and are never followed, so creating one is at
+    least a recorded change. Unreadable files map to a marker carrying
+    mtime/size so later changes are still detected. ``__pycache__`` is
+    NOT pruned: a write anywhere in the case must be visible.
     """
     snapshot: dict[str, str] = {}
     for dirpath, dirnames, filenames in os.walk(case_dir, followlinks=False):
-        dirnames[:] = sorted(name for name in dirnames if name != "__pycache__")
-        for name in sorted(filenames):
+        dirnames[:] = sorted(dirnames)
+        for name in list(dirnames):
             path = Path(dirpath) / name
             if path.is_symlink():
-                continue
+                rel = path.relative_to(case_dir).as_posix()
+                snapshot[rel] = f"symlink->{os.readlink(path)}"
+                dirnames.remove(name)
+        for name in sorted(filenames):
+            path = Path(dirpath) / name
             rel = path.relative_to(case_dir).as_posix()
+            if path.is_symlink():
+                snapshot[rel] = f"symlink->{os.readlink(path)}"
+                continue
             try:
                 snapshot[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
             except OSError:
-                snapshot[rel] = "<unreadable>"
+                try:
+                    stat = path.stat()
+                    marker = f"<unreadable:{stat.st_mtime_ns}:{stat.st_size}>"
+                except OSError:
+                    marker = "<unreadable>"
+                snapshot[rel] = marker
     return snapshot
 
 
@@ -456,7 +483,7 @@ def make_pi_solver(
         stage_timeout = (
             timeout_cap_seconds
             if timeout is None
-            else min(timeout_cap_seconds, timeout)
+            else min(timeout_cap_seconds, max(timeout, 0.1))
         )
         task = build_task(case_path, role, task_template)
         result = run_pi_stage(

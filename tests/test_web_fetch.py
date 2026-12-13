@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.connectors.web_fetch import (  # noqa: E402
+    FetchedPage,
     WebFetchConfig,
     WebFetchError,
     _GuardedRedirectHandler,
@@ -78,6 +79,19 @@ class HtmlExtractionTests(unittest.TestCase):
             html_to_text(b"<html><body><p>Hello</p></body></html>", ""),
             "Hello",
         )
+
+    def test_unclosed_nav_does_not_swallow_body(self):
+        text = html_to_text(b"<html><body><nav>menu<p>Body text</p>", "text/html")
+        self.assertIn("Body text", text)
+
+    def test_meta_charset_and_utf16_bom_decode(self):
+        latin = (
+            b'<html><head><meta charset="windows-1252"></head>'
+            b"<body><p>caf\xe9</p></body></html>"
+        )
+        self.assertIn("caf\u00e9", html_to_text(latin, ""))
+        utf16 = "<html><body><p>ok</p></body></html>".encode("utf-16")
+        self.assertIn("ok", html_to_text(utf16, "text/html"))
 
     def test_bad_bytes_never_raise(self):
         text = html_to_text(b"\xff\xfe<p>ok</p>", "text/html")
@@ -157,6 +171,9 @@ class SsrfGuardTests(unittest.TestCase):
             "http://printer.local/x",
             "http://127.1/",
             "http://0x7f000001/",
+            "http://127.0x0.0.1/",
+            "http://10.0x0.0.1/",
+            "http://0177.0.0.1/",
             "ftp://example.test/x",
             "http://user:pass@example.test/x",
         ]
@@ -299,6 +316,35 @@ class IngestTests(unittest.TestCase):
                     excerpt.read_text(encoding="utf-8"),
                 )
             )
+
+    def test_ingest_rejects_non_2xx_fetcher_response(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            page = FetchedPage(
+                url="https://example.test/x",
+                requested_url="https://example.test/x",
+                status=404,
+                content_type="text/html",
+                text="not found",
+                sha256="0" * 64,
+            )
+            with self.assertRaises(WebFetchError):
+                ingest_to_excerpt(
+                    "https://example.test/x", case, "evidence/x.txt",
+                    fetcher=lambda url: page,
+                )
+            self.assertFalse((case / "evidence" / "x.txt").exists())
+
+    def test_ingest_rejects_empty_excerpt_relpath(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            with self.assertRaises(ValueError):
+                ingest_to_excerpt(
+                    "https://example.test/x", case, "",
+                    fetcher=lambda url: (_ for _ in ()).throw(AssertionError("must not fetch")),
+                )
 
     def test_ingest_rejects_excerpt_outside_case(self):
         with tempfile.TemporaryDirectory() as tmp:

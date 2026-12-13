@@ -65,11 +65,13 @@ module must not turn that honest 0 into a false 1 just by its naming.
 from __future__ import annotations
 
 import argparse
+import codecs
 import hashlib
 import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import tempfile
 import time
@@ -163,11 +165,6 @@ class FetchedPage:
 
 # -- URL guard ---------------------------------------------------------
 
-#: Hosts that look like an IP but are not one to ``ipaddress``; the OS
-#: resolver still expands them (IPv4 shorthand, hex form).
-_NUMERIC_HOST_RE = re.compile(r"^(?:[0-9.]+|0x[0-9a-fx.]+)$")
-
-
 def _validate_url(
     url: str, allowed_schemes: tuple[str, ...] = DEFAULT_ALLOWED_SCHEMES
 ) -> None:
@@ -198,11 +195,15 @@ def _validate_url(
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        if _NUMERIC_HOST_RE.match(host):
-            raise WebFetchError(
-                f"URL host is not a standard IP form: {host}"
-            ) from None
-        return
+        # Numeric IPv4 spellings ipaddress rejects but glibc resolves
+        # (127.1, 0x7f000001, 127.0x0.0.1, octal octets): inet_aton
+        # parses numeric forms only (no DNS), so a host it accepts is
+        # an IP literal in disguise and must pass the same checks.
+        try:
+            packed = socket.inet_aton(host)
+        except (OSError, UnicodeError):
+            return  # ordinary hostname
+        address = ipaddress.ip_address(packed)
     if (
         address.is_private
         or address.is_loopback
@@ -336,9 +337,12 @@ def _cache_lookup(
         return None
     body_path = config.cache_dir / f"{body_hash}.body"
     try:
-        return body_path.read_bytes(), index, body_path
+        body = body_path.read_bytes()
     except OSError:
         return None
+    if hashlib.sha256(body).hexdigest() != body_hash:
+        return None  # corrupt/tampered body: treat as a cache miss
+    return body, index, body_path
 
 
 def _cache_store(
@@ -393,17 +397,37 @@ def _charset(content_type: str) -> str | None:
 
 
 def _decode(body: bytes, content_type: str) -> str:
-    charset = _charset(content_type) or "utf-8"
+    # BOMs first (UTF-16 pages decode to mojibake otherwise), then the
+    # content-type charset, then a <meta charset> declaration sniffed
+    # from the head of the document.
+    # UTF-16 only when the BOM is followed by a UTF-16-encoded '<':
+    # a stray FF FE prefix on an otherwise UTF-8 body is garbage bytes,
+    # not a UTF-16 document (and must not swallow the real text).
+    if body[:4] in (codecs.BOM_UTF16_LE + b"<\x00", codecs.BOM_UTF16_BE + b"\x00<"):
+        return body.decode("utf-16", errors="replace")
+    if body.startswith(codecs.BOM_UTF8):
+        return body.decode("utf-8-sig", errors="replace")
+    charset = _charset(content_type)
+    if charset is None:
+        match = re.search(
+            rb"<meta[^>]+charset\s*=\s*['\"]?([a-zA-Z0-9._-]+)",
+            body[:4096],
+            re.IGNORECASE,
+        )
+        if match:
+            charset = match.group(1).decode("ascii", errors="replace")
     try:
-        return body.decode(charset, errors="replace")
+        return body.decode(charset or "utf-8", errors="replace")
     except LookupError:
         return body.decode("utf-8", errors="replace")
 
 
-_SKIP_TAGS = frozenset(
-    {"script", "style", "nav", "footer", "header", "aside", "noscript",
-     "template"}
-)
+_HARD_SKIP_TAGS = frozenset({"script", "style", "noscript", "template"})
+# Nav/header/footer/aside are chrome when properly closed, but an
+# unclosed one must not swallow the rest of the page: their text is
+# buffered and flushed at EOF if the tag was never closed.
+_SOFT_SKIP_TAGS = frozenset({"nav", "footer", "header", "aside"})
+_SKIP_TAGS = _HARD_SKIP_TAGS | _SOFT_SKIP_TAGS
 _BLOCK_TAGS = frozenset(
     {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "br",
      "section", "article", "table", "ul", "ol", "blockquote", "pre", "hr"}
@@ -417,12 +441,16 @@ class _TextExtractor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.chunks: list[str] = []
         self._skipping: list[str] = []
+        self._soft_skipping: list[str] = []
+        self._soft_buffer: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
-        if tag in _SKIP_TAGS:
+        if tag in _HARD_SKIP_TAGS:
             self._skipping.append(tag)
-        elif not self._skipping and tag in _BLOCK_TAGS:
+        elif tag in _SOFT_SKIP_TAGS:
+            self._soft_skipping.append(tag)
+        elif not self._skipping and not self._soft_skipping and tag in _BLOCK_TAGS:
             self.chunks.append("\n")
 
     def handle_endtag(self, tag):
@@ -434,12 +462,24 @@ class _TextExtractor(HTMLParser):
                     if self._skipping.pop() == tag:
                         break
             return
+        if self._soft_skipping:
+            if tag in self._soft_skipping:
+                while self._soft_skipping:
+                    if self._soft_skipping.pop() == tag:
+                        break
+                if not self._soft_skipping:
+                    self._soft_buffer = []  # properly closed chrome: drop it
+            return
         if tag in _BLOCK_TAGS:
             self.chunks.append("\n")
 
     def handle_data(self, data):
-        if not self._skipping:
-            self.chunks.append(data)
+        if self._skipping:
+            return
+        if self._soft_skipping:
+            self._soft_buffer.append(data)
+            return
+        self.chunks.append(data)
 
 
 def _tidy(raw: str) -> str:
@@ -466,6 +506,10 @@ def _html_to_text(html: str) -> str:
         parser.close()
     except Exception:  # malformed markup: keep what was collected
         pass
+    if parser._soft_skipping:
+        # Unclosed soft-skip tag: its buffered text is page content the
+        # malformed markup would otherwise swallow — recover it.
+        parser.chunks.extend(parser._soft_buffer)
     return _tidy("".join(parser.chunks))
 
 
@@ -641,13 +685,19 @@ def ingest_to_excerpt(
     count of the text. The raw-body hash in :class:`FetchedPage` is a
     different value and must not be used in ``sources.csv``.
     """
+    if not str(excerpt_relpath).strip():
+        raise ValueError("excerpt_relpath must be non-empty")
     base = Path(case_dir).resolve()
     target = (base / Path(excerpt_relpath)).resolve()
-    if not target.is_relative_to(base):
+    if not target.is_relative_to(base) or target == base:
         raise ValueError(
             f"excerpt path escapes the case directory: {excerpt_relpath}"
         )
     page = (fetcher or get_page)(url)
+    if not 200 <= page.status < 300:
+        raise WebFetchError(
+            f"refusing to ingest HTTP {page.status} response from {url}"
+        )
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page.text, encoding="utf-8")
     return {

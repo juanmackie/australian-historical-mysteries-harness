@@ -177,6 +177,14 @@ class TaskTests(unittest.TestCase):
             build_task(CASES / FIXTURE, "archivist", "{nope}")
 
 
+def _copy_case(tmp):
+    copy = Path(tmp) / FIXTURE
+    shutil.copytree(
+        CASES / FIXTURE, copy, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    return copy
+
+
 class RunStageTests(unittest.TestCase):
     def test_fake_runner_writes_agent_file_no_violation(self):
         runner = fake_runner(
@@ -290,6 +298,50 @@ class RunStageTests(unittest.TestCase):
                     runner=None,
                 )
             self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
+    def test_symlink_creation_is_flagged_by_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_case(tmp)
+            outside = Path(tmp) / "outside.txt"
+            outside.write_text("outside", encoding="utf-8")
+
+            def fake_runner(argv, cwd, timeout):
+                (Path(cwd) / "agent-link").symlink_to(outside)
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            result = run_pi_stage(
+                case_dir, "archivist", "task", runner=fake_runner
+            )
+            self.assertTrue(
+                any("agent-link" in v for v in result.violations),
+                result.violations,
+            )
+
+    def test_solver_timeout_zero_is_clamped_positive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_case(tmp)
+            seen = {}
+
+            def fake_runner(argv, cwd, timeout):
+                seen["timeout"] = timeout
+                agent_dir = Path(cwd) / "agent"
+                agent_dir.mkdir(exist_ok=True)
+                (agent_dir / "stage-results.json").write_text(
+                    json.dumps(
+                        {
+                            "agent": "fake",
+                            "stages": {"a": {"result": "pass"}},
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            solver = make_pi_solver("archivist", runner=fake_runner)
+            stages, _details = solver(case_dir, timeout=0)
+            self.assertGreaterEqual(seen["timeout"], 0.1)
+            self.assertEqual(stages["agent"], "pass")
 
 
 class SolverIntegrationTests(unittest.TestCase):
