@@ -122,6 +122,7 @@ Open it in a browser.
     06-intake-wizard.md       start and work through a case
   src/
     navigation.py             bearings, declination, destination, ranking, ranges
+    vetamore.py               multi-observation reconstruction: convention/unit combos, 3 estimates, catalogue ranks
     scoring.py                transparent multi-factor scoring
     drift.py                  time-stepped drift and sensitivity interface
     source_table.py           sources.csv validation and citation checks
@@ -174,6 +175,11 @@ dependency.
    fields, exports GeoJSON, and draws an SVG map with a km grid.
 3. **Physics.** `navigation.py` corrects a compass bearing with a dated,
    sourced declination and computes a position with an uncertainty polygon.
+   With two or more bearing+distance reports (`inputs/observations.json`),
+   `vetamore.py` runs the Vetamore technique: it tests true/magnetic ×
+   nautical/statute combinations by endpoint-gap closure, computes
+   midpoint, ray-intersection and reciprocal estimates, and ranks every
+   candidate by distance to each (`results/vetamore_comparison.csv`).
    `drift.py` integrates imported wind/current series and runs sensitivity
    cases.
 4. **Ranking.** `scoring.py` gives every candidate a component breakdown, a

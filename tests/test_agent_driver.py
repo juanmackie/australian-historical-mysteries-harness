@@ -655,6 +655,48 @@ class SolverIntegrationTests(unittest.TestCase):
         self.assertEqual(stages["agent"], "skipped")
         self.assertEqual(details["declared_solved"], "false")
 
+    def test_declared_accepts_identical_fresh_verifier_report(self):
+        # The report is unlinked before the verifier, so rewriting
+        # byte-identical content still counts as fresh.
+        runner = self._planner_runner(declared=True, verifier_result="pass")
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            report = copy / "verification" / "verifier-report.md"
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text("PASS", encoding="utf-8")
+            _stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(details["declared_solved"], "true")
+
+    def test_per_stage_tokens_are_ledgered(self):
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            case_dir = Path(cwd)
+            if prompt.startswith("# Role 07"):
+                agent_dir = case_dir / "agent"
+                agent_dir.mkdir(parents=True, exist_ok=True)
+                (agent_dir / "plan.json").write_text(
+                    json.dumps({"next_actions": ["archivist", "mapper"]}),
+                    encoding="utf-8",
+                )
+                write_stage_results(case_dir, STAGE_RESULTS_OK)
+            elif prompt.startswith("# Role 01"):
+                write_stage_results(
+                    case_dir,
+                    {
+                        "agent": "fake-archivist",
+                        "stages": {"a": {"result": "fail", "detail": "bad evidence"}},
+                    },
+                )
+            else:
+                write_stage_results(case_dir, STAGE_RESULTS_OK)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertTrue(details["agent_stage:archivist"].startswith("fail"))
+        self.assertEqual(stages["agent"], "pass")  # last stage (mapper) token
+
     def test_budget_split_skips_later_actions(self):
         # Injected durations (each pi run "takes" 10s of clock) instead
         # of wall-clock sleeps, so the split cannot flake on a slow host.

@@ -100,6 +100,14 @@ EVENT_COMPARE = (
     "results/timeline.md",
     "results/timeline_report.json",
 )
+VETAMORE_COMPARE = (
+    "results/ranked.csv",
+    "results/ranked.md",
+    "results/reconstruction.json",
+    "results/vetamore_comparison.csv",
+    "results/public_candidates.geojson",
+    "results/uncertainty_area.geojson",
+)
 COMPARE_BY_TYPE = {
     "wreck-matching": COMPARE,
     "drift-reconstruction": DRIFT_COMPARE,
@@ -158,7 +166,9 @@ def scan_csv(path: Path, checker: Checker) -> None:
             try:
                 number = float(value)
             except ValueError:
-                checker.check(False, f"redaction: non-numeric coordinate {value!r} in {path.name}")
+                checker.check(
+                    False, f"redaction: non-numeric coordinate {value!r} in {path.name}"
+                )
                 continue
             checker.check(
                 decimal_places(number) <= MAX_PUBLIC_DECIMALS,
@@ -262,6 +272,13 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
     # would silently pass a mistyped/broken runnable case.
     declared_type = case_type(case_dir)
     compare_list = COMPARE_BY_TYPE.get(declared_type, ())
+    # Multi-observation Vetamore cases write no drift outputs; compare
+    # the comparison table instead of the drift files.
+    if (
+        declared_type == "wreck-matching"
+        and (case_dir / "inputs" / "observations.json").is_file()
+    ):
+        compare_list = VETAMORE_COMPARE
     fig_rel = None
     fig_error = None
     if declared_type in FIGURE_BY_TYPE:
@@ -331,7 +348,9 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
                                 f"recomputed {fig_rel} matches published",
                             )
     else:
-        print(f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)")
+        print(
+            f"SKIP: {case_dir.name}: re-run/compare (no runnable type with published results)"
+        )
 
     # 7. Figures are well-formed XML.
     figures_dir = case_dir / "figures"
@@ -340,7 +359,9 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
             try:
                 ET.parse(figure)
             except (OSError, ET.ParseError) as error:
-                checker.check(False, f"figure {figure.name} is well-formed SVG", str(error))
+                checker.check(
+                    False, f"figure {figure.name} is well-formed SVG", str(error)
+                )
             else:
                 checker.check(True, f"figure {figure.name} is well-formed SVG")
 
@@ -373,9 +394,17 @@ def resolve_case(name: str) -> Path | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--all", action="store_true", help="verify every case under cases/ (default)")
-    group.add_argument("--case", metavar="ID", help="verify one case named under cases/")
-    group.add_argument("--case-path", metavar="PATH", help="verify one case directory by path (e.g. a temp copy; used by the factory orchestrator)")
+    group.add_argument(
+        "--all", action="store_true", help="verify every case under cases/ (default)"
+    )
+    group.add_argument(
+        "--case", metavar="ID", help="verify one case named under cases/"
+    )
+    group.add_argument(
+        "--case-path",
+        metavar="PATH",
+        help="verify one case directory by path (e.g. a temp copy; used by the factory orchestrator)",
+    )
     options = parser.parse_args(argv)
 
     if not FIGURE_BY_TYPE <= set(COMPARE_BY_TYPE):
@@ -388,7 +417,10 @@ def main(argv: list[str] | None = None) -> int:
     if options.case_path:
         path = Path(options.case_path)
         if not path.is_dir():
-            print(f"error: case path is not a directory: {options.case_path!r}", file=sys.stderr)
+            print(
+                f"error: case path is not a directory: {options.case_path!r}",
+                file=sys.stderr,
+            )
             return 2
         case_dirs = [path.resolve()]
     elif options.case:

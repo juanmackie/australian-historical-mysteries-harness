@@ -158,8 +158,8 @@ Stop conditions, in the order they are decided:
   `declared_solved` true, the `agent` stage passed or warned (minor
   findings only), and `validate`/`quotes` passed. The planner-led
   pi solver only sets that after the planner declares the case solved
-  (with `agent/verdict.md`) and a fresh verifier stage freshly writes
-  its stage results.
+  (with a fresh `agent/verdict.md`) and a fresh verifier stage writes
+  both its stage results and `verification/verifier-report.md`.
 - `stalled`: at least two iterations ran with no progress (no level rise
   and identical stage results, with error text normalised away).
 - `assessor_error`: the maturity assessor raised; the loop stops cleanly
@@ -392,6 +392,41 @@ PATH binary the lane fails with a typed `not_found` error;
 `tests/test_rustscrapling.py`). This
 supersedes the earlier "never shells out to an external renderer"
 stance for `agent-browser`, which remains a manual option only.
+
+### Vetamore multi-observation reconstruction
+
+When a case has two or more bearing+distance reports from known
+reference points, the wreck-matching runner switches from the legacy
+single-observation path to the Vetamore technique
+(`src/vetamore.py`, reimplemented from the method in
+https://github.com/byrohan/Vetamore — ideas only, no code copied; see
+`references/upstream-audit.md`):
+
+- Input: `inputs/observations.json` — per-reference dated
+  declinations (value/uncertainty/source/date/source_id; sourced,
+  never invented) and reports (reference name/lat/lon, bearing as
+  reported, distance, unit, source_id). Every source_id must resolve
+  to a `sources.csv` row or the runner rejects the file.
+  The archivist role writes it from opened sources (see
+  `prompts/01-archivist.md` step 10); the planner instructs this for
+  multi-report wreck cases (`prompts/07-planner.md`).
+- Combinations tested: true vs magnetic (dated declination per
+  reference) × nautical vs statute miles for ambiguous "miles"
+  reports (explicit km stays km). Each combination projects the
+  endpoints; the endpoint gap selects the best reading without using
+  any candidate, and an optimal-common-rotation fit is compared with
+  the predicted declination as a diagnostic.
+- Estimates per combination: endpoint midpoint, bearing-ray
+  intersection, and reciprocal-bearing solve. Every catalogue
+  candidate is ranked by distance to each estimate
+  (`results/vetamore_comparison.csv`); `reconstruction.json` reports
+  the plurality winner with its win fraction, and "consistent" only
+  when it ranks first under every combination and mode.
+- Scoring: `ranked.csv` still scores candidates (distance + size/
+  cargo/date components) against the best combination's midpoint.
+  Any winner here is a search priority, not an identification:
+  attributes used to select it cannot later confirm it, and a verdict
+  still needs an independent identifier (see the claim rules).
 
 ## What v1 does not do
 

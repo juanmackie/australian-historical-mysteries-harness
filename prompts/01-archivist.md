@@ -73,3 +73,14 @@ summarise from memory and you do not fill gaps with plausible detail.
 8. Cite the source from prose as `[S:SRC-0001]`.
 9. Update the research trail with the search terms used and the negative
    results. A search that found nothing is evidence and must be recorded.
+10. Multi-report wreck cases: when opened sources give bearing+distance
+    reports from two or more known reference points, also write
+    `inputs/observations.json` for the Vetamore reconstruction:
+    `declinations` (per reference: value_deg, uncertainty_deg, source,
+    date, source_id) from a cited source, and `observations`
+    (reference name/lat/lon, bearing_deg as reported, distance,
+    distance_unit, source_id). Every `source_id` must resolve to a
+    row you added to `sources.csv` — the runner rejects the file
+    otherwise.
+    Copy bearings/distances exactly as reported; do not pre-convert
+    magnetic bearings or miles — the technique tests those readings.

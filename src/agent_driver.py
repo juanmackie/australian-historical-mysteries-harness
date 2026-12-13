@@ -650,6 +650,7 @@ def make_pi_solver(
 
         case_path = Path(case_dir)
         runs: list[AgentRunResult] = []
+        stage_tokens: dict[str, tuple[str, str]] = {}
         spent = 0.0
 
         def run_role(stage_role, template=None, summary=None):
@@ -674,6 +675,11 @@ def make_pi_solver(
             )
             spent += result.duration_seconds
             runs.append(result)
+            # Record this stage's own token now: the next stage unlinks
+            # stage-results.json, so without this only the last
+            # stage's outcome would survive into the ledger.
+            token, token_detail = file_stage(case_path)
+            stage_tokens[stage_role] = (token, token_detail)
             return result
 
         def _ok(result) -> bool:
@@ -711,6 +717,7 @@ def make_pi_solver(
         if declared:
             actions = ["verifier"]
             _fresh_file("agent/stage-results.json")
+            _fresh_file("verification/verifier-report.md")
         verifier_result = None
         for action in actions:
             if timeout is not None and spent >= timeout:
@@ -750,6 +757,10 @@ def make_pi_solver(
             audit = "violations: " + "; ".join(all_violations)
             current = details.get("agent", "")
             details["agent"] = (f"{current}; {audit}" if current else audit)[
+                :MAX_DETAIL
+            ]
+        for stage_role, (token, token_detail) in stage_tokens.items():
+            details[f"agent_stage:{stage_role}"] = f"{token}: {token_detail}"[
                 :MAX_DETAIL
             ]
         details["planner"] = (

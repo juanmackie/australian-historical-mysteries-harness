@@ -44,6 +44,17 @@ Rules:
 - Empty `next_actions` with `declared_solved: false` means: nothing
   useful to run this iteration. Use it only when the case is genuinely
   blocked (for example `CONSULTATION REQUIRED`), and say why.
+- Wreck/loss cases with two or more bearing+distance reports: use the
+  Vetamore technique. Instruct the archivist to record every report in
+  `inputs/observations.json` (`declinations` per reference with
+  value_deg+source+date+uncertainty_deg+source_id, `observations`: reference
+  name/lat/lon, bearing_deg, distance, distance_unit, source_id —
+  every source_id resolving to a sources.csv row) from opened sources, with a sources.csv
+  row for the report and for each declination. The controller's
+  deterministic run then tests true/magnetic × nautical/statute
+  combinations, computes midpoint/ray/reciprocal estimates, and ranks
+  the catalogue (`results/vetamore_comparison.csv`). Never invent a
+  declination: without a sourced one, say so in the rationale.
 - `declared_solved: true` only when `sources.csv` rows with verbatim
   quotes and locators actually support the conclusion, the leading
   hypothesis has survived a sceptic pass, and you have written

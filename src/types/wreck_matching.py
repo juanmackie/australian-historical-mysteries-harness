@@ -37,6 +37,15 @@ string, else ``ValueError``):
 - ``compass_label``: map ray label for the uncorrected observation
   bearing. Default: ``"compass <bearing_deg>° (uncorrected)"``.
 
+Multi-observation (Vetamore) path: when ``inputs/observations.json``
+exists in the case, the single ``observation``/``drift`` config keys
+are not required. The observations file holds ``declinations``
+(per-reference dated Declination values) and ``observations``
+(reference/bearing_deg/distance/distance_unit reports); the runner
+then executes the Vetamore technique in :mod:`src.vetamore`, requiring
+only ``public_precision``, ``evidence_profile`` and
+``scoring_weights`` from ``case-config.json``.
+
 Case 000 sets ``runner_title="Case 000"``,
 ``map_title="Case 000 · reconstructed position and candidates"`` and
 ``figure_stem="case000_map"`` to preserve byte-identical outputs.
@@ -75,8 +84,10 @@ from src.geo_output import (
 )
 from src.navigation import (
     BearingDistance,
+    CandidatePosition,
     Declination,
     ReferencePoint,
+    compass_to_true,
     haversine_km,
     nautical_miles_to_km,
     reconstruct,
@@ -88,7 +99,8 @@ from src.scoring import (
     rank_candidates,
     score_candidate,
 )
-from src.source_table import validate_case
+from src.vetamore import analyse_reports, parse_observations
+from src.source_table import ValidationReport, load_sources, validate_case
 from src.types.common import (
     _optional_config_string,
     figure_relpath,
@@ -121,6 +133,302 @@ def write_ranked_markdown(path: Path, breakdowns, label: str = "") -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def _run_vetamore_case(
+    case_dir: Path,
+    output: Path,
+    config: dict,
+    *,
+    synthetic: bool,
+    label: str,
+    runner_title: str,
+    map_title: str,
+    figure_rel,
+    case_id_for_defaults: str,
+) -> int:
+    """Multi-observation Vetamore path (inputs/observations.json present).
+
+    Requires config keys ``public_precision``, ``evidence_profile`` and
+    ``scoring_weights`` only — no single ``observation``/``drift`` keys.
+    Writes the usual ranked outputs scored against the best-gap
+    combination's midpoint, plus ``vetamore_comparison.csv`` with
+    distance-only ranks for every combination and mode.
+    """
+    decimals = int(config["public_precision"]["model_decimals"])
+    candidate_decimals = int(config["public_precision"]["candidate_decimals"])
+    obs_path = case_dir / "inputs" / "observations.json"
+    data = obs_path.read_bytes()
+    if len(data) > 1_000_000:
+        raise ValueError("inputs/observations.json: exceeds the 1MB size cap")
+    try:
+        spec = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"inputs/observations.json: invalid JSON: {error}") from error
+    source_ids = {
+        str(row.get("source_id") or "")
+        if isinstance(row, dict)
+        else str(getattr(row, "source_id", "") or "")
+        for row in load_sources(case_dir / "sources.csv", ValidationReport())
+    }
+    reports, declinations = parse_observations(spec, source_ids)
+    candidates = [
+        Candidate.from_mapping(r) for r in read_rows(case_dir / "candidates.csv")
+    ]
+    if not candidates:
+        raise ValueError("candidates.csv has no candidate rows")
+    positions = [CandidatePosition(c.candidate_id, c.lat, c.lon) for c in candidates]
+    analysis = analyse_reports(reports, declinations, positions)
+    best = analysis.best_result()
+
+    profile = EvidenceProfile(**config["evidence_profile"])
+    weights = ScoreWeights(**config["scoring_weights"])
+    breakdowns = rank_candidates(
+        [
+            score_candidate(
+                c, analysis.primary_lat, analysis.primary_lon, profile, weights
+            )
+            for c in candidates
+        ]
+    )
+
+    results_dir = output / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    (output / "figures").mkdir(parents=True, exist_ok=True)
+    ranked_rows = [item.to_row() for item in breakdowns]
+    write_csv(results_dir / "ranked.csv", ranked_rows, list(ranked_rows[0].keys()))
+    write_ranked_markdown(results_dir / "ranked.md", breakdowns, label)
+    comparison = analysis.comparison_rows()
+    write_csv(
+        results_dir / "vetamore_comparison.csv",
+        comparison,
+        [
+            "convention",
+            "unit",
+            "mode",
+            "endpoint_gap_km",
+            "candidate_id",
+            "distance_km",
+            "rank",
+        ],
+    )
+
+    if best.convention == "magnetic":
+        first_true_bearing = compass_to_true(
+            reports[0].bearing_deg, declinations[reports[0].reference.name]
+        )
+    else:
+        first_true_bearing = float(reports[0].bearing_deg) % 360.0
+    radius_km = max(analysis.mode_spread_km, best.endpoint_gap_km)
+    reconstruction = {
+        "case_id": case_id_for_defaults,
+        "synthetic": synthetic,
+        "label": label,
+        "method": "vetamore multi-observation bearing reconstruction (src/vetamore.py)",
+        "date": spec.get("date"),
+        "best_convention": analysis.best_convention,
+        "best_unit": analysis.best_unit,
+        "endpoint_gap_km": round(best.endpoint_gap_km, 3),
+        "optimal_rotation_deg": round(best.optimal_rotation_deg, 3),
+        "mode_spread_km": round(analysis.mode_spread_km, 3),
+        "consistent_winner_id": analysis.consistent_winner_id,
+        "winner_id": analysis.winner_id,
+        "winner_wins": analysis.winner_wins,
+        "winner_total": analysis.winner_total,
+        "winner_fraction": round(analysis.winner_fraction, 3),
+        "mean_declination_deg": (
+            round(
+                sum(d.value_deg for d in declinations.values()) / len(declinations),
+                3,
+            )
+            if declinations
+            else None
+        ),
+        "reference": {
+            "name": reports[0].reference.name,
+            "public_lat": round(reports[0].reference.lat, decimals),
+            "public_lon": round(reports[0].reference.lon, decimals),
+        },
+        "declination": (
+            {
+                "value_deg": first_declination.value_deg,
+                "uncertainty_deg": first_declination.uncertainty_deg,
+                "source": first_declination.source,
+                "date": first_declination.date,
+            }
+            if (first_declination := declinations.get(reports[0].reference.name))
+            else {}
+        ),
+        "true_bearing_deg": round(first_true_bearing, 3),
+        "public_center_lat": round(analysis.primary_lat, decimals),
+        "public_center_lon": round(analysis.primary_lon, decimals),
+        "uncertainty_radius_km": round(radius_km, 3),
+        "declinations": {
+            name: {
+                "value_deg": d.value_deg,
+                "uncertainty_deg": d.uncertainty_deg,
+                "source": d.source,
+                "date": d.date,
+            }
+            for name, d in sorted(declinations.items())
+        },
+        "observations": [
+            {
+                "reference": r.reference.name,
+                "public_lat": round(r.reference.lat, decimals),
+                "public_lon": round(r.reference.lon, decimals),
+                "bearing_deg": r.bearing_deg,
+                "distance": r.distance,
+                "unit": r.unit,
+            }
+            for r in reports
+        ],
+        "note": (
+            "Search-priority area from multi-observation reconstruction. "
+            "Not a discovered location."
+        ),
+    }
+    assert_public_safe(reconstruction, max_decimals=decimals)
+    write_json(results_dir / "reconstruction.json", reconstruction)
+
+    candidate_features = []
+    for item in breakdowns:
+        candidate = next(c for c in candidates if c.candidate_id == item.candidate_id)
+        candidate_features.append(
+            point_feature(
+                candidate.lat,
+                candidate.lon,
+                {
+                    "candidate_id": candidate.candidate_id,
+                    "name": candidate.name or "",
+                    "rank": item.rank,
+                    "total": round(item.total, 2),
+                    "eliminated": item.eliminated,
+                    "precision": f"public: rounded to {candidate_decimals} decimal places",
+                },
+                decimals=candidate_decimals,
+            )
+        )
+    write_public_geojson(
+        results_dir / "public_candidates.geojson",
+        feature_collection(candidate_features),
+        max_decimals=decimals,
+    )
+    write_public_geojson(
+        results_dir / "uncertainty_area.geojson",
+        feature_collection(
+            [
+                point_feature(
+                    analysis.primary_lat,
+                    analysis.primary_lon,
+                    {
+                        "kind": "reconstructed centre",
+                        "note": "Search-priority area, not a discovery.",
+                    },
+                    decimals=decimals,
+                ),
+                polygon_feature(
+                    uncertainty_circle(
+                        analysis.primary_lat,
+                        analysis.primary_lon,
+                        radius_km,
+                        points=48,
+                        decimals=decimals,
+                    ),
+                    {"kind": "mode/gap uncertainty area"},
+                ),
+            ]
+        ),
+        max_decimals=decimals,
+    )
+
+    extent_km = max(45.0, radius_km * 1.5)
+    map_points = [
+        MapPoint(
+            r.reference.lat,
+            r.reference.lon,
+            f"{r.reference.name} (reference)",
+            "reference",
+        )
+        for r in reports
+    ]
+    map_points.append(
+        MapPoint(
+            analysis.primary_lat,
+            analysis.primary_lon,
+            f"Reconstructed centre ±{radius_km:.1f} km",
+            "reconstructed",
+        )
+    )
+    for item in breakdowns:
+        candidate = next(c for c in candidates if c.candidate_id == item.candidate_id)
+        distance = haversine_km(
+            analysis.primary_lat, analysis.primary_lon, candidate.lat, candidate.lon
+        )
+        suffix = " (eliminated)" if item.eliminated else ""
+        map_points.append(
+            MapPoint(
+                candidate.lat,
+                candidate.lon,
+                f"{candidate.name or candidate.candidate_id} {distance:.1f} km{suffix}",
+                "candidate",
+            )
+        )
+    rays = []
+    for r in reports:
+        if best.convention == "magnetic":
+            true_bearing = compass_to_true(
+                r.bearing_deg, declinations[r.reference.name]
+            )
+        else:
+            true_bearing = float(r.bearing_deg) % 360.0
+        rays.append(
+            MapRay(
+                r.reference.lat,
+                r.reference.lon,
+                true_bearing,
+                extent_km,
+                f"{r.reference.name} {best.convention} {true_bearing:.1f}°",
+            )
+        )
+    write_svg_map(
+        output / figure_rel,
+        title=map_title,
+        subtitle=label,
+        center_lat=analysis.primary_lat,
+        center_lon=analysis.primary_lon,
+        extent_km=extent_km,
+        points=map_points,
+        polygons=[
+            MapPolygon(
+                uncertainty_circle(
+                    analysis.primary_lat,
+                    analysis.primary_lon,
+                    radius_km,
+                    points=48,
+                    decimals=decimals,
+                ),
+                f"mode/gap uncertainty (±{radius_km:.1f} km radius)",
+                "uncertainty",
+            )
+        ],
+        rays=rays,
+        caption=(
+            "SYNTHETIC data, not a real place or wreck. The shaded area is a search-priority "
+            "area, not a discovered location. Public coordinates are rounded."
+            if synthetic
+            else "The shaded area is a search-priority area, not a discovered "
+            "location. Public coordinates are rounded."
+        ),
+    )
+    print(
+        f"{runner_title} · Vetamore best: {analysis.best_convention}/{analysis.best_unit} gap {best.endpoint_gap_km:.2f} km"
+    )
+    print("Ranking:")
+    for item in breakdowns:
+        print(f"  {item.rank}. {item.candidate_id}: {item.total:.2f}")
+    print(f"Outputs written under {output}")
+    return 0
+
+
 def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
     output = output_dir
     results_dir = output / "results"
@@ -150,6 +458,19 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
         return 1
     for warning in source_report.warnings:
         print(f"  WARN  {warning}")
+
+    if (case_dir / "inputs" / "observations.json").is_file():
+        return _run_vetamore_case(
+            case_dir,
+            output,
+            config,
+            synthetic=synthetic,
+            label=label,
+            runner_title=runner_title,
+            map_title=map_title,
+            figure_rel=figure_rel,
+            case_id_for_defaults=case_id_for_defaults,
+        )
 
     reference = ReferencePoint(**config["reference"])
     declination = Declination(**config["declination"])
@@ -248,7 +569,10 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
             point_feature(
                 position.lat,
                 position.lon,
-                {"kind": "reconstructed centre", "note": "Search-priority area, not a discovery."},
+                {
+                    "kind": "reconstructed centre",
+                    "note": "Search-priority area, not a discovery.",
+                },
                 decimals=decimals,
             ),
             polygon_feature(
@@ -264,7 +588,9 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
         ]
     )
     write_public_geojson(
-        results_dir / "uncertainty_area.geojson", uncertainty_payload, max_decimals=decimals
+        results_dir / "uncertainty_area.geojson",
+        uncertainty_payload,
+        max_decimals=decimals,
     )
 
     drift_config = config["drift"]
@@ -289,20 +615,28 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
     )
     write_public_geojson(
         results_dir / "drift_positions.geojson",
-        drift_geojson(drift_result, drift_config["uncertainty_radius_km"], decimals=decimals),
+        drift_geojson(
+            drift_result, drift_config["uncertainty_radius_km"], decimals=decimals
+        ),
         max_decimals=decimals,
     )
 
     map_points = [
-        MapPoint(reference.lat, reference.lon, f"{reference.name} (reference)", "reference"),
         MapPoint(
-            position.lat, position.lon, f"Reconstructed centre ±{position.uncertainty_radius_km:.1f} km",
+            reference.lat, reference.lon, f"{reference.name} (reference)", "reference"
+        ),
+        MapPoint(
+            position.lat,
+            position.lon,
+            f"Reconstructed centre ±{position.uncertainty_radius_km:.1f} km",
             "reconstructed",
         ),
     ]
     for item in breakdowns:
         candidate = next(c for c in candidates if c.candidate_id == item.candidate_id)
-        distance = haversine_km(position.lat, position.lon, candidate.lat, candidate.lon)
+        distance = haversine_km(
+            position.lat, position.lon, candidate.lat, candidate.lon
+        )
         suffix = " (eliminated)" if item.eliminated else ""
         map_points.append(
             MapPoint(
@@ -328,9 +662,22 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
             )
         ],
         rays=[
-            MapRay(reference.lat, reference.lon, observation.bearing_deg, 45, _optional_config_string(config, "compass_label", f"compass {observation.bearing_deg:g}° (uncorrected)")),
             MapRay(
-                reference.lat, reference.lon, position.true_bearing_deg, 45,
+                reference.lat,
+                reference.lon,
+                observation.bearing_deg,
+                45,
+                _optional_config_string(
+                    config,
+                    "compass_label",
+                    f"compass {observation.bearing_deg:g}° (uncorrected)",
+                ),
+            ),
+            MapRay(
+                reference.lat,
+                reference.lon,
+                position.true_bearing_deg,
+                45,
                 f"true {position.true_bearing_deg:.1f}° (declination {declination.value_deg:+.1f}°)",
             ),
         ],
@@ -343,14 +690,20 @@ def _run_wreck_matching(case_dir: Path, output_dir: Path) -> int:
         ),
     )
 
-    print(f"Reconstructed centre (public): {center_lat}, {center_lon} ±{position.uncertainty_radius_km:.2f} km")
+    print(
+        f"Reconstructed centre (public): {center_lat}, {center_lon} ±{position.uncertainty_radius_km:.2f} km"
+    )
     print("Ranking:")
     for item in breakdowns:
         print(
             f"  {item.rank}. {item.candidate_id}: {item.total:.2f}"
             f"{' ELIMINATED' if item.eliminated else ''}"
         )
-    print(f"Drift endpoint (public): {redact_latlon(drift_result.endpoint_lat, drift_result.endpoint_lon, decimals)}")
-    print(f"Sensitivity endpoint spread: {sensitivity.max_endpoint_separation_km:.2f} km")
+    print(
+        f"Drift endpoint (public): {redact_latlon(drift_result.endpoint_lat, drift_result.endpoint_lon, decimals)}"
+    )
+    print(
+        f"Sensitivity endpoint spread: {sensitivity.max_endpoint_separation_km:.2f} km"
+    )
     print(f"Outputs written under {output}")
     return 0
