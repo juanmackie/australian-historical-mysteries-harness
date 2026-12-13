@@ -244,9 +244,9 @@ CASES: tuple[dict[str, Any], ...] = (
     {
         "case_id": "C24",
         "family": "diacritic",
-        "note": "ae ligature written as two letters",
+        "note": "ae ligature written as its two ASCII letters",
         "a": ("M\u00e6ander", "steamer", 1904, 900),
-        "b": ("Maander", "steamer", 1904, 900),
+        "b": ("Maeander", "steamer", 1904, 900),
         "pair": True,
     },
     {
