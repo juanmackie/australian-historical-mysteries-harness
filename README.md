@@ -360,7 +360,8 @@ Hypotheses are in `hypotheses.md` with `hypothesis_id`, `statement`,
 python -m unittest discover -s tests -v
 python methodology/verify.py
 python benchmark/linkage/score.py     # METRIC linkage_f1=<value>
-python methodology/gate.py            # freeze, leak, ruler, planted-leak gates
+python benchmark/quotes/score.py      # METRIC quote_f1=<value>
+python methodology/gate.py            # freeze, leak, both rulers, planted-leak
 python -m src.benchmark --review      # the freeze review packet
 ```
 
@@ -413,6 +414,13 @@ The linkage benchmark measures cross-register identity resolution against a
 synthetic answer key and prints a single metric line. It is a measurement, not
 a gate: the number is compared between candidate matchers. See
 `benchmark/linkage/README.md` before changing it.
+
+The quote benchmark measures quote provenance the same way: 28 invented
+excerpt/quote pairs where typography must be tolerated (OCR line breaks,
+curly quotes, dashes, soft hyphens, the long s) and a changed digit, letter,
+negation or name must be refused. `benchmark/quotes/README.md` states the
+policy and its cost: a quote misread as `wreek` for `wreck` is refused, because
+accepting letter-level fuzziness would also accept `1905` for `1904`.
 
 ## Upstream credit
 

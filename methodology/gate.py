@@ -12,6 +12,10 @@ Four gates, each one a claim the repository makes:
 3. **Ruler.** ``benchmark/linkage/score.py`` reports ``linkage_f1`` at or
    above :data:`LINKAGE_FLOOR`. The floor exists so a matcher change
    cannot quietly lower the only measured capability number.
+3. **Quote ruler.** ``benchmark/quotes/score.py`` reports ``quote_f1`` at
+   or above :data:`QUOTE_FLOOR`, so the quote matcher cannot quietly lose
+   precision (a fabricated quote passing) or recall (a real OCR quote
+   refused).
 4. **Planted leak.** A post-cutoff row is appended to a temporary copy of
    a real benchmark case and the leak check must reject it. This proves
    the check is reachable and working, not merely configured.
@@ -48,6 +52,8 @@ MANIFEST = ROOT / "benchmark" / "manifest.json"
 CASES_DIR = ROOT / "benchmark" / "cases"
 LINKAGE_SCORE = ROOT / "benchmark" / "linkage" / "score.py"
 LINKAGE_FLOOR = 0.96
+QUOTE_SCORE = ROOT / "benchmark" / "quotes" / "score.py"
+QUOTE_FLOOR = 0.95
 VALID_STATES = {
     "proposed_not_frozen",
     FREEZE_READY,
@@ -153,6 +159,27 @@ def gate_ruler() -> list[str]:
     return [f"ruler: linkage_f1 {value:.6f} (floor {LINKAGE_FLOOR:.2f})"]
 
 
+def gate_quote_ruler() -> list[str]:
+    """The quote-provenance ruler must stay at or above its floor."""
+    completed = subprocess.run(
+        [sys.executable, str(QUOTE_SCORE)],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    if completed.returncode != 0:
+        raise GateFailure(f"quote scorer exited {completed.returncode}")
+    match = re.search(r"^METRIC quote_f1=([0-9.]+)$", completed.stdout, re.MULTILINE)
+    if not match:
+        raise GateFailure("quote scorer printed no METRIC quote_f1 line")
+    value = float(match.group(1))
+    if value < QUOTE_FLOOR:
+        raise GateFailure(
+            f"quote_f1 {value:.6f} is below the floor {QUOTE_FLOOR:.2f}"
+        )
+    return [f"quote ruler: quote_f1 {value:.6f} (floor {QUOTE_FLOOR:.2f})"]
+
+
 def gate_planted_leak() -> list[str]:
     """Append a post-cutoff row to a temporary case copy; it must be rejected."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -204,6 +231,7 @@ def run() -> int:
         notes += gate_freeze(report)
         notes += gate_leak(report, measurement)
         notes += gate_ruler()
+        notes += gate_quote_ruler()
         notes += gate_planted_leak()
     except GateFailure as failed:
         print(f"GATE FAIL: {failed}", file=sys.stderr)
