@@ -10,7 +10,8 @@ registers. The function under test is
 
 Output
 ------
-Human-readable counts, then exactly one metric line:
+Human-readable counts, then exactly one metric line (``--json`` prints the
+whole report instead, with the same number at ``metric.value``):
 
     METRIC linkage_f1=<value>
 
@@ -124,6 +125,7 @@ def build_report() -> dict:
     false_negatives = truth - predicted
     false_positives = predicted - truth
     return {
+        "metric": {"name": "linkage_f1", "value": scores["f1"]},
         "corpus": {
             "cases": len(corpus.CASES),
             "rows": len(rows),
@@ -157,7 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     scores = report["scores"]
 
     if options.json:
+        # JSON only: a machine reader gets one parseable document, and the
+        # metric travels inside it as report["metric"].
         print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
     else:
         corpus_info = report["corpus"]
         print(

@@ -130,6 +130,39 @@ class ScorerTests(unittest.TestCase):
         self.assertTrue(first["control_ok"])
         self.assertEqual(first["scores"]["truth"], 35)
 
+    def test_metric_line_is_the_last_line_and_reports_the_f1(self):
+        import subprocess
+
+        completed = subprocess.run(
+            [sys.executable, str(LINKAGE / "score.py")],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        last = completed.stdout.strip().splitlines()[-1]
+        self.assertTrue(last.startswith("METRIC linkage_f1="), last)
+        value = float(last.split("=", 1)[1])
+        # The printed metric carries six decimals.
+        self.assertAlmostEqual(
+            value, self.scorer.build_report()["scores"]["f1"], places=5
+        )
+
+    def test_json_mode_is_parseable_and_carries_the_metric(self):
+        import json
+        import subprocess
+
+        completed = subprocess.run(
+            [sys.executable, str(LINKAGE / "score.py"), "--json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        report = json.loads(completed.stdout)
+        self.assertEqual(report["metric"]["name"], "linkage_f1")
+        self.assertAlmostEqual(
+            report["metric"]["value"], self.scorer.build_report()["scores"]["f1"]
+        )
+
     def test_report_records_false_pairs_by_design(self):
         report = self.scorer.build_report()
         self.assertTrue(
