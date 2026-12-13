@@ -365,6 +365,11 @@ python -m unittest discover -s tests -v
 python methodology/verify.py
 python methodology/vedamore_control.py
 python methodology/mahogany_locus_control.py
+python benchmark/linkage/score.py     # METRIC linkage_f1=<value>
+python benchmark/quotes/score.py      # METRIC quote_f1=<value>
+python benchmark/reconstruction/score.py   # METRIC reconstruction_median_km=<value>
+python methodology/gate.py            # freeze, leak, three rulers, planted-leak
+python -m src.benchmark --review      # the freeze review packet
 ```
 
 The verifier re-runs Case 000 into a temporary directory and compares every
@@ -378,6 +383,67 @@ convention does; see `methodology/vedamore-control.md`. The Case 009 locus contr
 applies the same method to the one Mahogany Ship account with a distance, and
 records why the geomagnetic step cannot run on that record:
 `methodology/mahogany-locus-control.md`.
+
+`.github/workflows/verify.yml` runs the tests, the verifier and the gates on
+every push and pull request. `methodology/gate.py` also plants a post-cutoff
+row into a temporary copy of a real benchmark case and fails if the leak check
+does not reject it, so the check is proven reachable rather than configured.
+
+### Retrodiction benchmark status
+
+A benchmark case is only scoreable if its label locality and its evidence were
+written before the discovery it claims to predict. `src/benchmark.py` checks
+that mechanically: a source row is excluded when its notes carry the
+`PROVISIONAL` prefix, when its recorded date falls after the case cutoff, or
+when it has no parseable date. The label is checked the same way through
+`label.source_ids`.
+
+`benchmark/freeze-review.md` is the generated review packet. Today: **1 case is
+ready for a human signature (Iron Crown), 6 are not freezable** because their
+label locality rests on modern pages, and 0 are signed. Only Iron Crown's
+measurement is leak-clean: it misses its label by 103.54 km against a 40.69 km
+radius plus a 30 km tolerance, inside an uncertainty of 70.69 km. The old "2 of
+3 covered" figure was indicative: two of those three labels came from
+post-cutoff pages, and the Southern Cloud label is also its own observation row,
+which the scorer now reports as circular.
+
+That Iron Crown number is a **consistency check, not an accuracy score**: its
+label point is projected from the register locality in `SRC-IC02`, while the
+observation is the independent `SRC-IC01` statement. `--measure` reports
+`label.basis` per case and counts `validated.consistency_only`, so the
+distinction cannot be lost. `IMPOSSIBLE.md` records what stays blocked and why.
+
+Only a human signs a freeze, by setting `signoff.frozen_by` and
+`signoff.frozen_at` in `benchmark/manifest.json`. A script can raise the
+`freeze_ready_pending_signoff` count; it can never raise `frozen`.
+
+A coarse label makes the scored number a consistency check. To score accuracy
+instead, put held-out precise positions in
+`$MH_PRIVATE_DIR/benchmark-labels.json` (gitignored; schema in
+`src/benchmark.py:load_private_labels`). `--measure` then reports
+`label.basis: independent_position` and counts them under
+`validated.independent_labels`. The file is optional, is never committed, and
+the precise point never appears in a report.
+
+The linkage benchmark measures cross-register identity resolution against a
+synthetic answer key and prints a single metric line. It is a measurement, not
+a gate: the number is compared between candidate matchers. See
+`benchmark/linkage/README.md` before changing it.
+
+The reconstruction benchmark generates bearing-and-distance scenarios from a
+known position, reports them with compass-point rounding, whole miles and a
+true-or-magnetic convention, and measures how far the reconstruction lands from
+the truth. Today: median 3.57 km, with the midpoint estimator ahead of both
+tuned solves, and `convention_ambiguous` set in 29 of 60 scenarios because
+rounding genuinely cannot separate the conventions. See
+`benchmark/reconstruction/README.md`.
+
+The quote benchmark measures quote provenance the same way: 28 invented
+excerpt/quote pairs where typography must be tolerated (OCR line breaks,
+curly quotes, dashes, soft hyphens, the long s) and a changed digit, letter,
+negation or name must be refused. `benchmark/quotes/README.md` states the
+policy and its cost: a quote misread as `wreek` for `wreck` is refused, because
+accepting letter-level fuzziness would also accept `1905` for `1904`. 
 
 ## Upstream credit
 

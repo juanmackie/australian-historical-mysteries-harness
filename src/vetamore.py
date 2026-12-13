@@ -55,6 +55,11 @@ from src.navigation import (
 CONVENTIONS = ("true", "magnetic")
 UNITS = ("nautical", "statute")
 MAX_REPORTS = 20
+# A winning combination is only decisive when its endpoint gap is at least
+# this many times smaller than the runner-up's. Below it, compass-point
+# rounding cannot tell the conventions apart, and reporting one as "the"
+# convention would be a guess dressed as a result.
+AMBIGUITY_MARGIN_RATIO = 1.5
 
 _UNIT_KM = {
     "nautical": nautical_miles_to_km,
@@ -134,6 +139,11 @@ class VetamoreAnalysis:
     winner_wins: int = 0
     winner_total: int = 0
     winner_fraction: float = 0.0
+    # How clearly the winning combination beat the runner-up. Compass-point
+    # rounding makes several convention/unit combinations close the endpoints
+    # almost equally well, so a near-tie must not read as a finding.
+    gap_margin_ratio: float = 0.0
+    convention_ambiguous: bool = False
 
     def best_result(self) -> ConventionResult:
         return next(
@@ -348,6 +358,14 @@ def analyse_reports(
     nautical/statute for ambiguous "miles" reports (explicit km
     reports stay km). The best combination is the smallest endpoint
     gap; the primary estimate is its endpoint midpoint.
+
+    The best combination is only called decisive when its endpoint gap is at
+    least :data:`AMBIGUITY_MARGIN_RATIO` times smaller than the runner-up's.
+    Compass-point rounding routinely puts the runner-up inside that margin, in
+    which case ``convention_ambiguous`` is True and ``gap_margin_ratio``
+    records how close it was: the estimate is still returned, but a reader
+    must not treat the convention as settled. ``benchmark/reconstruction``
+    measures both numbers on generated positions.
     """
     report_list = list(reports)
     if len(report_list) > MAX_REPORTS:
@@ -431,6 +449,11 @@ def analyse_reports(
     best = min(results, key=_combo_order)
     primary = best.estimates[0]  # midpoint mode
     spread_points = [(e.lat, e.lon) for e in best.estimates]
+    gaps = sorted(result.endpoint_gap_km for result in results)
+    best_gap = gaps[0] if gaps else 0.0
+    runner_up = gaps[1] if len(gaps) > 1 else best_gap
+    margin_ratio = (runner_up / best_gap) if best_gap > 0.0 else float("inf")
+
     mode_spread = 0.0
     for i in range(len(spread_points)):
         for j in range(i + 1, len(spread_points)):
@@ -494,6 +517,8 @@ def analyse_reports(
         candidate_distances=tuple(distances),
         best_convention=best.convention,
         best_unit=best.unit,
+        gap_margin_ratio=margin_ratio,
+        convention_ambiguous=margin_ratio < AMBIGUITY_MARGIN_RATIO,
         primary_lat=primary.lat,
         primary_lon=primary.lon,
         mode_spread_km=mode_spread,

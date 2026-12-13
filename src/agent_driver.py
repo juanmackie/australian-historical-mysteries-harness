@@ -21,6 +21,13 @@ failure (non-zero exit, timeout, changed files). Setup errors raise
 :class:`AgentDriverError` (or ``ValueError`` for an unknown role): missing
 pi binary, missing role prompt file. The CLI maps those to exit 2.
 
+Model resolution fails fast: ``solve`` probes ``pi --list-models <model>``
+(:func:`validate_model_resolves`, 5s bound) before any stage runs and
+exits 2 when the configured model does not resolve. A stage that exits
+non-zero with an unknown-provider / no-models error for the configured
+model is likewise a config error, not a stall to retry. Ambient pi
+warnings about *other* model patterns never trigger this by themselves.
+
 Persistent solve loop
 ---------------------
 :func:`make_pi_solver` is planner-led: each solver call first runs the
@@ -43,10 +50,14 @@ Allowed writes
 --------------
 An agent may change only case inputs and its own output::
 
-    agent/  evidence/  inputs/  verification/
+    agent/  evidence/  inputs/  raw/  verification/
     sources.csv  hypotheses.md  claim.md  assumptions-log.md
     research-trail.md  candidates.csv
 
+``raw/`` is leads material only (raw downloads, scratch HTML, search
+output; gitignored). A ``raw/`` file never backs a ``sources.csv`` row:
+only a verbatim excerpt under ``evidence/``, hashed in the row, does
+(``src.quote_verifier.verify_case_quotes`` enforces this).
 Everything else (``results/``, ``case-config.json``, markdown not listed,
 any deletion anywhere) is a violation. Violations are recorded, not
 prevented. The owner chose full bash tools for research (the vendored
@@ -81,6 +92,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -103,9 +115,13 @@ DEFAULT_MODEL = "subq/subq-savant-1.4"
 DEFAULT_THINKING = "max"
 DEFAULT_TOOLS = ("read", "write", "edit", "bash")
 DEFAULT_TIMEOUT_SECONDS = 600.0
+MODEL_PROBE_TIMEOUT_SECONDS = 5.0
+# Successful real probes, per (pi_binary, model), for this process only.
+_MODEL_PROBE_CACHE: set[tuple[str, str]] = set()
 
 # Files and directory prefixes an agent stage may change. Anything else,
-# and any deletion, is a violation.
+# and any deletion, is a violation. ``raw/`` is leads-only (see the module
+# docstring): writable here, but it can never back a sources.csv row.
 ALLOWED_FILES = frozenset(
     {
         "sources.csv",
@@ -116,7 +132,7 @@ ALLOWED_FILES = frozenset(
         "candidates.csv",
     }
 )
-ALLOWED_PREFIXES = ("agent/", "evidence/", "inputs/")
+ALLOWED_PREFIXES = ("agent/", "evidence/", "inputs/", "raw/")
 
 # Exact verification outputs per role: a sceptic report only counts
 # when the sceptic wrote it, likewise the verifier report — otherwise
@@ -147,15 +163,21 @@ Rules:
   * open one public page into an evidence excerpt:
     python3 -m src.connectors.rustscrapling page <url> --out {case_dir}/evidence/<file>.txt
   * web research leads (not evidence by themselves):
-    python3 -m src.connectors.rustscrapling research "<query>" --out {case_dir}/evidence/research-leads.md
+    python3 -m src.connectors.rustscrapling research "<query>" --out {case_dir}/raw/research-leads.md
   * stdlib lane: python3 -m src.connectors.web_fetch <url> --backend stdlib --out {case_dir}/evidence/<file>.txt
   Paths in --out are relative to your cwd (the repo root after cd),
-  so always pass absolute {case_dir}/evidence/... paths like these.
+  so always pass absolute {case_dir}/evidence/... or
+  {case_dir}/raw/... paths like these.
   Do NOT run `python3 -m src.run` yourself: the controller runs it
   (it writes results/, which the stage audit forbids for agents).
   Keep writes inside this case directory (plus the repo cache/).
 - Do not invent a source, page, date or quotation. Research leads and
   search snippets are not evidence: open the record itself first.
+- Two tiers: raw/ is leads only (raw downloads, scratch HTML, search
+  output; gitignored). Put downloads and working files under raw/.
+  A raw/ file never backs a sources.csv row. Only a verbatim excerpt
+  under evidence/, hashed in the row, backs a row: point
+  url_or_reference at evidence/<file>.txt, never at raw/.
 - Every quotation must be a verbatim excerpt from a source row or an
   evidence file in this case, with its locator. A new sources.csv row
   needs its excerpt file under evidence/ hashed (the quote check will
@@ -362,6 +384,131 @@ def _as_text(value: object) -> str:
 def _tail(value: object, limit: int = MAX_TAIL) -> str:
     text = _as_text(value)
     return text[-limit:]
+
+
+_UNKNOWN_PROVIDER_RE = re.compile(r'Unknown provider\s+"?([^"\s]+)"?')
+_NO_MODELS_RE = re.compile(
+    r'No models?\s+(?:match(?:es)?|matching)(?:\s+pattern)?\s+"([^"]+)"'
+)
+
+
+def _model_config_error_line(text: str, model: str) -> str | None:
+    """Return the pi line proving the configured model cannot resolve.
+
+    ``Unknown provider "X"`` is a hard resolution error, so any such
+    line counts. A no-models line counts only when its quoted pattern
+    is exactly ``model``: ambient warnings about other patterns (for
+    example a cycling-list pattern this environment lacks) are noise.
+    """
+    for raw_line in _as_text(text).splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if _UNKNOWN_PROVIDER_RE.search(line):
+            return line
+        match = _NO_MODELS_RE.search(line)
+        if match and match.group(1) == model:
+            return line
+    return None
+
+
+def _nonempty_lines(text: str) -> list[str]:
+    return [line.strip() for line in _as_text(text).splitlines() if line.strip()]
+
+
+def _detail_line(*texts: str) -> str:
+    for text in texts:
+        lines = _nonempty_lines(text)
+        if lines:
+            return lines[-1][:300]
+    return ""
+
+
+def validate_model_resolves(
+    model: str,
+    *,
+    pi_binary: str = "pi",
+    runner=None,
+    timeout_seconds: float = MODEL_PROBE_TIMEOUT_SECONDS,
+    cwd: str | Path | None = None,
+) -> None:
+    """Raise :class:`AgentDriverError` unless ``pi --list-models`` lists ``model``.
+
+    Local and bounded: one probe subprocess (or an injected ``runner``
+    with the same ``(argv, cwd, timeout)`` signature as
+    :func:`run_pi_stage`) with ``timeout_seconds`` (default 5s). Real
+    ``pi --list-models <pattern>`` exits 0 even when nothing matches,
+    printing ``No models matching "<pattern>"`` on stdout, so success
+    requires a listed row and no config-error line for this model.
+    Ambient stderr warnings about other patterns do not fail the probe
+    when rows are listed. The failure message names the model pattern
+    and the relevant pi line. Successful real probes are cached per
+    ``(pi_binary, model)`` for this process; injected-runner results
+    are never cached. Tests inject a fake runner and never invoke pi.
+    """
+    if not model or not str(model).strip():
+        raise AgentDriverError("pi model pattern is empty")
+    model = str(model)
+    if timeout_seconds <= 0:
+        raise ValueError(f"timeout_seconds must be > 0 (got {timeout_seconds})")
+    cache_key = (str(pi_binary), model)
+    if runner is None and cache_key in _MODEL_PROBE_CACHE:
+        return
+    argv = [str(pi_binary), "--list-models", model]
+    probe_cwd = Path(cwd) if cwd is not None else Path(".")
+    try:
+        if runner is None:
+            completed = subprocess.run(
+                argv,
+                cwd=str(probe_cwd),
+                capture_output=True,
+                text=True,
+                timeout=timeout_seconds,
+            )
+        else:
+            completed = runner(argv, probe_cwd, timeout_seconds)
+    except subprocess.TimeoutExpired as error:
+        detail = (
+            _model_config_error_line(
+                f"{_as_text(error.stdout)}\n{_as_text(error.stderr)}", model
+            )
+            or _detail_line(_as_text(error.stderr), _as_text(error.stdout))
+            or "timed out"
+        )
+        raise AgentDriverError(
+            f"pi model {model!r} does not resolve: probe timed out after "
+            f"{timeout_seconds:g}s: {detail}"
+        ) from error
+    except OSError as error:
+        raise AgentDriverError(
+            f"pi model {model!r} does not resolve: cannot run "
+            f"{pi_binary!r} --list-models: {error}"
+        ) from error
+    stdout = _as_text(getattr(completed, "stdout", ""))
+    stderr = _as_text(getattr(completed, "stderr", ""))
+    returncode = getattr(completed, "returncode", None)
+    config_line = _model_config_error_line(f"{stdout}\n{stderr}", model)
+    if returncode != 0:
+        detail = config_line or _detail_line(stderr, stdout) or f"exit {returncode}"
+        raise AgentDriverError(
+            f"pi model {model!r} does not resolve "
+            f"(pi --list-models exit {returncode}): {detail}"
+        )
+    if config_line is not None:
+        raise AgentDriverError(
+            f"pi model {model!r} does not resolve (pi --list-models): {config_line}"
+        )
+    lines = _nonempty_lines(stdout)
+    listed = bool(lines) and not (
+        len(lines) == 1 and lines[0].lower().startswith("provider")
+    )
+    if not listed:
+        detail = _detail_line(stdout, stderr) or "pi --list-models listed no models"
+        raise AgentDriverError(
+            f"pi model {model!r} does not resolve (pi --list-models): {detail}"
+        )
+    if runner is None:
+        _MODEL_PROBE_CACHE.add(cache_key)
 
 
 def run_pi_stage(
@@ -609,6 +756,8 @@ def make_pi_solver(
     timeout_cap_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     runner=None,
     pi_binary: str = "pi",
+    probe_runner=None,
+    probe_timeout_seconds: float = MODEL_PROBE_TIMEOUT_SECONDS,
 ):
     """Return a planner-led solver for ``proactive_solve``.
 
@@ -640,6 +789,16 @@ def make_pi_solver(
     ``task_template`` applies to stages of the primary ``role`` only;
     ``runner`` is forwarded to :func:`run_pi_stage` (tests inject a
     fake; production leaves it ``None``).
+
+    Before the planner stage, the configured model is probed with
+    :func:`validate_model_resolves` and a failure raises
+    :class:`AgentDriverError` with zero stages run. Production
+    (``runner is None``) always probes for real (cached per process);
+    an injected stage ``runner`` skips the probe unless
+    ``probe_runner`` is given, so tests never invoke pi. A stage that
+    exits non-zero with an unknown-provider / no-models error for the
+    configured model likewise raises :class:`AgentDriverError`
+    immediately instead of being retried as a stall.
     """
 
     def solver(case_dir, timeout=None):
@@ -649,6 +808,21 @@ def make_pi_solver(
         from src.solver_stages import file_stage
 
         case_path = Path(case_dir)
+        if probe_runner is not None:
+            validate_model_resolves(
+                model,
+                pi_binary=pi_binary,
+                runner=probe_runner,
+                timeout_seconds=probe_timeout_seconds,
+                cwd=case_path,
+            )
+        elif runner is None:
+            validate_model_resolves(
+                model,
+                pi_binary=pi_binary,
+                timeout_seconds=probe_timeout_seconds,
+                cwd=case_path,
+            )
         runs: list[AgentRunResult] = []
         stage_tokens: dict[str, tuple[str, str]] = {}
         spent = 0.0
@@ -673,6 +847,15 @@ def make_pi_solver(
                 runner=runner,
                 pi_binary=pi_binary,
             )
+            if result.returncode != 0 or result.timed_out:
+                config_line = _model_config_error_line(
+                    f"{result.stdout_tail}\n{result.stderr_tail}", model
+                )
+                if config_line is not None:
+                    raise AgentDriverError(
+                        f"pi model {model!r} does not resolve "
+                        f"(pi {stage_role} config error): {config_line}"
+                    )
             spent += result.duration_seconds
             runs.append(result)
             # Record this stage's own token now: the next stage unlinks
@@ -837,6 +1020,13 @@ def _solve_main(argv: list[str]) -> int:
     if shutil.which(options.pi_binary) is None:
         print(f"error: pi binary not found: {options.pi_binary}", file=sys.stderr)
         return 2
+    try:
+        validate_model_resolves(
+            options.model, pi_binary=options.pi_binary, cwd=case_dir
+        )
+    except AgentDriverError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     result = proactive_solve(
         case_dir,
         options.budget_seconds,
@@ -910,6 +1100,16 @@ def main(argv: list[str] | None = None) -> int:
     except (AgentDriverError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
+    if result.returncode != 0:
+        config_line = _model_config_error_line(
+            f"{result.stdout_tail}\n{result.stderr_tail}", options.model
+        )
+        if config_line is not None:
+            print(
+                f"error: pi model {options.model!r} does not resolve: {config_line}",
+                file=sys.stderr,
+            )
+            return 2
 
     print(json.dumps(asdict(result), sort_keys=True))
     if result.returncode == 0 and not result.violations:

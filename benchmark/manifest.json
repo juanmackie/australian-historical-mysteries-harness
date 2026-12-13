@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "case_id": "1942-ss-iron-crown",
@@ -11,6 +11,15 @@
         "https://www.abc.net.au/news/2019-04-23/ss-iron-crown-wwii-freighter-shipwreck-found-off-victorian-coast/11037402",
         "https://www.sbs.com.au/news/article/australian-freighter-ship-from-wwii-found/u0aae4oh0"
       ],
+      "label": {
+        "locality_text": "Bass Strait, 44 miles SSW of Gabo Island (register entry S340)",
+        "identifier_kind": "register locality with the vessel's loss record",
+        "basis": "consistency",
+        "source_ids": [
+          "SRC-IC02"
+        ],
+        "note": "The label point, its tolerance and its projection from the public Gabo Island coordinate live in the case's model-input.json, which the public-coordinate rule caps at 2 dp."
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -20,7 +29,11 @@
         "Register version history for S340 and the record creation date for AWM 303656: not stated on fetched pages; human check pending (see sources.csv).",
         "Live-page re-verification of SRC-IC05: direct fetch was blocked at access; confirm wording on the live page before freeze.",
         "Exact April 2019 contact date: not sourced; no contact day is invented, and the announcement date 2019-04-23 remains the cutoff."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1931-southern-cloud",
@@ -31,6 +44,16 @@
         "https://collection.powerhouse.com.au/object/398471",
         "https://www.abc.net.au/news/2026-03-21/southern-cloud-plane-crash-mystery-snowy-mountains/106441932"
       ],
+      "label": {
+        "locality_text": "Kiandra, Snowy Mountains, New South Wales",
+        "identifier_kind": "airframe and engine components of VH-UMF",
+        "basis": "consistency",
+        "source_ids": [],
+        "note": "No frozen row states this locality: it is held-out note material, so the label has no pre-cutoff source row."
+      },
+      "measurement": {
+        "reason": "model input exists, but its label and observation rows are provisional"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -41,7 +64,11 @@
         "Confirm the exact October 1958 encounter day from a primary source if a day-level cutoff is ever required; until then keep 1958-10.",
         "Confirm identifier kind (airframe and engine components of VH-UMF) against a primary or authority record held outside this case.",
         "Record the heritage and consultation gate check before any real-case progression; desk benchmark only."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1914-hmas-ae1",
@@ -52,6 +79,16 @@
         "https://silentworldfoundation.org.au/projects/hmas-ae1/",
         "https://www.awm.gov.au/media/press-releases/hmas-ae1"
       ],
+      "label": {
+        "locality_text": "off the Duke of York Islands, Papua New Guinea",
+        "identifier_kind": "morphology and photomosaic against the builder's plans",
+        "basis": "no_point",
+        "source_ids": [],
+        "note": "No frozen row states this locality: the pre-cutoff rows give the patrol area (east of Cape Gazelle, off Rabaul), not the island group."
+      },
+      "measurement": {
+        "reason": "no pre-cutoff bearing-and-distance or route statement in the scored rows"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -63,7 +100,11 @@
         "Resolve or preserve the two-day/three-day search discrepancy.",
         "Confirm the discovery date and the split assignment.",
         "Record the heritage and consultation gate check. AE1 is a war grave of 35 officers and men in PNG waters."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1943-ahs-centaur",
@@ -75,6 +116,18 @@
         "https://centaur.org.au/finding-the-centaur/david-mearns-search-diary/",
         "https://www.qhatlas.com.au/content/shipwrecks-graves"
       ],
+      "label": {
+        "locality_text": "off North Stradbroke Island, Queensland",
+        "identifier_kind": "hospital-ship markings (green band, red crosses, number 47) on ROV imagery",
+        "basis": "consistency",
+        "source_ids": [
+          "SRC-CT07"
+        ],
+        "note": "The label point and tolerance live in the case's model-input.json, capped at 2 dp by the public-coordinate rule."
+      },
+      "measurement": {
+        "reason": "model input exists, but its label and observation rows are provisional"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -84,7 +137,11 @@
         "Re-verify SRC-CT05 (State Library of Queensland, 2013) and SRC-CT06 (Queensland State Archives, 2016 repost) against their originals or 1943 records.",
         "Trove fetches were blocked (HTTP 418); no 1943 newspaper row is included. Retrieve at freeze time from a scan.",
         "Record the war-grave and heritage gate check: Centaur is a protected war grave of 268 people; desk benchmark only."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1941-hmas-sydney-ii",
@@ -95,6 +152,18 @@
         "https://museum.wa.gov.au/explore/sydney/history-hmas-sydney-ii/finding-hmas-sydney-ii/index.html",
         "https://www.awm.gov.au/articles/encyclopedia/hmas_sydney"
       ],
+      "label": {
+        "locality_text": "off the Western Australian coast (coarse, as sourced)",
+        "identifier_kind": "ROV imagery matched feature by feature against the builder's plans",
+        "basis": "no_point",
+        "source_ids": [
+          "SRC-SY01"
+        ],
+        "note": "The only row naming the loss area is a modern museum page (provisional)."
+      },
+      "measurement": {
+        "reason": "no independent position or route statement in the scored rows"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -105,7 +174,11 @@
         "Re-verify the 2003 Naval Historical Review text against the archived December 2003 edition.",
         "Retrieve NAA records and Trove 1941 newspaper reporting at freeze time; NAA and Sea Power fetches failed this session.",
         "Record the war-grave and heritage gate check: Sydney is the grave of 645 people; desk benchmark only."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1941-hsk-kormoran",
@@ -116,6 +189,18 @@
         "https://museum.wa.gov.au/explore/sydney/history-hmas-sydney-ii/finding-hmas-sydney-ii/index.html",
         "https://www.awm.gov.au/articles/encyclopedia/hmas_sydney/komoran"
       ],
+      "label": {
+        "locality_text": "off the Western Australian coast (coarse, as sourced)",
+        "identifier_kind": "German plans used during ROV inspection",
+        "basis": "no_point",
+        "source_ids": [
+          "SRC-KO01"
+        ],
+        "note": "The only row naming the loss area is a modern museum page (provisional)."
+      },
+      "measurement": {
+        "reason": "no independent position or route statement in the scored rows"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -126,7 +211,11 @@
         "Re-verify the 2003 and 2005 Naval Historical Review texts against the archived editions.",
         "Retrieve NAA records and Trove 1941 newspaper reporting at freeze time; NAA and Sea Power fetches failed this session.",
         "Record the war-grave and heritage gate check for the German dead; desk benchmark only."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     },
     {
       "case_id": "1904-ss-nemesis",
@@ -139,6 +228,19 @@
         "https://www.environment.nsw.gov.au/news/ss-nemesis-120-year-old-shipwreck-mystery-solved-and-search-for-relatives-begins",
         "https://www.csiro.au/en/news/All/News/2024/February/Solving-the-maritime-mystery-of-the-SS-Nemesis"
       ],
+      "label": {
+        "locality_text": "off the New South Wales coast near Port Kembla/Wollongong (as sourced)",
+        "identifier_kind": "dimensions, layout and damage matching (no nameplate survives)",
+        "basis": "no_point",
+        "source_ids": [
+          "SRC-NM01",
+          "SRC-NM03"
+        ],
+        "note": "Both rows are modern compilations published after the cutoff."
+      },
+      "measurement": {
+        "reason": "every source row is provisional, so no pre-cutoff observation exists"
+      },
       "split": "heldout_proposed",
       "freeze_status": "proposed_not_frozen",
       "human_checks": [
@@ -150,7 +252,11 @@
         "Sight the CSIRO voyage report and the Heritage NSW identification report; the sourced identifier basis is dimensions, layout, and damage matching, not a nameplate.",
         "The exact May 2022 contact day is not sourced; keep the 2022-05 month bound unless a primary record gives the day.",
         "Record the heritage and war-grave gate check: 32 lives were lost and the site is protected under the Underwater Cultural Heritage Act 2018; desk benchmark only."
-      ]
+      ],
+      "signoff": {
+        "frozen_by": null,
+        "frozen_at": null
+      }
     }
   ]
 }

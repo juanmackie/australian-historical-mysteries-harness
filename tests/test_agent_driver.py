@@ -27,6 +27,7 @@ from src.agent_driver import (  # noqa: E402
     ROLE_PROMPTS,
     AgentDriverError,
     MAX_PLAN_BYTES,
+    MODEL_PROBE_TIMEOUT_SECONDS,
     _read_plan,
     _state_summary,
     build_pi_argv,
@@ -34,6 +35,7 @@ from src.agent_driver import (  # noqa: E402
     main,
     make_pi_solver,
     run_pi_stage,
+    validate_model_resolves,
 )
 from src.proactive import AGENT_SOLVED, TARGET_REACHED, proactive_solve  # noqa: E402
 
@@ -158,6 +160,13 @@ class TaskTests(unittest.TestCase):
         self.assertIn(str(ROOT), task)
         self.assertIn("agent/verdict.md", task)
 
+    def test_task_states_raw_leads_evidence_tier(self):
+        task = build_task(CASES / FIXTURE, "archivist")
+        self.assertIn("raw/ is leads only", task)
+        self.assertIn("never backs a sources.csv row", task)
+        self.assertIn("url_or_reference at evidence/", task)
+        self.assertIn("/raw/research-leads.md", task)
+
     def test_state_summary_placeholder(self):
         task = build_task(
             CASES / FIXTURE,
@@ -221,6 +230,52 @@ class RunStageTests(unittest.TestCase):
 
         self.assertIn("results/evil.json", result.changed_files)
         self.assertTrue(any("results/evil.json" in item for item in result.violations))
+
+    def test_raw_leads_write_is_not_a_violation(self):
+        # raw/ is the leads tier (raw downloads, scratch HTML): writing
+        # or modifying it inside the case is allowed, even though a
+        # raw/ file can never back a sources.csv row (see TaskTests).
+        def write_raw(cwd):
+            (cwd / "raw" / "api-tmp.html").write_text(
+                "<html>lead</html>", encoding="utf-8"
+            )
+            with (cwd / "raw" / "seed.txt").open("a", encoding="utf-8") as handle:
+                handle.write("more lead\n")
+
+        runner = fake_runner(on_run=write_raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "raw").mkdir()
+            (Path(tmp) / "raw" / "seed.txt").write_text(
+                "seed\n", encoding="utf-8"
+            )
+            result = run_pi_stage(tmp, "archivist", "task", runner=runner)
+
+        self.assertEqual(
+            result.changed_files, ("raw/api-tmp.html", "raw/seed.txt")
+        )
+        self.assertEqual(result.violations, ())
+
+    def test_src_and_other_case_writes_are_still_violations(self):
+        def write_disallowed(cwd):
+            (cwd / "src").mkdir()
+            (cwd / "src" / "evil.py").write_text("x = 1\n", encoding="utf-8")
+            (cwd / "other-case").mkdir()
+            (cwd / "other-case" / "claim.md").write_text(
+                "not this case", encoding="utf-8"
+            )
+
+        runner = fake_runner(on_run=write_disallowed)
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_pi_stage(tmp, "archivist", "task", runner=runner)
+
+        self.assertTrue(
+            any("src/evil.py" in item for item in result.violations),
+            result.violations,
+        )
+        self.assertTrue(
+            any("other-case/claim.md" in item for item in result.violations),
+            result.violations,
+        )
 
     def test_deletion_of_allowed_file_is_a_violation(self):
         def delete_evidence(cwd):
@@ -802,6 +857,129 @@ class SolverIntegrationTests(unittest.TestCase):
         self.assertIn("bad key", details["agent"])
 
 
+class ModelValidationTests(unittest.TestCase):
+    """Fail-fast model probe: fake runners only, never real pi."""
+
+    MODEL = "nosuchprovider-xyz/no-such-model-xyz"
+    AMBIENT = 'Warning: No models match pattern "opencode-go/hy4-flash-free"'
+    ROWS = "provider model context\nsubq subq-savant-1.4 4M\n"
+
+    def test_probe_success_ignores_ambient_other_pattern_warning(self):
+        probe = fake_runner(returncode=0, stdout=self.ROWS, stderr=self.AMBIENT)
+        validate_model_resolves(DEFAULT_MODEL, runner=probe)
+        argv, _cwd, timeout = probe.calls[0]
+        self.assertEqual(argv, ["pi", "--list-models", DEFAULT_MODEL])
+        self.assertEqual(timeout, MODEL_PROBE_TIMEOUT_SECONDS)
+        self.assertLessEqual(timeout, 5.0)
+
+    def test_probe_unknown_provider_exits_nonzero_and_names_line(self):
+        line = 'Error: Unknown provider "command-code". Use --list-models.'
+        probe = fake_runner(returncode=1, stderr=f"{self.AMBIENT}\n{line}")
+        with self.assertRaises(AgentDriverError) as caught:
+            validate_model_resolves("command-code/claude-haiku-4-5-20251001", runner=probe)
+        self.assertIn("command-code/claude-haiku-4-5-20251001", str(caught.exception))
+        self.assertIn(line, str(caught.exception))
+
+    def test_probe_no_models_matching_is_failure_despite_exit_0(self):
+        line = f'No models matching "{self.MODEL}"'
+        probe = fake_runner(returncode=0, stdout=line + "\n", stderr=self.AMBIENT)
+        with self.assertRaises(AgentDriverError) as caught:
+            validate_model_resolves(self.MODEL, runner=probe)
+        self.assertIn(self.MODEL, str(caught.exception))
+        self.assertIn(line, str(caught.exception))
+
+    def test_probe_header_only_and_empty_output_are_failures(self):
+        for stdout in ("provider model context\n", ""):
+            with self.subTest(stdout=stdout):
+                probe = fake_runner(returncode=0, stdout=stdout)
+                with self.assertRaises(AgentDriverError):
+                    validate_model_resolves(self.MODEL, runner=probe)
+
+    def test_probe_timeout_and_oserror_are_config_errors(self):
+        with self.assertRaises(AgentDriverError) as caught:
+            validate_model_resolves(self.MODEL, runner=fake_runner(timeout=True))
+        self.assertIn(self.MODEL, str(caught.exception))
+        self.assertIn("timed out", str(caught.exception))
+
+        def missing(argv, cwd, timeout):
+            raise OSError("no such file")
+
+        with self.assertRaises(AgentDriverError) as caught:
+            validate_model_resolves(self.MODEL, runner=missing)
+        self.assertIn(self.MODEL, str(caught.exception))
+
+    def test_real_probe_success_is_cached_per_process(self):
+        from src import agent_driver as driver_module
+
+        model = "cacheprobe/model-xyz"
+        key = ("pi", model)
+        driver_module._MODEL_PROBE_CACHE.discard(key)
+        self.addCleanup(driver_module._MODEL_PROBE_CACHE.discard, key)
+        completed = SimpleNamespace(returncode=0, stdout=self.ROWS, stderr="")
+        with mock.patch.object(
+            driver_module.subprocess, "run", return_value=completed
+        ) as run_mock:
+            validate_model_resolves(model)
+            validate_model_resolves(model)
+        self.assertEqual(run_mock.call_count, 1)
+        self.assertEqual(run_mock.call_args[0][0], ["pi", "--list-models", model])
+        self.assertEqual(run_mock.call_args[1]["timeout"], MODEL_PROBE_TIMEOUT_SECONDS)
+
+    def test_solver_probe_failure_runs_zero_stages(self):
+        stage_runner = fake_runner(returncode=0)
+        probe_runner = fake_runner(
+            returncode=1, stderr='Error: Unknown provider "nosuchprovider-xyz".'
+        )
+        solver = make_pi_solver(
+            model=self.MODEL, runner=stage_runner, probe_runner=probe_runner
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(AgentDriverError) as caught:
+                solver(_copy_case(tmp), timeout=60)
+        self.assertEqual(stage_runner.calls, [])
+        self.assertEqual(len(probe_runner.calls), 1)
+        self.assertIn(self.MODEL, str(caught.exception))
+        self.assertIn('Unknown provider "nosuchprovider-xyz"', str(caught.exception))
+
+    def test_solver_probe_success_then_stages_run(self):
+        stage_runner = fake_runner(
+            on_run=lambda cwd: write_stage_results(cwd, STAGE_RESULTS_OK)
+        )
+        probe_runner = fake_runner(returncode=0, stdout=self.ROWS, stderr=self.AMBIENT)
+        solver = make_pi_solver(runner=stage_runner, probe_runner=probe_runner)
+        with tempfile.TemporaryDirectory() as tmp:
+            stages, _details = solver(_copy_case(tmp), timeout=60)
+        self.assertEqual(len(probe_runner.calls), 1)
+        self.assertEqual(len(stage_runner.calls), 2)  # planner + archivist
+        self.assertEqual(stages["agent"], "pass")
+
+    def test_stage_unknown_provider_is_config_error_after_one_attempt(self):
+        stderr = (
+            f"{self.AMBIENT}\n"
+            'Error: Unknown provider "command-code". Use --list-models to see.'
+        )
+        stage_runner = fake_runner(returncode=1, stderr=stderr)
+        solver = make_pi_solver(
+            model="command-code/claude-haiku-4-5-20251001", runner=stage_runner
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(AgentDriverError) as caught:
+                solver(_copy_case(tmp), timeout=60)
+        self.assertEqual(len(stage_runner.calls), 1)  # planner only, no fallback
+        self.assertIn('Unknown provider "command-code"', str(caught.exception))
+
+    def test_stage_ambient_other_pattern_warning_is_not_config_error(self):
+        stage_runner = fake_runner(
+            returncode=1, stderr=f"{self.AMBIENT}\nboom"
+        )
+        solver = make_pi_solver(model=self.MODEL, runner=stage_runner)
+        with tempfile.TemporaryDirectory() as tmp:
+            stages, details = solver(_copy_case(tmp), timeout=60)
+        self.assertEqual(stages["agent"], "error")
+        self.assertEqual(len(stage_runner.calls), 2)  # planner + archivist fallback
+        self.assertIn("boom", details["agent"])
+
+
 class CliTests(unittest.TestCase):
     def _stderr(self):
         return io.StringIO()
@@ -876,6 +1054,9 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(
                     driver_module.shutil, "which", return_value="/usr/bin/pi"
                 ),
+                mock.patch.object(
+                    driver_module, "validate_model_resolves", return_value=None
+                ),
                 mock.patch("src.proactive.proactive_solve") as mocked,
                 redirect_stdout(io.StringIO()),
             ):
@@ -902,6 +1083,72 @@ class CliTests(unittest.TestCase):
                 with redirect_stderr(self._stderr()), redirect_stdout(io.StringIO()):
                     code = main([tmp, "--role", "archivist"])
         self.assertEqual(code, 0)
+
+    def test_solve_unresolvable_model_exits_2_before_any_stage(self):
+        from src import agent_driver as driver_module
+
+        err = io.StringIO()
+        message = (
+            "pi model 'nosuchprovider-xyz/no-such-model-xyz' does not resolve "
+            '(pi --list-models): No models matching "nosuchprovider-xyz/no-such-model-xyz"'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(
+                    driver_module.shutil, "which", return_value="/usr/bin/pi"
+                ),
+                mock.patch.object(
+                    driver_module,
+                    "validate_model_resolves",
+                    side_effect=AgentDriverError(message),
+                ) as validated,
+                mock.patch("src.proactive.proactive_solve") as mocked,
+                redirect_stderr(err),
+            ):
+                code = main(
+                    [
+                        "solve",
+                        tmp,
+                        "--budget-seconds",
+                        "60",
+                        "--model",
+                        "nosuchprovider-xyz/no-such-model-xyz",
+                    ]
+                )
+        self.assertEqual(code, 2)
+        validated.assert_called_once()
+        mocked.assert_not_called()  # zero stages: the loop never starts
+        self.assertIn("nosuchprovider-xyz/no-such-model-xyz", err.getvalue())
+        self.assertIn("No models matching", err.getvalue())
+
+    def test_stage_config_error_exits_2(self):
+        from src.agent_driver import AgentRunResult
+
+        result = AgentRunResult(
+            role="archivist",
+            returncode=1,
+            timed_out=False,
+            duration_seconds=0.1,
+            changed_files=(),
+            violations=(),
+            stdout_tail="",
+            stderr_tail='Error: Unknown provider "command-code".',
+        )
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch("src.agent_driver.run_pi_stage", return_value=result):
+                with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                    code = main(
+                        [
+                            tmp,
+                            "--role",
+                            "archivist",
+                            "--model",
+                            "command-code/claude-haiku-4-5-20251001",
+                        ]
+                    )
+        self.assertEqual(code, 2)
+        self.assertIn('Unknown provider "command-code"', err.getvalue())
 
     def test_stage_failure_exits_1(self):
         from src.agent_driver import AgentRunResult

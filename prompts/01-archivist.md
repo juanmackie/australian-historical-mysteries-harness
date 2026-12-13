@@ -44,6 +44,10 @@ summarise from memory and you do not fill gaps with plausible detail.
   may be reproduced. Do not copy restricted material into the repo.
 - **Hash local files** with SHA-256 when a digital file is kept in the case.
   Raw downloads belong under `cache/` or `raw/`, not in the tracked tree.
+  `raw/` is leads material only (downloads, scratch HTML, search output):
+  a `raw/` file never backs a `sources.csv` row. Only a verbatim excerpt
+  saved under `evidence/` and hashed in the row backs a row; set
+  `url_or_reference` to that `evidence/` file, never to a `raw/` file.
 - **Research output is a finding aid, not a source.** A RustScrapling
   `research` result (or any search snippet) never becomes a `sources.csv`
   row by itself. Open the record, quote it verbatim with a locator, and

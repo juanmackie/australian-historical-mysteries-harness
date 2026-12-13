@@ -188,15 +188,26 @@ def scan_json(path: Path, checker: Checker) -> None:
 
 
 def case_type(case_dir: Path) -> str:
+    """The configured case type, or "" when the case is not runnable.
+
+    A missing config is a real state (a template case). A present but
+    unreadable config is not: it used to return "" and the re-run silently
+    turned into a SKIP, so a corrupt file produced fewer checks and a
+    PASS. It now raises ``ConfigError`` naming the file.
+    """
     config_path = case_dir / "case-config.json"
     if not config_path.is_file():
         return ""
     try:
         config = json.loads(config_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"{config_path}: {exc}") from exc
     value = config.get("type") if isinstance(config, dict) else None
     return value.strip() if isinstance(value, str) else ""
+
+
+class ConfigError(ValueError):
+    """A present case-config.json that cannot be read."""
 
 
 def verify_case(case_dir: Path, checker: Checker) -> None:
@@ -213,13 +224,16 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
 
     # 2. Explicit citation check, independent of validate_case.
     sources_path = case_dir / "sources.csv"
+    source_rows: list[dict] = []
     if sources_path.is_file():
         try:
             source_rows = load_sources(sources_path)
-        except (OSError, UnicodeDecodeError, csv.Error):
+        except (OSError, UnicodeDecodeError, csv.Error) as exc:
+            # A table that cannot be read is a failed check, not an empty
+            # one: source validation above already reported it, and the
+            # citation/hash passes below must not quietly become vacuous.
+            checker.check(False, "sources.csv is readable", str(exc))
             source_rows = []
-    else:
-        source_rows = []
     source_ids = {row["source_id"] for row in source_rows if row.get("source_id")}
     for name in ("claim.md", "hypotheses.md", "research-trail.md"):
         path = case_dir / name
@@ -270,7 +284,14 @@ def verify_case(case_dir: Path, checker: Checker) -> None:
     # 6. Re-run comparison, only for runnable cases with published results.
     # A declared type that no runner knows is a FAIL, not a SKIP: a SKIP
     # would silently pass a mistyped/broken runnable case.
-    declared_type = case_type(case_dir)
+    try:
+        declared_type = case_type(case_dir)
+    except ConfigError as exc:
+        # A present config that cannot be read means the case cannot be
+        # re-run; that is a failed check, not a SKIP. A SKIP here has
+        # historically let a corrupt config PASS with fewer checks.
+        checker.check(False, "case-config.json is readable", str(exc))
+        declared_type = ""
     compare_list = COMPARE_BY_TYPE.get(declared_type, ())
     # Multi-observation Vetamore cases write no drift outputs; compare
     # the comparison table instead of the drift files.

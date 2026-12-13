@@ -30,36 +30,151 @@ from src.source_table import sha256_file
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
+# Typographic characters that stand for the same text as their ASCII form.
+# Folding these cannot change a word or a number: they are glyph choices made
+# by typesetters and OCR, not different characters.
+_TYPOGRAPHIC_FOLDS = str.maketrans(
+    {
+        "\u2018": "'",  # left single quotation mark
+        "\u2019": "'",  # right single quotation mark (apostrophe)
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u2032": "'",  # prime
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2033": '"',
+        "\u2013": "-",  # en dash
+        "\u2014": "-",  # em dash
+        "\u2012": "-",
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2015": "-",
+        "\u2212": "-",  # minus sign
+        "\u2026": "...",  # horizontal ellipsis
+        "\u017f": "s",  # long s, a typesetting glyph of s
+    }
+)
+# Characters that carry no text at all. Removed rather than folded.
+_INVISIBLE = str.maketrans(
+    {
+        "\u00ad": None,  # soft hyphen
+        "\u200b": None,  # zero-width space
+        "\u200c": None,
+        "\u200d": None,
+        "\u2060": None,
+        "\ufeff": None,
+    }
+)
+# A hyphen at the end of a line joins two halves of one word in OCR text and
+# in typeset columns. The line break is what makes the hyphen soft.
+_LINE_BREAK_HYPHEN_RE = re.compile(
+    r"[-\u2010\u2011\u2012\u2013\u2014\u2015\u2212]\s*\n\s*"
+)
+
+# A quote that ends on one of these words is very likely truncated: they are
+# function words that cannot end a complete statement of evidence.
+_DANGLING_WORDS = frozenset(
+    "a an and as at be been before after but by for from had has have in into "
+    "is it its of on or that the their then to was were when which while with".split()
+)
+
+
+def _loose_form(text: str) -> str:
+    """Drop hyphens and line-break hyphenation, then normalize.
+
+    Used only for the second tier of :func:`quote_matches`, and only when
+    the source actually contains a hyphenated line break. Both sides lose
+    every hyphen, so a word joined at a line break and the same word written
+    with a hyphen compare equal.
+    """
+    return normalize_text(_LINE_BREAK_HYPHEN_RE.sub("", text)).replace("-", "")
+
+
+_TERMINAL_PUNCTUATION = ".!?…:\""
+
+
+def _ends_on_a_dangling_word(quote: str) -> bool:
+    """True for a fragment that stops on a function word with no terminator.
+
+    A complete quote ends with punctuation; a fragment cut mid-sentence ends
+    on a word like "after" or "the". Requiring the missing terminator keeps
+    a legitimate quote that happens to end on such a word ("... he would
+    meet.") out of this rule.
+    """
+    text = normalize_text(quote).rstrip()
+    if not text or text[-1] in _TERMINAL_PUNCTUATION:
+        return False
+    words = text.split()
+    return bool(words) and words[-1].strip("'\"").lower() in _DANGLING_WORDS
+
+
 def normalize_text(text: str) -> str:
     """Normalize text for quote comparison. Exactly these steps, in order:
 
-    1. Unicode NFKC normalisation (compatibility decomposition followed by
+    1. Remove characters that carry no text: soft hyphens and zero-width
+       characters.
+    2. Unicode NFKC normalisation (compatibility decomposition followed by
        canonical composition), so e.g. full-width characters and ligatures
        fold to their standard forms and a no-break space folds to a space.
-    2. Line endings unified to ``\\n``: ``\\r\\n`` and lone ``\\r`` become ``\\n``.
-    3. Every run of whitespace (spaces, tabs, newlines, …) collapses to a
-       single ASCII space.
-    4. Leading and trailing whitespace is stripped.
+    3. Fold typographic glyph variants to ASCII: curly quotes to ``'``/``"``,
+       en/em dashes and the minus sign to ``-``, the ellipsis character to
+       ``...``, and the long s to ``s``. A glyph choice cannot turn one word
+       or number into another.
+    4. Line endings unified to ``\n``: ``\r\n`` and lone ``\r`` become ``\n``.
+    5. Every run of whitespace (spaces, tabs, newlines) collapses to a single
+       ASCII space.
+    6. Leading and trailing whitespace is stripped.
 
-    No punctuation stripping, no case folding, no fuzzy matching in v1.
-    ``None`` and empty strings normalize to ``""``.
+    Still no case folding, no accent folding and no fuzzy matching: a changed
+    letter or digit must keep a quote from matching. ``None`` and empty
+    strings normalize to ``""``.
     """
     if not text:
         return ""
-    normalized = unicodedata.normalize("NFKC", text)
+    without_invisibles = text.translate(_INVISIBLE)
+    normalized = unicodedata.normalize("NFKC", without_invisibles)
+    normalized = normalized.translate(_TYPOGRAPHIC_FOLDS)
     normalized = normalized.replace("\r\n", "\n").replace("\r", "\n")
     return _WHITESPACE_RE.sub(" ", normalized).strip()
 
 
 def quote_matches(quote: str, text: str) -> bool:
-    """True iff the normalized quote is a substring of the normalized text.
+    """True iff the quote is evidence of the text, within a written policy.
 
-    An empty or whitespace-only quote never matches.
+    Three rules, in order:
+
+    1. **Typography is tolerated.** The quote matches when its normalized
+       form is a substring of the normalized text, where normalization folds
+       glyph variants only (see :func:`normalize_text`).
+    2. **Line-break hyphenation is tolerated.** When the text splits a word
+       with a hyphen at a line break, the quote may write the word joined or
+       hyphenated. This tier runs only when the text has such a break, so a
+       hyphen the source never had is not invented.
+    3. **A truncated quote is refused.** A quote that stops on a function
+       word while the source continues is not evidence: it drops the rest of
+       the statement.
+
+    Lexical edits are never tolerated. A changed letter, digit, negation or
+    name keeps the quote from matching, because accepting one would let a
+    fabricated quote pass as provenance. An empty quote never matches.
     """
     needle = normalize_text(quote)
     if not needle:
         return False
-    return needle in normalize_text(text)
+    haystack = normalize_text(text)
+    matched = needle in haystack
+    if not matched and _LINE_BREAK_HYPHEN_RE.search(text):
+        loose_needle = needle.replace("-", "")
+        matched = bool(loose_needle) and loose_needle in _loose_form(text)
+    if not matched:
+        return False
+    if _ends_on_a_dangling_word(quote):
+        tail_start = haystack.find(needle) + len(needle)
+        if haystack[tail_start:].strip():
+            return False
+    return True
 
 
 @dataclass
@@ -150,8 +265,7 @@ def verify_quote(
     except OSError as exc:
         errors.append(f"could not read excerpt: {exc}")
     else:
-        needle = normalize_text(quote)
-        if needle and needle not in normalize_text(text):
+        if not quote_matches(quote, text):
             errors.append("quote not found in excerpt")
 
     return QuoteCheck(
@@ -221,7 +335,7 @@ def _check_cached_quote(
         errors.append(f"could not read excerpt: {cached.read_error}")
     elif cached.decode_error is not None:
         errors.append(f"excerpt is not valid utf-8: {cached.decode_error}")
-    elif needle and needle not in (cached.normalized_text or ""):
+    elif not quote_matches(quote, cached.normalized_text or ""):
         errors.append("quote not found in excerpt")
 
     return QuoteCheck(
@@ -236,8 +350,10 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
     """Verify every quote in ``<case_dir>/sources.csv`` against its excerpt.
 
     For each data row, the excerpt path is ``case_dir / url_or_reference``,
-    resolved and required to stay inside ``case_dir`` (a ``..`` or absolute
-    reference escaping the case is unverifiable). A row whose
+    resolved and required to stay under ``case_dir/evidence/`` (a ``..``
+    or absolute reference escaping the case, and any in-case file outside
+    ``evidence/`` — e.g. a gitignored ``raw/`` lead — is unverifiable:
+    only an ``evidence/`` excerpt can back a row). A row whose
     ``url_or_reference`` is empty, a remote URL, escapes the case, or is
     otherwise not an existing local file is a failure with
     ``"unverifiable: no local excerpt"`` — it is never silently passed,
@@ -304,6 +420,9 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         return report
 
     base_resolved = base.resolve()
+    # Lexical prefix only (not .resolve()d): an evidence/ symlink that
+    # points outside the case must not widen what can back a row.
+    evidence_dir = base_resolved / "evidence"
     # Per-call excerpt cache: rows citing the same excerpt share one read,
     # hash and normalisation instead of repeating all three per row. The
     # cache lives only for this call (one snapshot of each file), so a
@@ -330,7 +449,7 @@ def verify_case_quotes(case_dir: str | Path) -> CaseQuoteReport:
         local = (base / reference).resolve() if reference else None
         if (
             local is None
-            or not local.is_relative_to(base_resolved)
+            or not local.is_relative_to(evidence_dir)
             or not local.is_file()
         ):
             check = QuoteCheck(

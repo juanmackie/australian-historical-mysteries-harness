@@ -39,7 +39,8 @@ class ManifestTests(unittest.TestCase):
         self.cases = {case["case_id"]: case for case in self.manifest["cases"]}
 
     def test_version_and_seven_proposed_cases(self):
-        self.assertEqual(self.manifest["version"], 1)
+        # version 2 added the label, measurement and signoff blocks.
+        self.assertEqual(self.manifest["version"], 2)
         self.assertEqual(set(self.cases), CASE_IDS)
         for case in self.cases.values():
             self.assertEqual(case["split"], "heldout_proposed")
@@ -145,11 +146,9 @@ class BuildReportTests(unittest.TestCase):
         self.assertEqual(self.report["summary"]["ready_for_freeze_review"], 7)
         self.assertEqual(self.report["summary"]["frozen"], 0)
 
-    def test_measurement_is_explicitly_not_yet_possible(self):
-        self.assertEqual(
-            self.report["measurement"], "not_yet_measurable_no_model_outputs"
-        )
-        self.assertIn("no model outputs", self.report["measurement_detail"])
+    def test_readiness_report_carries_no_model_numbers(self):
+        self.assertEqual(self.report["measurement"], "readiness_report_only")
+        self.assertIn("--measure", self.report["measurement_detail"])
         # No coverage/rank/area numbers are fabricated.
         self.assertNotIn("coverage", self.report)
         self.assertNotIn("rank", self.report)
