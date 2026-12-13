@@ -39,6 +39,10 @@ are the oldest claims in the record and the weakest sourced. Retrieving the 1847
 newspaper column and the 1841 Tyers journal entry is the next step. See
 `cases/009-mahogany-ship/README.md` and its sceptic report.
 
+The whole case reads as one self-contained page:
+`cases/009-mahogany-ship/results/case-report.html`, regenerated with
+`python -m src.case_report 009-mahogany-ship`.
+
 ## Pilot direction assessment
 
 Three directions were scored 1-5 on five axes. **All axes are scored so that 5

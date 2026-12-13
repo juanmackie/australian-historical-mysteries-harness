@@ -128,6 +128,8 @@ Open it in a browser.
     source_table.py           sources.csv validation and citation checks
     geo_output.py             CSV/GeoJSON export, redaction, SVG map
     wizard.py                 case intake and next-step wizard
+    case_report.py            one self-contained HTML page per case: sources,
+                              verbatim excerpts, hashes, results, sceptic report
     gui.py                    lightweight local web GUI (stdlib only)
     gui_template.html         the GUI's single HTML/CSS/JS page
     run.py                    generic case runner (python -m src.run <case>)

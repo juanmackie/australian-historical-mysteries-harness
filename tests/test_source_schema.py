@@ -129,5 +129,35 @@ class DirectValidationTests(unittest.TestCase):
             self.assertTrue(any("not a local file" in warning for warning in report.warnings))
 
 
+class CaseCsvShapeTests(unittest.TestCase):
+    """Every case CSV row must fill exactly its declared columns.
+
+    A row with one extra value is silently read by csv.DictReader under a
+    ``None`` key, which shifts every later field (a proponent name can land
+    in ``source_ids``). Nothing downstream fails, so the shape is checked
+    here for every tracked case.
+    """
+
+    CASES = ROOT / "cases"
+
+    def _check(self, path, fieldnames):
+        with path.open(newline="", encoding="utf-8") as handle:
+            reader = csv.DictReader(handle)
+            self.assertEqual(tuple(reader.fieldnames or ()), tuple(fieldnames), path)
+            for line, row in enumerate(reader, start=2):
+                with self.subTest(path=path, line=line):
+                    self.assertNotIn(None, row, f"{path}:{line} has extra values")
+
+    def test_every_case_candidates_csv_has_the_declared_columns(self):
+        from src.connectors.shipwreck_register_import import CANDIDATE_FIELDS
+
+        for path in sorted(self.CASES.glob("*/candidates.csv")):
+            self._check(path, CANDIDATE_FIELDS)
+
+    def test_every_case_sources_csv_has_the_declared_columns(self):
+        for path in sorted(self.CASES.glob("*/sources.csv")):
+            self._check(path, SOURCE_FIELDS)
+
+
 if __name__ == "__main__":
     unittest.main()
