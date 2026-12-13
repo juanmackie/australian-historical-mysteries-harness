@@ -796,38 +796,60 @@ def provenance_section(case_dir: Path, generated: str, controls=()) -> str:
 # --------------------------------------------------------------------------
 
 CSS = """
+/* CASE 009 - a Victorian chart room and field notebook, not a dashboard.
+   Ink on chart paper: deep admiralty blue, surveyor's red, buff paper,
+   hairline rules, and a type scale that reads as printed matter.
+   Serif carries the prose; small caps carry the labels. */
 :root {
   color-scheme: light;
-  --ink: #16181d; --muted: #5d6470; --line: #d8dce3; --bg: #ffffff;
-  --panel: #f6f7f9; --accent: #1d4f91; --warn: #a3352a; --ok: #1f6b45;
+  --ink: #14202e; --muted: #5b6a7a; --line: #d9d2c0; --bg: #f7f3e8;
+  --paper: #fdfaf2; --panel: #f1ead9; --accent: #173f63; --accent2: #1d5a8a;
+  --warn: #9c2b1f; --ok: #256b4a; --gold: #a67c2e;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: "Avenir Next", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  margin: 0; color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(23,63,99,.10), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0, transparent 27px, rgba(23,63,99,.045) 27px, rgba(23,63,99,.045) 28px),
+    var(--bg);
+  font: 17px/1.65 var(--serif);
 }
-a { color: var(--accent); }
+h1, h2, h3, h4, .eyebrow, th, dt, nav.toc a, .badge, .chip, .kpi b, .stat b,
+.tl-node b, .mini-card h4, .card h3, summary, .filter { font-family: var(--sans); }
+a { color: var(--accent); text-underline-offset: 2px; }
 a.cite { white-space: nowrap; margin-right: .18em; }
-a:focus-visible, summary:focus-visible, input:focus-visible {
+a:focus-visible, summary:focus-visible, input:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-header.page { border-bottom: 1px solid var(--line); background: var(--panel); }
+code { font-family: var(--mono); font-size: .82em; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+pre { font-family: var(--mono); font-size: .8rem; background: var(--paper);
+  border: 1px solid var(--line); padding: 14px; overflow-x: auto; }
+pre code { background: none; border: 0; padding: 0; }
+.hash { word-break: break-all; font-size: .72rem; }
+::selection { background: #173f63; color: #fff; }
+header.page { border-bottom: 3px double var(--accent); background: var(--paper); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 header.page .wrap { padding-top: 28px; padding-bottom: 22px; }
-h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+h1 { font-family: var(--sans); font-weight: 700; font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.015em; }
+.subtitle { font-style: italic; }
+section p, section li { max-width: 72ch; }
 .subtitle { margin: 0; color: var(--muted); }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-.badge { border: 1px solid var(--line); background: #fff; border-radius: 999px;
+.badge { border: 1px solid var(--line); background: var(--paper); border-radius: 2px; text-transform: uppercase; letter-spacing: .08em; font-size: .72rem;
   padding: 3px 11px; font-size: .82rem; color: var(--muted); }
-.badge.warn { border-color: #e3b9b4; color: var(--warn); background: #fdf4f3; }
-.badge.ok { border-color: #bcdfcb; color: var(--ok); background: #f2faf5; }
-.verdict { border-left: 4px solid var(--warn); background: #fdf4f3; padding: 14px 18px;
+.badge.warn { border-color: #e3b9b4; color: var(--warn); background: #fbeae6; }
+.badge.ok { border-color: #bcdfcb; color: var(--ok); background: #e9f4ec; }
+.verdict { border-left: 4px solid var(--warn); background: #fbeae6; padding: 14px 18px;
   margin: 18px 0 0; border-radius: 0 8px 8px 0; }
 .verdict p { margin: 0 0 8px; }
 .verdict p:last-child { margin-bottom: 0; }
-nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96);
+nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(253,250,242,.96);
   border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
 nav.toc ul { display: flex; flex-wrap: wrap; gap: 4px 13px; list-style: none;
   margin: 0; padding: 9px 0; font-size: .85rem; }
@@ -836,8 +858,8 @@ nav.toc a:hover { color: var(--accent); }
 main { padding: 30px 0 60px; }
 section { padding: 26px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 62px; }
 section:last-of-type { border-bottom: 0; }
-h2 { font-size: 1.35rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-h3 { font-size: 1.05rem; margin: 22px 0 6px; }
+h2 { font-weight: 700; font-size: 1.55rem; margin: 0 0 4px; letter-spacing: -0.012em; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+h3 { font-size: 1.12rem; font-weight: 600; margin: 24px 0 6px; }
 h4 { font-size: .82rem; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted); margin: 18px 0 6px; }
 p { margin: 10px 0; }
@@ -848,21 +870,22 @@ p { margin: 10px 0; }
 table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 caption { text-align: left; padding: 10px 12px; color: var(--muted);
   font: .8rem var(--mono); border-bottom: 1px solid var(--line); }
-th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: .86rem; }
+td { font-family: var(--serif); font-size: .95rem; }
 thead th { background: var(--panel); font-size: .78rem; text-transform: uppercase;
   letter-spacing: .05em; color: var(--muted); white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
-tbody tr:hover { background: #fafbfc; }
+tbody tr:hover { background: #f6f1e2; }
 code, pre { font-family: var(--mono); font-size: .85em; }
 code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 14px; overflow-x: auto; }
 pre code { background: none; border: 0; padding: 0; }
 .hash { word-break: break-all; font-size: .72rem; }
-blockquote { margin: 12px 0; padding: 10px 16px; border-left: 3px solid var(--line);
-  background: var(--panel); color: #262b34; border-radius: 0 6px 6px 0; }
+blockquote { margin: 12px 0; padding: 10px 16px; border-left: 3px solid var(--accent);
+  background: var(--paper); color: #22303f; font-style: italic; }
 blockquote.quote { font-size: .95rem; }
-.card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; background: #fff; }
+.card { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 2px; padding: 16px 18px; margin: 14px 0; background: var(--paper); box-shadow: 0 1px 0 rgba(20,32,46,.06); }
 .card header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
   justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .card h3 { margin: 0; font: 600 1rem var(--mono); }
@@ -890,7 +913,7 @@ figure svg text { font-family: inherit; }
 ol.trace { margin: 10px 0 0; padding-left: 22px; font-size: .88rem; }
 ol.trace li { margin: 6px 0; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 16px 0 0; }
-.stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.stat { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 2px; padding: 12px 14px; background: var(--paper); }
 .stat b { display: block; font-size: 1.5rem; line-height: 1.1; }
 .stat span { color: var(--muted); font-size: .82rem; }
 footer.page { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: .82rem; }
@@ -945,10 +968,10 @@ li { margin: 4px 0; }
 .badge-strip .chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
   color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
-.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+.chip { border: 1px solid var(--line); border-radius: 2px; padding: 3px 11px;
   font-size: .8rem; background: var(--panel); color: var(--muted); }
-.chip.warn { border-color: #e3b9b4; color: var(--warn); background: #fdf4f3; }
-.chip.ok { border-color: #bcdfcb; color: var(--ok); background: #f2faf5; }
+.chip.warn { border-color: #e3b9b4; color: var(--warn); background: #fbeae6; }
+.chip.ok { border-color: #bcdfcb; color: var(--ok); background: #e9f4ec; }
 .chip.blue { border-color: #bcd3ee; color: var(--accent); background: #eef4fb; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px; margin: 18px 0; }
@@ -982,6 +1005,25 @@ li { margin: 4px 0; }
 .timeline-bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, #1d4f91, #2f6fb3 45%, #0f766e 75%, #b45309); position: relative; margin: 14px 0 6px; }
 .timeline-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(255,255,255,.35) 9.8%, rgba(255,255,255,.35) 10%); }
+
+/* The hero is a chart-room instrument, not a KPI dashboard. */
+.hero { background:
+    radial-gradient(600px 300px at 88% 0%, rgba(166,124,46,.35), transparent 60%),
+    linear-gradient(160deg, #102a44 0%, #173f63 58%, #1d5a8a 100%);
+  border: 1px solid #0b2036; border-bottom: 4px double var(--gold); border-radius: 2px;
+  box-shadow: 0 10px 30px rgba(20,32,46,.22); }
+.hero::before, .hero::after { border: 1px solid rgba(255,255,255,.14); background: transparent; }
+.hero h2 { border: 0; padding: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); }
+.hero .rose { position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+  width: min(210px, 34%); opacity: .9; }
+.hero .lead { font-size: 1.12rem; max-width: 52ch; }
+.hero .instrument { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px;
+  font-family: var(--mono); font-size: .8rem; letter-spacing: .02em; }
+.hero .instrument b { color: #f3d27a; font-weight: 600; }
+@media (max-width: 820px) { .hero .rose { display: none; } .hero .lead { max-width: 68ch; } }
+.kpi-card { border-radius: 2px; background: var(--paper); }
+.kpi-card b { font-family: var(--sans); }
+
 @media print {
   .tl-node, .verdict-card, .kpi-card, .evidence-rail .seg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -1131,37 +1173,45 @@ def kpi_cards(case_dir: Path) -> str:
 
 
 def hero_banner(case_dir: Path, level) -> str:
-    """A summary band, not a claim: counts and status only."""
-    readmes = read_text(case_dir / "README.md")
+    """Chart-room opening: the question, the instrument, the honest count.
+
+    No big-number tiles: those are the default treatment the design guidance
+    warns against. The compass rose is drawn here because this case is a
+    bearing-and-distance problem whose only computable fix is a compass sector.
+    """
     sources = read_csv(case_dir / "sources.csv")
-    candidates = read_csv(case_dir / "candidates.csv")
-    items = read_csv(case_dir / "inputs" / "items.csv")
-    constraints = read_csv(case_dir / "inputs" / "constraints.csv")
     sceptic = read_text(case_dir / "verification" / "sceptic-report.md")
     findings = sum(1 for line in sceptic.splitlines() if line.startswith("## S-"))
     maturity = f"L{level.level} · {level.level_name}" if level else "unavailable"
-    kpis = [
-        ("blue", len(sources), "source rows — quotes and hashes on file"),
-        ("teal", len(candidates), "candidate identities in the literature"),
-        ("amber", len(constraints), "dated constraints behind the intervals"),
-        ("slate", findings, "sceptic findings, worst first"),
-        ("red", "No site", "known, named, or dug — the case is documentary"),
-    ]
-    kpis_html = "".join(
-        f'<div class="kpi {cls}"><b>{escape(value)}</b><span>{escape(label)}</span></div>'
-        for cls, value, label in kpis
+    rose = (
+        '<svg class="rose" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'
+        '<circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>'
+        '<circle cx="50" cy="50" r="34" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/>'
+        '<g stroke="rgba(255,255,255,.75)" stroke-width="1">'
+        '<line x1="50" y1="6" x2="50" y2="94"/><line x1="6" y1="50" x2="94" y2="50"/>'
+        '<line x1="19" y1="19" x2="81" y2="81"/><line x1="81" y1="19" x2="19" y2="81"/></g>'
+        '<polygon points="50,8 55,50 50,92 45,50" fill="#f3d27a"/>'
+        '<polygon points="8,50 50,45 92,50 50,55" fill="rgba(255,255,255,.8)"/>'
+        '<circle cx="50" cy="50" r="4" fill="#102a44" stroke="#f3d27a" stroke-width="1.5"/>'
+        '<text x="50" y="4" text-anchor="middle" font-size="7" fill="#f3d27a" font-family="sans-serif">N</text>'
+        '</svg>'
     )
     return (
         '<div class="hero">'
-        '<p class="eyebrow">Case report · documentary reconstruction</p>'
-        "<h2>What was checked, and what remains open</h2>"
-        "<p>Fifteen dated sources, eleven sceptic findings, one distance that can be "
-        "turned into a sector — and no site. Everything below is a view of the case "
-        "files: every count, quote and interval is generated from them.</p>"
-        f'<div class="kpi-row">{kpis_html}</div>'
-        f'<p class="note" style="color:#dbeafe">Maturity: <strong>{escape(maturity)}</strong> '
-        "(machine-computed; L5 and L6 are human gates). "
-        "The counts describe the record, not the wreck.</p>"
+        + rose
+        + '<p class="eyebrow">Case report · documentary reconstruction</p>'
+        "<h2>A wreck reported for 170 years, dated — not found</h2>"
+        '<p class="lead">Fifteen dated sources and eleven sceptic findings can bound '
+        "the Mahogany Ship record in time and place. They cannot name the vessel, "
+        "and this page does not pretend otherwise.</p>"
+        '<div class="instrument">'
+        f"<span>RECORD <b>{len(sources)} sources</b></span>"
+        f"<span>CHALLENGE <b>{findings} findings</b></span>"
+        "<span>SECTOR <b>1.4 km</b> west of Levys Point</span>"
+        f"<span>STATUS <b>{escape(maturity)}</b></span>"
+        "</div>"
+        '<p class="note" style="color:#d7e5f2">Every count, quote and interval below is '
+        "generated from the case files. The counts describe the record, not the wreck.</p>"
         "</div>"
     )
 

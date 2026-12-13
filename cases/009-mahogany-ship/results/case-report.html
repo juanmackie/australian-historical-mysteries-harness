@@ -5,38 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Case 009 · The Mahogany Ship · case report</title>
 <style>
+/* CASE 009 - a Victorian chart room and field notebook, not a dashboard.
+   Ink on chart paper: deep admiralty blue, surveyor's red, buff paper,
+   hairline rules, and a type scale that reads as printed matter.
+   Serif carries the prose; small caps carry the labels. */
 :root {
   color-scheme: light;
-  --ink: #16181d; --muted: #5d6470; --line: #d8dce3; --bg: #ffffff;
-  --panel: #f6f7f9; --accent: #1d4f91; --warn: #a3352a; --ok: #1f6b45;
+  --ink: #14202e; --muted: #5b6a7a; --line: #d9d2c0; --bg: #f7f3e8;
+  --paper: #fdfaf2; --panel: #f1ead9; --accent: #173f63; --accent2: #1d5a8a;
+  --warn: #9c2b1f; --ok: #256b4a; --gold: #a67c2e;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: "Avenir Next", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  margin: 0; color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(23,63,99,.10), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0, transparent 27px, rgba(23,63,99,.045) 27px, rgba(23,63,99,.045) 28px),
+    var(--bg);
+  font: 17px/1.65 var(--serif);
 }
-a { color: var(--accent); }
+h1, h2, h3, h4, .eyebrow, th, dt, nav.toc a, .badge, .chip, .kpi b, .stat b,
+.tl-node b, .mini-card h4, .card h3, summary, .filter { font-family: var(--sans); }
+a { color: var(--accent); text-underline-offset: 2px; }
 a.cite { white-space: nowrap; margin-right: .18em; }
-a:focus-visible, summary:focus-visible, input:focus-visible {
+a:focus-visible, summary:focus-visible, input:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-header.page { border-bottom: 1px solid var(--line); background: var(--panel); }
+code { font-family: var(--mono); font-size: .82em; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+pre { font-family: var(--mono); font-size: .8rem; background: var(--paper);
+  border: 1px solid var(--line); padding: 14px; overflow-x: auto; }
+pre code { background: none; border: 0; padding: 0; }
+.hash { word-break: break-all; font-size: .72rem; }
+::selection { background: #173f63; color: #fff; }
+header.page { border-bottom: 3px double var(--accent); background: var(--paper); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 header.page .wrap { padding-top: 28px; padding-bottom: 22px; }
-h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+h1 { font-family: var(--sans); font-weight: 700; font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.015em; }
+.subtitle { font-style: italic; }
+section p, section li { max-width: 72ch; }
 .subtitle { margin: 0; color: var(--muted); }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-.badge { border: 1px solid var(--line); background: #fff; border-radius: 999px;
+.badge { border: 1px solid var(--line); background: var(--paper); border-radius: 2px; text-transform: uppercase; letter-spacing: .08em; font-size: .72rem;
   padding: 3px 11px; font-size: .82rem; color: var(--muted); }
-.badge.warn { border-color: #e3b9b4; color: var(--warn); background: #fdf4f3; }
-.badge.ok { border-color: #bcdfcb; color: var(--ok); background: #f2faf5; }
-.verdict { border-left: 4px solid var(--warn); background: #fdf4f3; padding: 14px 18px;
+.badge.warn { border-color: #e3b9b4; color: var(--warn); background: #fbeae6; }
+.badge.ok { border-color: #bcdfcb; color: var(--ok); background: #e9f4ec; }
+.verdict { border-left: 4px solid var(--warn); background: #fbeae6; padding: 14px 18px;
   margin: 18px 0 0; border-radius: 0 8px 8px 0; }
 .verdict p { margin: 0 0 8px; }
 .verdict p:last-child { margin-bottom: 0; }
-nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96);
+nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(253,250,242,.96);
   border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
 nav.toc ul { display: flex; flex-wrap: wrap; gap: 4px 13px; list-style: none;
   margin: 0; padding: 9px 0; font-size: .85rem; }
@@ -45,8 +67,8 @@ nav.toc a:hover { color: var(--accent); }
 main { padding: 30px 0 60px; }
 section { padding: 26px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 62px; }
 section:last-of-type { border-bottom: 0; }
-h2 { font-size: 1.35rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-h3 { font-size: 1.05rem; margin: 22px 0 6px; }
+h2 { font-weight: 700; font-size: 1.55rem; margin: 0 0 4px; letter-spacing: -0.012em; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+h3 { font-size: 1.12rem; font-weight: 600; margin: 24px 0 6px; }
 h4 { font-size: .82rem; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted); margin: 18px 0 6px; }
 p { margin: 10px 0; }
@@ -57,21 +79,22 @@ p { margin: 10px 0; }
 table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 caption { text-align: left; padding: 10px 12px; color: var(--muted);
   font: .8rem var(--mono); border-bottom: 1px solid var(--line); }
-th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: .86rem; }
+td { font-family: var(--serif); font-size: .95rem; }
 thead th { background: var(--panel); font-size: .78rem; text-transform: uppercase;
   letter-spacing: .05em; color: var(--muted); white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
-tbody tr:hover { background: #fafbfc; }
+tbody tr:hover { background: #f6f1e2; }
 code, pre { font-family: var(--mono); font-size: .85em; }
 code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 14px; overflow-x: auto; }
 pre code { background: none; border: 0; padding: 0; }
 .hash { word-break: break-all; font-size: .72rem; }
-blockquote { margin: 12px 0; padding: 10px 16px; border-left: 3px solid var(--line);
-  background: var(--panel); color: #262b34; border-radius: 0 6px 6px 0; }
+blockquote { margin: 12px 0; padding: 10px 16px; border-left: 3px solid var(--accent);
+  background: var(--paper); color: #22303f; font-style: italic; }
 blockquote.quote { font-size: .95rem; }
-.card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; background: #fff; }
+.card { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 2px; padding: 16px 18px; margin: 14px 0; background: var(--paper); box-shadow: 0 1px 0 rgba(20,32,46,.06); }
 .card header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
   justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .card h3 { margin: 0; font: 600 1rem var(--mono); }
@@ -99,7 +122,7 @@ figure svg text { font-family: inherit; }
 ol.trace { margin: 10px 0 0; padding-left: 22px; font-size: .88rem; }
 ol.trace li { margin: 6px 0; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 16px 0 0; }
-.stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.stat { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 2px; padding: 12px 14px; background: var(--paper); }
 .stat b { display: block; font-size: 1.5rem; line-height: 1.1; }
 .stat span { color: var(--muted); font-size: .82rem; }
 footer.page { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: .82rem; }
@@ -154,10 +177,10 @@ li { margin: 4px 0; }
 .badge-strip .chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
   color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
-.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+.chip { border: 1px solid var(--line); border-radius: 2px; padding: 3px 11px;
   font-size: .8rem; background: var(--panel); color: var(--muted); }
-.chip.warn { border-color: #e3b9b4; color: var(--warn); background: #fdf4f3; }
-.chip.ok { border-color: #bcdfcb; color: var(--ok); background: #f2faf5; }
+.chip.warn { border-color: #e3b9b4; color: var(--warn); background: #fbeae6; }
+.chip.ok { border-color: #bcdfcb; color: var(--ok); background: #e9f4ec; }
 .chip.blue { border-color: #bcd3ee; color: var(--accent); background: #eef4fb; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px; margin: 18px 0; }
@@ -191,6 +214,25 @@ li { margin: 4px 0; }
 .timeline-bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, #1d4f91, #2f6fb3 45%, #0f766e 75%, #b45309); position: relative; margin: 14px 0 6px; }
 .timeline-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(255,255,255,.35) 9.8%, rgba(255,255,255,.35) 10%); }
+
+/* The hero is a chart-room instrument, not a KPI dashboard. */
+.hero { background:
+    radial-gradient(600px 300px at 88% 0%, rgba(166,124,46,.35), transparent 60%),
+    linear-gradient(160deg, #102a44 0%, #173f63 58%, #1d5a8a 100%);
+  border: 1px solid #0b2036; border-bottom: 4px double var(--gold); border-radius: 2px;
+  box-shadow: 0 10px 30px rgba(20,32,46,.22); }
+.hero::before, .hero::after { border: 1px solid rgba(255,255,255,.14); background: transparent; }
+.hero h2 { border: 0; padding: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); }
+.hero .rose { position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+  width: min(210px, 34%); opacity: .9; }
+.hero .lead { font-size: 1.12rem; max-width: 52ch; }
+.hero .instrument { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px;
+  font-family: var(--mono); font-size: .8rem; letter-spacing: .02em; }
+.hero .instrument b { color: #f3d27a; font-weight: 600; }
+@media (max-width: 820px) { .hero .rose { display: none; } .hero .lead { max-width: 68ch; } }
+.kpi-card { border-radius: 2px; background: var(--paper); }
+.kpi-card b { font-family: var(--sans); }
+
 @media print {
   .tl-node, .verdict-card, .kpi-card, .evidence-rail .seg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -226,7 +268,7 @@ li { margin: 4px 0; }
 </header>
 <nav class="toc" aria-label="Sections"><div class="wrap"><ul><li><a href="#overview">Overview</a></li><li><a href="#question">Question</a></li><li><a href="#results">Dated results</a></li><li><a href="#control-mahogany-locus-control">Locus control</a></li><li><a href="#candidates">Identities</a></li><li><a href="#sources">Sources</a></li><li><a href="#inputs">Dated inputs</a></li><li><a href="#hypotheses">Hypotheses</a></li><li><a href="#assumptions">Assumptions</a></li><li><a href="#trail">Research trail</a></li><li><a href="#sceptic">Sceptic report</a></li><li><a href="#config">Configuration</a></li><li><a href="#provenance">Provenance</a></li></ul></div></nav>
 <main><div class="wrap">
-<section id="overview"><h2>Overview</h2><p>This page is a generated view of the case files in <code>cases/009-mahogany-ship/</code>. It adds no claim of its own: every statement below restates a source row, a cited finding, or a computation from the cited years. The page is self-contained and makes no network requests.</p><div class="hero"><p class="eyebrow">Case report · documentary reconstruction</p><h2>What was checked, and what remains open</h2><p>Fifteen dated sources, eleven sceptic findings, one distance that can be turned into a sector — and no site. Everything below is a view of the case files: every count, quote and interval is generated from them.</p><div class="kpi-row"><div class="kpi blue"><b>15</b><span>source rows — quotes and hashes on file</span></div><div class="kpi teal"><b>8</b><span>candidate identities in the literature</span></div><div class="kpi amber"><b>5</b><span>dated constraints behind the intervals</span></div><div class="kpi slate"><b>11</b><span>sceptic findings, worst first</span></div><div class="kpi red"><b>No site</b><span>known, named, or dug — the case is documentary</span></div></div><p class="note" style="color:#dbeafe">Maturity: <strong>L4 · Contested</strong> (machine-computed; L5 and L6 are human gates). The counts describe the record, not the wreck.</p></div><div class="grid"><div class="stat"><b>15</b><span>source rows</span></div><div class="stat"><b>15</b><span>evidence excerpts</span></div><div class="stat"><b>5</b><span>dated items</span></div><div class="stat"><b>5</b><span>dated constraints</span></div><div class="stat"><b>8</b><span>candidate identities</span></div><div class="stat"><b>L4</b><span>maturity: Contested</span></div></div><div class="kpis"><div class="kpi-card "><b>15</b><span>source rows, each with a verbatim excerpt and hash</span></div><div class="kpi-card teal"><b>5</b><span>dated items; 1 infeasible</span></div><div class="kpi-card amber"><b>11</b><span>sceptic findings, including S-11 on the sector</span></div><div class="kpi-card purple"><b>1.4 km</b><span>radius of the 1847 sector — a stretch, not a site</span></div></div><div class="evidence-rail" aria-hidden="true"><span class="seg " style="width:73.3%" title="Johns: 11 row(s)"></span><span class="seg " style="width:13.3%" title="Fawcett: 2 row(s)"></span><span class="seg " style="width:6.7%" title="Portland Guardian: 1 row(s)"></span><span class="seg " style="width:6.7%" title="C. J. Tyers journal: 1 row(s)"></span></div><p class="note">Evidence mix by row: Johns (11), Fawcett (2), Portland Guardian (1), C. J. Tyers journal (1). Red: the two rows that reach this case through one encyclopaedia paragraph.</p><div class="timeline"><div class="tl-node"><b>1522</b><span>Three pieces of timber said to come from the wreck (Eucalyptus sp.; Syzygium sp.; Syncarpia sp.)</span></div><div class="tl-node"><b>1522</b><span>White oak slab excavated from the dunes near Sandfly Rise in 2000</span></div><div class="tl-node"><b>1522</b><span>Amphora found in the dunes near Levys Point in 1943</span></div><div class="tl-node"><b>1522</b><span>Keg and Devot of Havre boat compass recorded with the 1841 beach wreckage</span></div><div class="tl-node warn"><b>1836</b><span>Donnelly&#x27;s 1901 account of the 1836 incident (The Hopkins River Revisited)</span></div></div><div class="timeline-bar" aria-hidden="true"></div><p class="note">Claimed window starts only. The window is the case definition (1522–2000), not a measurement.</p><p class="note">A model or interval here is a search-priority hypothesis, not a confirmed discovery. An identification needs an independent physical or archival identifier.</p></section>
+<section id="overview"><h2>Overview</h2><p>This page is a generated view of the case files in <code>cases/009-mahogany-ship/</code>. It adds no claim of its own: every statement below restates a source row, a cited finding, or a computation from the cited years. The page is self-contained and makes no network requests.</p><div class="hero"><svg class="rose" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/><circle cx="50" cy="50" r="34" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/><g stroke="rgba(255,255,255,.75)" stroke-width="1"><line x1="50" y1="6" x2="50" y2="94"/><line x1="6" y1="50" x2="94" y2="50"/><line x1="19" y1="19" x2="81" y2="81"/><line x1="81" y1="19" x2="19" y2="81"/></g><polygon points="50,8 55,50 50,92 45,50" fill="#f3d27a"/><polygon points="8,50 50,45 92,50 50,55" fill="rgba(255,255,255,.8)"/><circle cx="50" cy="50" r="4" fill="#102a44" stroke="#f3d27a" stroke-width="1.5"/><text x="50" y="4" text-anchor="middle" font-size="7" fill="#f3d27a" font-family="sans-serif">N</text></svg><p class="eyebrow">Case report · documentary reconstruction</p><h2>A wreck reported for 170 years, dated — not found</h2><p class="lead">Fifteen dated sources and eleven sceptic findings can bound the Mahogany Ship record in time and place. They cannot name the vessel, and this page does not pretend otherwise.</p><div class="instrument"><span>RECORD <b>15 sources</b></span><span>CHALLENGE <b>11 findings</b></span><span>SECTOR <b>1.4 km</b> west of Levys Point</span><span>STATUS <b>L4 · Contested</b></span></div><p class="note" style="color:#d7e5f2">Every count, quote and interval below is generated from the case files. The counts describe the record, not the wreck.</p></div><div class="grid"><div class="stat"><b>15</b><span>source rows</span></div><div class="stat"><b>15</b><span>evidence excerpts</span></div><div class="stat"><b>5</b><span>dated items</span></div><div class="stat"><b>5</b><span>dated constraints</span></div><div class="stat"><b>8</b><span>candidate identities</span></div><div class="stat"><b>L4</b><span>maturity: Contested</span></div></div><div class="kpis"><div class="kpi-card "><b>15</b><span>source rows, each with a verbatim excerpt and hash</span></div><div class="kpi-card teal"><b>5</b><span>dated items; 1 infeasible</span></div><div class="kpi-card amber"><b>11</b><span>sceptic findings, including S-11 on the sector</span></div><div class="kpi-card purple"><b>1.4 km</b><span>radius of the 1847 sector — a stretch, not a site</span></div></div><div class="evidence-rail" aria-hidden="true"><span class="seg " style="width:73.3%" title="Johns: 11 row(s)"></span><span class="seg " style="width:13.3%" title="Fawcett: 2 row(s)"></span><span class="seg " style="width:6.7%" title="Portland Guardian: 1 row(s)"></span><span class="seg " style="width:6.7%" title="C. J. Tyers journal: 1 row(s)"></span></div><p class="note">Evidence mix by row: Johns (11), Fawcett (2), Portland Guardian (1), C. J. Tyers journal (1). Red: the two rows that reach this case through one encyclopaedia paragraph.</p><div class="timeline"><div class="tl-node"><b>1522</b><span>Three pieces of timber said to come from the wreck (Eucalyptus sp.; Syzygium sp.; Syncarpia sp.)</span></div><div class="tl-node"><b>1522</b><span>White oak slab excavated from the dunes near Sandfly Rise in 2000</span></div><div class="tl-node"><b>1522</b><span>Amphora found in the dunes near Levys Point in 1943</span></div><div class="tl-node"><b>1522</b><span>Keg and Devot of Havre boat compass recorded with the 1841 beach wreckage</span></div><div class="tl-node warn"><b>1836</b><span>Donnelly&#x27;s 1901 account of the 1836 incident (The Hopkins River Revisited)</span></div></div><div class="timeline-bar" aria-hidden="true"></div><p class="note">Claimed window starts only. The window is the case definition (1522–2000), not a measurement.</p><p class="note">A model or interval here is a search-priority hypothesis, not a confirmed discovery. An identification needs an independent physical or archival identifier.</p></section>
 <section id="question"><h2>Question, scope and gates</h2><p class="note">Rendered verbatim from <code>claim.md</code>.</p>
 <h3>Case 009 · The Mahogany Ship</h3>
 <blockquote><p><strong>DOCUMENTARY DATING ONLY. No site is known and no wreck has been found.</strong> This case puts date bounds on the finds and the accounts that make up the record. It does not locate, name or identify any vessel. A surviving identity is a search priority, not a discovery. Nothing here authorises fieldwork, subsurface survey, diving or any disturbance of a site.</p></blockquote>
@@ -666,11 +708,11 @@ python methodology/verify.py
 python -m unittest discover -s tests
 python -m src.wizard --next 009-mahogany-ship
 python -m src.agent_driver solve cases/009-mahogany-ship --budget-seconds 1800
-python -m src.case_report 009-mahogany-ship --control methodology/mahogany-locus-control.md</code></pre><p><code>methodology/verify.py</code> re-runs every runnable case into a temporary directory, compares each published result byte for byte, resolves every citation, re-hashes every excerpt and scans the prose for completed-discovery language.</p><div class="table-wrap"><table><caption>Files behind this page</caption><thead><tr><th>file</th><th>bytes</th><th>SHA-256</th></tr></thead><tbody><tr><td><code>sources.csv</code></td><td>13,509</td><td><code class="hash">3a9d844f152922c45712100ed20632b4ff9504c27776996f7943080f800e2545</code></td></tr><tr><td><code>candidates.csv</code></td><td>2,768</td><td><code class="hash">3924c79bf360698fae7f1199abdb4ad79a0d06e88382b74d118a1188ee7c51c4</code></td></tr><tr><td><code>case-config.json</code></td><td>375</td><td><code class="hash">f78a11292f5a0b9548be3fbb375296d053520ac964c34ea93ff4e17050d8300d</code></td></tr><tr><td><code>inputs/items.csv</code></td><td>1,199</td><td><code class="hash">3ee1c28594c40849641e8d6663d59e98d30f98e1dc87762211fd3f96ca3012d5</code></td></tr><tr><td><code>inputs/constraints.csv</code></td><td>546</td><td><code class="hash">41e6e2b5511bc144bdd257bcde3b15e3b9c92d36ad9e9146264911917cf20850</code></td></tr><tr><td><code>results/dating_ranked.csv</code></td><td>732</td><td><code class="hash">406e54b528299f4a3fdb790190340f7ffdfc0b8c4af5137cc5fc992c61e92422</code></td></tr><tr><td><code>results/dating_ranked.md</code></td><td>1,207</td><td><code class="hash">90f115050a9fb0b2fea501c6342d73f6494196379937b2613ea81f9d03149035</code></td></tr><tr><td><code>results/dating_report.json</code></td><td>3,213</td><td><code class="hash">8492966148932713e82471bc8ef91dd68f17ea790d5b740d53a215c7eb960140</code></td></tr><tr><td><code>evidence/*</code> (15 files)</td><td>22,824</td><td>hashes recorded per row in <code>sources.csv</code></td></tr><tr><td><code>methodology/mahogany-locus-control.md</code></td><td>6,163</td><td><code class="hash">f0bd7a8cb7ec6b869abe73ae861ae66bb4728e3f93250b9ebfeb6dc1078cd68a</code></td></tr></tbody></table></div><p class="muted">Page generated 2026-12-13 07:41 UTC by <code>src/case_report.py</code>.</p>
+python -m src.case_report 009-mahogany-ship --control methodology/mahogany-locus-control.md</code></pre><p><code>methodology/verify.py</code> re-runs every runnable case into a temporary directory, compares each published result byte for byte, resolves every citation, re-hashes every excerpt and scans the prose for completed-discovery language.</p><div class="table-wrap"><table><caption>Files behind this page</caption><thead><tr><th>file</th><th>bytes</th><th>SHA-256</th></tr></thead><tbody><tr><td><code>sources.csv</code></td><td>13,509</td><td><code class="hash">3a9d844f152922c45712100ed20632b4ff9504c27776996f7943080f800e2545</code></td></tr><tr><td><code>candidates.csv</code></td><td>2,768</td><td><code class="hash">3924c79bf360698fae7f1199abdb4ad79a0d06e88382b74d118a1188ee7c51c4</code></td></tr><tr><td><code>case-config.json</code></td><td>375</td><td><code class="hash">f78a11292f5a0b9548be3fbb375296d053520ac964c34ea93ff4e17050d8300d</code></td></tr><tr><td><code>inputs/items.csv</code></td><td>1,199</td><td><code class="hash">3ee1c28594c40849641e8d6663d59e98d30f98e1dc87762211fd3f96ca3012d5</code></td></tr><tr><td><code>inputs/constraints.csv</code></td><td>546</td><td><code class="hash">41e6e2b5511bc144bdd257bcde3b15e3b9c92d36ad9e9146264911917cf20850</code></td></tr><tr><td><code>results/dating_ranked.csv</code></td><td>732</td><td><code class="hash">406e54b528299f4a3fdb790190340f7ffdfc0b8c4af5137cc5fc992c61e92422</code></td></tr><tr><td><code>results/dating_ranked.md</code></td><td>1,207</td><td><code class="hash">90f115050a9fb0b2fea501c6342d73f6494196379937b2613ea81f9d03149035</code></td></tr><tr><td><code>results/dating_report.json</code></td><td>3,213</td><td><code class="hash">8492966148932713e82471bc8ef91dd68f17ea790d5b740d53a215c7eb960140</code></td></tr><tr><td><code>evidence/*</code> (15 files)</td><td>22,824</td><td>hashes recorded per row in <code>sources.csv</code></td></tr><tr><td><code>methodology/mahogany-locus-control.md</code></td><td>6,163</td><td><code class="hash">f0bd7a8cb7ec6b869abe73ae861ae66bb4728e3f93250b9ebfeb6dc1078cd68a</code></td></tr></tbody></table></div><p class="muted">Page generated 2026-12-13 07:58 UTC by <code>src/case_report.py</code>.</p>
 </section>
 </div></main>
 <footer class="page"><div class="wrap">
-  <p>Generated 2026-12-13 07:41 UTC by <code>src/case_report.py</code> from
+  <p>Generated 2026-12-13 07:58 UTC by <code>src/case_report.py</code> from
   <code>cases/009-mahogany-ship/</code>. Quotations belong to their cited archives
   and publishers; see each source row for its rights note.</p>
 </div></footer>
