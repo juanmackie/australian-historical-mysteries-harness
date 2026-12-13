@@ -93,6 +93,30 @@ class RealCaseReportTests(unittest.TestCase):
         self.assertEqual(default_title(CASE_009), "Case 009 · The Mahogany Ship")
 
 
+class ControlSectionTests(unittest.TestCase):
+    CONTROL = ROOT / "methodology" / "mahogany-locus-control.md"
+
+    def test_control_is_rendered_and_labelled(self):
+        page = build_page(CASE_009, controls=(self.CONTROL,))
+        self.assertIn('id="control-mahogany-locus-control"', page)
+        self.assertIn("It checks the method, and is not a case output.", page)
+        self.assertIn("RESULT: both unit readings", page)
+
+    def test_control_heading_is_not_duplicated_in_the_body(self):
+        # The nav repeats the label by design; the section must carry the
+        # heading once, as h2, and the file's own H1 must not render again.
+        page = build_page(CASE_009, controls=(self.CONTROL,))
+        self.assertEqual(page.count("<h2>Locus control: Case 009"), 1)
+        self.assertNotIn("<h3>Locus control: Case 009", page)
+
+    def test_missing_control_file_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = write_case(tmp)
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = main([str(case), "--control", "no-such-control.md"])
+        self.assertEqual(code, 2)
+
+
 class EscapingTests(unittest.TestCase):
     def test_case_text_cannot_inject_markup(self):
         with tempfile.TemporaryDirectory() as tmp:

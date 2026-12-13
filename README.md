@@ -108,7 +108,9 @@ Open it in a browser.
     reproduction.md           step-by-step Case 000 reproduction
     source-credits.md         upstream and regional source credits
     ethics-and-restrictions.md heritage, Indigenous data, coordinate rules
-    verify.py                 re-run Case 000, compare outputs, check sources/redaction
+    verify.py                 re-run every case, compare outputs, check sources/redaction
+    vedamore_control.py       method control: convention test against a recorded position
+    mahogany_locus_control.py Case 009 locus: the 1847 distance as a sector
   references/
     upstream-audit.md         Vetamore, historical-findings-r1, X profile
     source-register.md        verified research entry points (Australia is the first set)
@@ -391,7 +393,9 @@ code or prose was copied. See `references/upstream-audit.md` and
   `CASEBOOK.md`: bounded wreck matching in Bass Strait or coastal NSW.
 - Case 009 (The Mahogany Ship) is the first real case at L4 Contested. It dates the
   finds and accounts that make up the record, excludes four candidate identities on
-  date or material grounds, and names no site. See `cases/009-mahogany-ship/README.md`.
+  date or material grounds, and names no site. A companion control turns its one
+  reported distance into a sector west of Levys Point. See
+  `cases/009-mahogany-ship/README.md` and `methodology/mahogany-locus-control.md`.
 - Real work needs Trove access, register exports, a sourced historical
   declination, and heritage review before anything is published.
 - The drift model is a placeholder for a validated coastal model.

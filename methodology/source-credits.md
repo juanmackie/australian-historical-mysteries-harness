@@ -16,9 +16,14 @@ methods and names the sources below.
   limits) and the independent verifier idea inspired this harness. The
   repository has no licence file; no code, prose or evidence was copied.
 - **IGRF-14** (International Geomagnetic Reference Field, IAGA), evaluated with
-  **ppigrf** 2.2.0 (MIT) as a research step: one dated declination value for
-  1917, recorded with its checks in `methodology/vedamore-control.md`. No
-  coefficients or library are bundled and no runtime dependency is added.
+  **ppigrf** 2.2.0 (MIT) as a research step: dated declination values for 1900,
+  1910 and 1917, recorded with their checks in `methodology/vedamore-control.md`
+  and `methodology/mahogany-locus-control.md`. No coefficients or library are
+  bundled and no runtime dependency is added.
+- **OpenStreetMap** contributors (<https://www.openstreetmap.org/copyright>), via
+  the Nominatim search service: the place coordinates used by
+  `methodology/mahogany-locus-control.md`. Data © OpenStreetMap contributors,
+  available under the ODbL 1.0. Queried 2026-12-13; no data is bundled.
 - **X profile** <https://x.com/byrohanphilip>. Used to identify the author of
   the two repositories, and to record one public claim about the upstream
   method. The profile page was not accessible without authentication; the post

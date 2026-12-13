@@ -610,7 +610,7 @@ def config_section(case_dir: Path) -> str:
     )
 
 
-def provenance_section(case_dir: Path, generated: str) -> str:
+def provenance_section(case_dir: Path, generated: str, controls=()) -> str:
     tracked = [
         "sources.csv",
         "candidates.csv",
@@ -641,6 +641,19 @@ def provenance_section(case_dir: Path, generated: str) -> str:
                 "hashes recorded per row in <code>sources.csv</code>",
             ]
         )
+    for raw in controls or ():
+        path = Path(raw)
+        if path.is_file():
+            rows.append(
+                [
+                    f"<code>{escape(path.as_posix())}</code>",
+                    f"{path.stat().st_size:,}",
+                    f'<code class="hash">{escape(sha256_file(path))}</code>',
+                ]
+            )
+    control_flags = "".join(
+        f" --control {escape(Path(raw).as_posix())}" for raw in (controls or ())
+    )
     body = (
         '<pre><code>'
         "python -m src.run "
@@ -649,7 +662,9 @@ def provenance_section(case_dir: Path, generated: str) -> str:
         "python -m unittest discover -s tests\n"
         "python -m src.wizard --next " + escape(case_dir.name) + "\n"
         "python -m src.agent_driver solve cases/" + escape(case_dir.name)
-        + " --budget-seconds 1800</code></pre>"
+        + " --budget-seconds 1800\n"
+        + "python -m src.case_report " + escape(case_dir.name) + control_flags
+        + "</code></pre>"
         "<p><code>methodology/verify.py</code> re-runs every runnable case into a "
         "temporary directory, compares each published result byte for byte, resolves "
         "every citation, re-hashes every excerpt and scans the prose for "
@@ -698,8 +713,8 @@ h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01
 .verdict p:last-child { margin-bottom: 0; }
 nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96);
   border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
-nav.toc ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none;
-  margin: 0; padding: 10px 0; font-size: .88rem; }
+nav.toc ul { display: flex; flex-wrap: wrap; gap: 4px 13px; list-style: none;
+  margin: 0; padding: 9px 0; font-size: .85rem; }
 nav.toc a { text-decoration: none; color: var(--muted); }
 nav.toc a:hover { color: var(--accent); }
 main { padding: 30px 0 60px; }
@@ -832,7 +847,49 @@ def default_title(case_dir: Path) -> str:
     return match.group(1).strip() if match else Path(case_dir).name
 
 
-def build_page(case_dir: Path, title: str | None = None) -> str:
+_CONTROL_H1 = re.compile(r"^#\s+(.+)$", re.MULTILINE)
+
+
+def control_sections(controls) -> list[tuple[str, str, str]]:
+    """Render method-control markdown files as page sections.
+
+    A control is a repository document (``methodology/*-control.md``) that
+    checks the method rather than the case, so it is labelled as such and its
+    own H1 becomes the section heading instead of appearing twice.
+    """
+    out: list[tuple[str, str, str]] = []
+    for raw in controls or ():
+        path = Path(raw)
+        text = read_text(path)
+        if not text.strip():
+            continue
+        try:
+            display = path.resolve().relative_to(ROOT).as_posix()
+        except (ValueError, OSError):
+            display = path.as_posix()
+        heading = _CONTROL_H1.search(text)
+        label = heading.group(1).strip() if heading else path.stem.replace("-", " ").title()
+        if heading:
+            text = text[heading.end():]
+        anchor = "control-" + re.sub(r"[^a-z0-9]+", "-", path.stem.lower()).strip("-")
+        # The section keeps the full title; the nav uses the clause before the
+        # colon so a long control title does not wrap the section bar.
+        nav_label = label.split(":")[0].strip() if ":" in label else label
+        if len(nav_label) < 8:
+            nav_label = label
+        note = (
+            f"Method control rendered from <code>{escape(display)}</code>. "
+            "It checks the method, and is not a case output."
+        )
+        out.append((anchor, nav_label, section(anchor, label, render_markdown(text), note)))
+    return out
+
+
+def build_page(
+    case_dir: Path,
+    title: str | None = None,
+    controls: tuple[Path, ...] = (),
+) -> str:
     case_dir = Path(case_dir)
     case_id = case_dir.name
     title = title or default_title(case_dir)
@@ -861,22 +918,6 @@ def build_page(case_dir: Path, title: str | None = None) -> str:
     if level is not None and level.consultation_required:
         badges.append('<li class="badge warn">CONSULTATION REQUIRED</li>')
 
-    nav_items = [
-        ("overview", "Overview"),
-        ("question", "Question"),
-        ("results", "Dated results"),
-        ("candidates", "Identities"),
-        ("hypotheses", "Hypotheses"),
-        ("sources", "Sources"),
-        ("inputs", "Dated inputs"),
-        ("assumptions", "Assumptions"),
-        ("trail", "Research trail"),
-        ("sceptic", "Sceptic report"),
-        ("config", "Configuration"),
-        ("provenance", "Provenance"),
-    ]
-    nav = "".join(f'<li><a href="#{anchor}">{escape(label)}</a></li>' for anchor, label in nav_items)
-
     overview = (
         '<section id="overview"><h2>Overview</h2>'
         "<p>This page is a generated view of the case files in "
@@ -890,32 +931,45 @@ def build_page(case_dir: Path, title: str | None = None) -> str:
         "or archival identifier.</p></section>"
     )
 
-    docs = []
+    rendered_docs: dict[str, str] = {}
     for name, heading, anchor in DOC_SECTIONS:
         text = read_text(case_dir / name)
         if not text.strip():
             continue
-        docs.append(
-            section(
-                anchor,
-                heading,
-                render_markdown(text),
-                f"Rendered verbatim from <code>{escape(name)}</code>.",
-            )
+        rendered_docs[anchor] = section(
+            anchor,
+            heading,
+            render_markdown(text),
+            f"Rendered verbatim from <code>{escape(name)}</code>.",
         )
 
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    body = [
-        overview,
-        *docs,
-        results_section(case_dir, case_type),
-        candidates_section(case_dir),
-        sources_section(case_dir, sources),
-        inputs_section(case_dir),
-        config_section(case_dir),
-        provenance_section(case_dir, generated),
-    ]
-    body_html = "\n".join(part for part in body if part.strip())
+    parts: list[tuple[str, str, str]] = [("overview", "Overview", overview)]
+    if "question" in rendered_docs:
+        parts.append(("question", "Question", rendered_docs["question"]))
+    parts.append(("results", "Dated results", results_section(case_dir, case_type)))
+    parts.extend(control_sections(controls))
+    parts.append(("candidates", "Identities", candidates_section(case_dir)))
+    parts.append(("sources", "Sources", sources_section(case_dir, sources)))
+    parts.append(("inputs", "Dated inputs", inputs_section(case_dir)))
+    for anchor, label in (
+        ("hypotheses", "Hypotheses"),
+        ("assumptions", "Assumptions"),
+        ("trail", "Research trail"),
+        ("sceptic", "Sceptic report"),
+    ):
+        if anchor in rendered_docs:
+            parts.append((anchor, label, rendered_docs[anchor]))
+    parts.append(("config", "Configuration", config_section(case_dir)))
+    parts.append(
+        ("provenance", "Provenance", provenance_section(case_dir, generated, controls))
+    )
+    parts = [part for part in parts if part[2].strip()]
+    nav = "".join(
+        f'<li><a href="#{escape(anchor)}">{escape(label)}</a></li>'
+        for anchor, label, _ in parts
+    )
+    body_html = "\n".join(html_body for _, _, html_body in parts)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -972,12 +1026,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("case", help="case name under cases/ or a path to a case directory")
     parser.add_argument("--out", help="output path (default: <case>/results/case-report.html)")
     parser.add_argument("--title", help="page title (default: the case directory name)")
+    parser.add_argument(
+        "--control",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="markdown method-control file to render as a section (repeatable)",
+    )
     args = parser.parse_args(argv)
 
     case_dir = _resolve_case(args.case)
     out = Path(args.out) if args.out else case_dir / "results" / "case-report.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    page = build_page(case_dir, args.title)
+    controls = tuple(Path(item) for item in args.control)
+    missing = [str(item) for item in controls if not item.is_file()]
+    if missing:
+        print(f"error: control file not found: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    page = build_page(case_dir, args.title, controls)
     out.write_text(page, encoding="utf-8", newline="\n")
     print(f"wrote {out} ({len(page):,} characters)")
     return 0

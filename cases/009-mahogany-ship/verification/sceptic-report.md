@@ -141,3 +141,26 @@ convict-built vessel from 1813 and that no find requires a pre-settlement origin
 
 That is a defensible research position. It is not a solution, it identifies no
 vessel, and it gives no one a place to dig.
+
+## S-11 · The new 1847 sector is smaller than its own reference error
+
+H-007 rests on a reconstruction whose radius is 1.4 km, but whose reference
+point is the modern Warrnambool administrative centre. The 1847 column reported
+a wreck two miles from a settlement that stood at the Merri mouth, and the choice
+between the two Warrnambools moves the sector by about a kilometre, before any
+error in the direction is counted. The distance from the sector centre to Levys
+Point (1.7 km) is therefore the same order as the error in the reference, so the
+result should be read as "the Armstrong Bay stretch", not "1.7 km west of Levys
+Point". The number is not wrong; it is more precise than the input allows.
+
+Two further weaknesses belong to the same finding. The direction is the modern
+coast bearing from Warrnambool to Belfast, used as a stand-in for "the Belfast
+side", which is a place description and not a bearing at all. And the conversion
+from "about two miles" to a distance assumes statute miles, which the control
+tests but cannot settle from the record.
+
+**Overturned by:** a historical plan or parish map fixing the 1847 settlement and
+the landmarks the transits name; a primary version of the 1847 column that names
+a reference point; or a shown convention that the colonial press used nautical
+miles for coastal distances. Any of these would move the sector by about a
+kilometre, which is the scale at which this finding lives.

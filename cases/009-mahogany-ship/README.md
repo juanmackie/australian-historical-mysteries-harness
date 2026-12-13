@@ -62,15 +62,17 @@ hypothesis with an untested prediction: a standingway or slipway under the dunes
 
 ## Read the case as one page
 ```sh
-python -m src.case_report 009-mahogany-ship
+python -m src.case_report 009-mahogany-ship \
+  --control methodology/mahogany-locus-control.md
 # writes results/case-report.html — open it in any browser
 ```
 
 The page is generated from the case files, so it cannot drift from them: it
 embeds every source row with its excerpt and recorded SHA-256, re-checks each
 hash against the file on disk when it renders, links every citation to its row,
-and prints the machine-computed maturity level. It makes no network requests and
-needs no build step. Regenerate it after any change to the case.
+renders the method control that computed the 1847 sector, and prints the
+machine-computed maturity level. It makes no network requests and needs no build
+step. Regenerate it after any change to the case.
 
 ## The 1847 distance, as a sector
 

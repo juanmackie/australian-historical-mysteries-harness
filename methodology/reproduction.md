@@ -59,13 +59,19 @@ Use `--output-dir /tmp/case000` to write elsewhere.
 
 ```sh
 python methodology/verify.py
+python methodology/vedamore_control.py
+python methodology/mahogany_locus_control.py
 ```
 
-Expected final line: `PASS: <n> checks passed, 0 failed`.
+Expected final verifier line: `PASS: <n> checks passed, 0 failed`. Both controls
+exit 0 and print their result; each note quotes that output, and a test fails if
+a note drifts from its command.
 
-The verifier re-runs the case into a temporary directory, compares every
-published output, resolves every `[S:id]` citation, checks each evidence hash,
-and scans public outputs for precise coordinate fields.
+The verifier re-runs every runnable case into a temporary directory, compares
+every published output, resolves every `[S:id]` citation, checks each evidence
+hash, and scans public outputs for precise coordinate fields. The controls are
+method checks: they reconstruct a real report and report what the result can and
+cannot show.
 
 ## Expected Case 000 values
 

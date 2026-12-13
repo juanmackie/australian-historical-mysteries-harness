@@ -84,8 +84,14 @@ field model if a compass bearing ever appears.
 4. The identification reports behind the three timber genera, and the National
    Library catalogue record for the Archibald pieces, to test A-007.
 5. The Port Fairy arrival record behind the 1843 dating, to test A-004.
-6. Only then: landmark positions from a gazetteer, a sourced declination, and a
-   locus model with a stated uncertainty sector.
+6. Gazetteer or historic-plan positions for the landmarks the transits name: the
+   old iron church point, the two sandhills west of the Merri, Gorman's Lane and
+   Sandfly Rise. OpenStreetMap locates Warrnambool, Port Fairy, Levys Point,
+   Dennington, Illowa and Tower Hill; the other four are absent from it, so the
+   three-area reading cannot be tested until they are located.
+7. A pre-1900 field model (GUFM1 covers 1590-1990) or a contemporary chart's
+   variation note. This is needed only if a compass bearing turns up: nothing in
+   the record has one, which is why the locus control applies no declination.
 
 ## Heritage check
 

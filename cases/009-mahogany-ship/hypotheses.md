@@ -37,7 +37,8 @@
   the wording comes through a tertiary quotation.
 - **test_that_could_falsify_it:** An earlier dated account of a wreck in the same
   area, or a scan of the 1847 column that does not contain the wording.
-- **status:** open, under-sourced
+- **status:** wording under-sourced; the stated distance has since been turned
+  into a sector in H-007
 
 ## H-003 · The alleged timbers exclude the Iberian and Chinese identities
 
@@ -111,6 +112,28 @@
   1842, or the 1881 column read directly and found not to contain the admission.
 - **status:** supported by one researcher and by Donnelly's own quoted words; the
   run marks the account interval empty
+
+## H-007 · The 1847 report puts the wreck west of Levys Point
+
+- **hypothesis_id:** H-007
+- **statement:** The 1847 column's distance and direction place the reported wreck
+  in the dune belt about 1.7 km west of Levys Point and 3.3 km from Dennington,
+  inside a 1.4 km radius, which is the stretch that later work favours
+  [S:SRC-PG47].
+- **supporting_sources:** SRC-PG47 for the report; the reconstruction and every
+  coordinate it uses are recorded in `methodology/mahogany-locus-control.md`.
+- **contradicting_sources:** None found. The sector agrees with the first area in
+  SRC-MS02, "near Levy's Point", and with the stretch described as most likely
+  since.
+- **physical_requirements:** A gazetteer or plan position for "Warrnambool" as the
+  1847 column meant it (the settlement, not the modern administrative centre), and
+  the same for the landmarks the transits name.
+- **test_that_could_falsify_it:** A primary version of the 1847 column that gives a
+  different reference point or a distance that puts the wreck outside this stretch;
+  or a confirmed position for the 1847 settlement that moves the sector east of
+  Levys Point.
+- **status:** supported by one distance, radius 1.4 km; a stretch of coast, not a
+  site and not a fix
 
 ## What no hypothesis here establishes
 
