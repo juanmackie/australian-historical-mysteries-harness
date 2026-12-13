@@ -1,0 +1,30 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # No dependency install: the harness is standard library only and the
+      # RustScrapling binary is vendored and executable in the checkout.
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+      - name: Case verification (re-run, citations, hashes, redaction)
+        run: python methodology/verify.py
+
+      - name: Benchmark and ruler gates
+        # Freeze states, leak blocks, the linkage floor, and a planted
+        # post-cutoff row that the leak check must reject.
+        run: python methodology/gate.py

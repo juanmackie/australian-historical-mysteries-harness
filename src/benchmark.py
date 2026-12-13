@@ -7,18 +7,34 @@ measures what the case directory can prove today:
 - quote provenance from :mod:`src.quote_verifier`;
 - source-table validation from :mod:`src.source_table`;
 - claim-language lint from :mod:`src.claim_lint`;
-- provisional versus dated source rows.
+- provisional versus dated source rows;
+- a leak check against the case's cutoff date (:func:`leak_check`);
+- label provenance, the source rows the label locality rests on
+  (:func:`label_provenance`);
+- the computed freeze state (:func:`freeze_assessment`).
 
 The readiness report deliberately contains no coverage, rank or
-uncertainty-area numbers: it records that measurement is not yet possible
-from readiness inputs alone, instead of fabricating a metric.
-Quantitative measurement is confined to the separate ``--measure`` mode.
+uncertainty-area numbers: it records what a case can prove, not what a model
+predicts. Quantitative measurement is confined to ``--measure``, and the
+human review packet to ``--review``.
 
 A case is ``ready_for_freeze_review`` when maturity is L2 or higher, every
 quote verifies, the source table validates and the claim lint is clean. That
-flag is only a review-readiness signal: it does not freeze anything. A human
-reviewer owns the freeze, so ``freeze_status`` is copied from the manifest
-unchanged and ``summary.frozen`` stays 0.
+flag is only a review-readiness signal. The stronger, computed state is
+``freeze``: ``freeze_ready_pending_signoff`` means every machine check holds
+and only a human signature is missing, and ``frozen`` needs both that state
+and ``signoff.frozen_by``/``signoff.frozen_at`` in the manifest. A script can
+therefore raise the ready count but never the signed count. ``not_freezable``
+means the case's own evidence cannot support a label at its cutoff; its
+blockers name why.
+
+Leak rule, in one line: a label is only evidence if the rows it rests on and
+the rows that are scored were written before the discovery it claims to
+predict. Rows are excluded when their notes carry the ``PROVISIONAL`` prefix,
+when their recorded date falls after the cutoff, or when their date cannot be
+parsed. The check reads recorded dates, so a row that records a loss date
+while quoting a modern page can only be caught by its provisional prefix or by
+a human check; those checks are carried in ``human_checks`` and the packet.
 
 ``--measure`` switches the CLI output to :func:`build_measurement_report`,
 an indicative v1 measurement that reads an optional ``model-input.json`` per
@@ -59,7 +75,7 @@ from src.geo_output import assert_public_safe
 from src.maturity import assess_case
 from src.navigation import destination_point, haversine_km
 from src.quote_verifier import verify_case_quotes
-from src.source_table import validate_case
+from src.source_table import parse_historical_date, validate_case
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "benchmark" / "manifest.json"
@@ -68,6 +84,19 @@ DEFAULT_CASES_DIR = ROOT / "benchmark" / "cases"
 PROVISIONAL_PREFIXES = ("PROVISIONAL", "MODERN SUMMARY (PROVISIONAL)")
 _FREEZE_PENDING_RE = re.compile(r"before freeze", re.IGNORECASE)
 
+# Freeze states, weakest first. ``frozen`` is the only state that counts as a
+# human-signed label; ``freeze_ready_pending_signoff`` means the machine checks
+# pass and only a signature is missing; ``not_freezable`` means the case's own
+# evidence cannot support a label at its cutoff.
+FREEZE_PROPOSED = "proposed_not_frozen"
+FREEZE_READY = "freeze_ready_pending_signoff"
+FREEZE_SIGNED = "frozen"
+FREEZE_BLOCKED = "not_freezable"
+
+LEAK_PASS = "pass"
+LEAK_FAIL = "fail"
+LEAK_UNKNOWN = "unknown"
+
 _MODELS = ("bearing_distance", "route_corridor")
 # Approximate kilometres per degree, the same constants as the overland
 # plugin's local tangent plane (110.57 for latitude; 111.32 at the equator
@@ -75,12 +104,12 @@ _MODELS = ("bearing_distance", "route_corridor")
 _KM_PER_DEG_LAT = 110.57
 _KM_PER_DEG_LON_EQ = 111.32
 
-MEASUREMENT = "not_yet_measurable_no_model_outputs"
+MEASUREMENT = "readiness_report_only"
 MEASUREMENT_DETAIL = (
-    "Benchmark cases have no model outputs or run configurations yet, so "
-    "coverage, rank and uncertainty-area numbers are not computed. This "
-    "report records freeze readiness only: maturity, quote provenance, "
-    "source validation, claim lint and provisional-row counts."
+    "This report carries no coverage, rank or uncertainty-area numbers; it "
+    "records what each case can prove (maturity, quotes, sources, lint, leak "
+    "and freeze state). Model numbers are printed by --measure, and the "
+    "human review packet by --review."
 )
 
 
@@ -110,23 +139,303 @@ def count_source_rows(case_dir: str | Path) -> tuple[int, int, int]:
     yields ``(0, 0, 0)``; the quote verifier reports the missing file.
     ``freeze_check_rows`` overlaps the other two counters.
     """
-    path = Path(case_dir) / "sources.csv"
     provisional = 0
     dated = 0
     freeze_check = 0
-    if not path.is_file():
-        return provisional, dated, freeze_check
-    with path.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            if not any((value or "").strip() for value in row.values()):
-                continue
-            if is_provisional_row(row):
-                provisional += 1
-            else:
-                dated += 1
-            if is_freeze_check_row(row):
-                freeze_check += 1
+    for row in _data_rows(case_dir):
+        if is_provisional_row(row):
+            provisional += 1
+        else:
+            dated += 1
+        if is_freeze_check_row(row):
+            freeze_check += 1
     return provisional, dated, freeze_check
+
+
+def _data_rows(case_dir: str | Path) -> list[dict[str, str]]:
+    """Every non-blank row of a case's ``sources.csv`` (empty if absent)."""
+    path = Path(case_dir) / "sources.csv"
+    if not path.is_file():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return [
+            row
+            for row in csv.DictReader(handle)
+            if any((value or "").strip() for value in row.values())
+        ]
+
+
+def _date_parts(value: str) -> tuple[int, int | None, int | None] | None:
+    """Year, month, day from ``YYYY`` / ``YYYY-MM`` / ``YYYY-MM-DD``.
+
+    A component the text does not state is ``None``, so a month-precise
+    date keeps its whole month instead of collapsing to the first day.
+    """
+    parsed = parse_historical_date(value)
+    if parsed is None:
+        return None
+    precision = len(str(value).strip().split("-"))
+    return (
+        parsed.year,
+        parsed.month if precision >= 2 else None,
+        parsed.day if precision >= 3 else None,
+    )
+
+
+def exceeds_cutoff(row_date: str, cutoff_date: str) -> bool:
+    """True when a recorded date falls after the cutoff.
+
+    Both sides may be year-, month- or day-precise. A coarser cutoff keeps
+    its whole span: cutoff ``2022-05`` accepts a row dated ``2022-05-31``,
+    and cutoff ``1958-10`` accepts every day in October 1958. An
+    unparseable row date is treated as after the cutoff: it cannot be
+    proved to come first.
+    """
+    row = _date_parts(row_date)
+    cutoff = _date_parts(cutoff_date)
+    if row is None:
+        return True
+    if cutoff is None:
+        return True
+    row_year, row_month, row_day = row
+    cut_year, cut_month, cut_day = cutoff
+    if row_year != cut_year:
+        return row_year > cut_year
+    if cut_month is None or row_month is None:
+        return False
+    if row_month != cut_month:
+        return row_month > cut_month
+    if cut_day is None or row_day is None:
+        return False
+    return row_day > cut_day
+
+
+def leak_check(case_dir: str | Path, cutoff_date: str | None) -> dict:
+    """Classify a case's source rows against its cutoff date.
+
+    A retrodiction label is only evidence if it was written before the
+    discovery it claims to predict. Two machine-checkable facts decide
+    that here:
+
+    - a row whose ``reliability_notes`` starts with a provisional prefix
+      documents a page read after the cutoff, so it is excluded;
+    - a row whose recorded ``date`` falls after the cutoff is excluded;
+    - a row with no parseable date cannot be proved to come first, so it
+      is excluded.
+
+    Excluded rows never fail the case by themselves: the case may still
+    have enough pre-cutoff rows to score. What fails the case is a label
+    that depends only on excluded rows (see :func:`label_provenance`) or
+    no pre-cutoff row at all.
+
+    Limits, stated so a reader does not over-trust the result: the check
+    reads the recorded date, not the real publication history. A row that
+    records a loss date while quoting a page fetched after the cutoff can
+    only be caught by its provisional prefix or by a human check. The
+    register rows that need such a check name it in ``sources.csv`` and in
+    the manifest's ``human_checks``.
+
+    Returns ``verdict`` (``pass``/``fail``/``unknown``), ``cutoff_date``,
+    ``scored_rows``, ``excluded_rows`` as ``[{"source_id", "reason"}]``
+    and ``reasons`` describing a failure.
+    """
+    rows = _data_rows(case_dir)
+    scored: list[str] = []
+    excluded: list[dict[str, str]] = []
+
+    if not cutoff_date:
+        return {
+            "verdict": LEAK_UNKNOWN,
+            "cutoff_date": None,
+            "scored_rows": 0,
+            "excluded_rows": [],
+            "reasons": ["manifest entry has no cutoff_date"],
+        }
+    if _date_parts(str(cutoff_date)) is None:
+        return {
+            "verdict": LEAK_UNKNOWN,
+            "cutoff_date": cutoff_date,
+            "scored_rows": 0,
+            "excluded_rows": [],
+            "reasons": [f"cutoff_date {cutoff_date!r} is not YYYY[-MM[-DD]]"],
+        }
+
+    reasons: list[str] = []
+    for row in rows:
+        source_id = (row.get("source_id") or "").strip() or "(no source_id)"
+        if is_provisional_row(row):
+            excluded.append({"source_id": source_id, "reason": "provisional"})
+            continue
+        if exceeds_cutoff((row.get("date") or "").strip(), str(cutoff_date)):
+            excluded.append({"source_id": source_id, "reason": "post_cutoff_or_undated"})
+            reasons.append(f"{source_id} is dated after the cutoff or has no date")
+            continue
+        scored.append(source_id)
+
+    if not rows:
+        reasons.append("sources.csv is missing or has no data rows")
+    elif not scored:
+        reasons.append("no pre-cutoff row can be scored")
+
+    return {
+        "verdict": LEAK_FAIL if reasons else LEAK_PASS,
+        "cutoff_date": cutoff_date,
+        "scored_rows": len(scored),
+        "excluded_rows": excluded,
+        "reasons": reasons,
+    }
+
+
+def _case_model_input(case_dir: Path) -> dict | None:
+    path = case_dir / "model-input.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def label_source_ids(entry: dict, case_dir: Path) -> list[str]:
+    """Source rows the case's label locality rests on.
+
+    The manifest's ``label.source_ids`` wins. Without it, the label row of
+    the case's own ``model-input.json`` is used, so a case is classified
+    even before its label block is written. A case with neither has no
+    provenance at all, which is reported, not guessed.
+    """
+    label = entry.get("label")
+    if isinstance(label, dict):
+        ids = label.get("source_ids")
+        if isinstance(ids, list) and ids:
+            return [str(item).strip() for item in ids]
+    model_input = _case_model_input(case_dir)
+    if model_input:
+        source_id = (model_input.get("label") or {}).get("source_id")
+        if source_id:
+            return [str(source_id).strip()]
+    return []
+
+
+def label_provenance(
+    case_dir: Path, source_ids: list[str], cutoff_date: str | None
+) -> dict:
+    """Classify each label source row: usable, provisional, late or missing."""
+    rows = {(_row.get("source_id") or "").strip(): _row for _row in _data_rows(case_dir)}
+    checked: list[dict[str, str]] = []
+    usable = 0
+    for source_id in source_ids:
+        row = rows.get(source_id)
+        if row is None:
+            checked.append({"source_id": source_id, "status": "missing_row"})
+            continue
+        if is_provisional_row(row):
+            checked.append({"source_id": source_id, "status": "provisional"})
+            continue
+        if cutoff_date and exceeds_cutoff((row.get("date") or "").strip(), str(cutoff_date)):
+            checked.append({"source_id": source_id, "status": "post_cutoff"})
+            continue
+        checked.append({"source_id": source_id, "status": "ok"})
+        usable += 1
+    return {
+        "source_ids": source_ids,
+        "rows": checked,
+        "usable": usable,
+        "clean": bool(source_ids) and usable == len(source_ids),
+    }
+
+
+def _label_block_report(entry: dict, case_dir: Path) -> dict:
+    """Validate the manifest label block, when present.
+
+    A measured label needs a point (two decimals at most), a tolerance and
+    at least one source row. A not-measurable label needs the locality text
+    and its rows only, so a case is never forced to invent a coordinate.
+    """
+    label = entry.get("label")
+    model_input = _case_model_input(case_dir)
+    measured = model_input is not None
+    report: dict = {"present": isinstance(label, dict), "measured": measured}
+    problems: list[str] = []
+    if isinstance(label, dict):
+        for key in ("locality_text", "identifier_kind"):
+            if not str(label.get(key) or "").strip():
+                problems.append(f"label.{key} is empty")
+        if not label.get("source_ids"):
+            problems.append("label.source_ids is empty")
+        if measured:
+            # Coordinates never enter the manifest: the public-file rule
+            # keeps them in the case's own inputs, capped at 2 dp. The
+            # manifest names where they live.
+            point = (model_input.get("label") or {}) if model_input else {}
+            lat = point.get("point_lat")
+            lon = point.get("point_lon")
+            tolerance = point.get("tolerance_km")
+            if not isinstance(lat, (int, float)) or not -90.0 <= float(lat) <= 90.0:
+                problems.append("model-input label.point_lat is missing or out of range")
+            if not isinstance(lon, (int, float)) or not -180.0 <= float(lon) <= 180.0:
+                problems.append("model-input label.point_lon is missing or out of range")
+            if not isinstance(tolerance, (int, float)) or float(tolerance) < 0.0:
+                problems.append("model-input label.tolerance_km is missing or negative")
+            for key in ("point_lat", "point_lon"):
+                value = point.get(key)
+                if isinstance(value, (int, float)) and round(float(value), 2) != float(value):
+                    problems.append(f"model-input label.{key} has more than 2 decimals")
+    else:
+        problems.append("manifest entry has no label block")
+    report["problems"] = problems
+    report["ok"] = not problems
+    return report
+
+
+def freeze_assessment(
+    entry: dict,
+    leak: dict,
+    label: dict,
+    ready_for_freeze_review: bool,
+) -> dict:
+    """Work out the case's freeze state from the checks, not from a field.
+
+    ``frozen`` needs the manifest's own signature fields, so a script can
+    never sign a label. Everything short of that is computed.
+    """
+    freeze_status = str(entry.get("freeze_status") or "")
+    signoff = entry.get("signoff") if isinstance(entry.get("signoff"), dict) else {}
+    signed = bool(signoff.get("frozen_by")) and bool(signoff.get("frozen_at"))
+
+    blockers: list[str] = []
+    if leak["verdict"] != LEAK_PASS:
+        blockers.extend(leak["reasons"] or ["leak check did not pass"])
+    for problem in label.get("problems", []):
+        blockers.append(f"label block: {problem}")
+    provenance = label.get("provenance") or {"rows": [], "clean": False}
+    bad_rows = [item for item in provenance["rows"] if item["status"] != "ok"]
+    if not provenance.get("clean") and (provenance["rows"] or not label.get("problems")):
+        detail = ", ".join(f"{item['source_id']}={item['status']}" for item in bad_rows)
+        if not provenance["rows"]:
+            detail = "no label source row names the label locality"
+        blockers.append(f"label provenance is not usable at the cutoff ({detail})")
+    if not ready_for_freeze_review:
+        blockers.append("the existing review gates do not all pass")
+
+    if freeze_status == FREEZE_SIGNED and signed and not blockers:
+        state = FREEZE_SIGNED
+    elif freeze_status == FREEZE_BLOCKED or (
+        blockers and not label["clean"]
+    ) or leak["scored_rows"] == 0:
+        state = FREEZE_BLOCKED
+    elif blockers:
+        state = FREEZE_PROPOSED
+    else:
+        state = FREEZE_READY
+    return {
+        "state": state,
+        "signed": signed,
+        "blockers": blockers,
+        "label_clean": label["clean"],
+        "leak_verdict": leak["verdict"],
+    }
 
 
 def _entry_report(entry: dict, cases_dir: Path) -> dict:
@@ -159,8 +468,20 @@ def _entry_report(entry: dict, cases_dir: Path) -> dict:
         and claim_lint_clean
     )
 
+    cutoff_date = entry.get("cutoff_date")
+    leak = leak_check(case_dir, cutoff_date)
+    label_block = _label_block_report(entry, case_dir)
+    provenance = label_provenance(
+        case_dir, label_source_ids(entry, case_dir), cutoff_date
+    )
+    label = {**label_block, "provenance": provenance, "clean": bool(provenance["clean"] and label_block["ok"])}
+    freeze = freeze_assessment(entry, leak, label, ready)
+
     return {
         "case_id": case_id,
+        "leak": leak,
+        "label": label,
+        "freeze": freeze,
         "cutoff_date": entry.get("cutoff_date"),
         "split": entry.get("split"),
         "freeze_status": entry.get("freeze_status"),
@@ -193,6 +514,7 @@ def build_report(
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     entries = [_entry_report(entry, base) for entry in manifest.get("cases", [])]
 
+    states = [entry["freeze"]["state"] for entry in entries]
     return {
         "entries": entries,
         "summary": {
@@ -200,7 +522,12 @@ def build_report(
             "ready_for_freeze_review": sum(
                 1 for entry in entries if entry["ready_for_freeze_review"]
             ),
-            "frozen": 0,
+            "leak_clean": sum(
+                1 for entry in entries if entry["leak"]["verdict"] == LEAK_PASS
+            ),
+            "freeze_ready_pending_signoff": states.count(FREEZE_READY),
+            "not_freezable": states.count(FREEZE_BLOCKED),
+            "frozen": states.count(FREEZE_SIGNED),
         },
         "measurement": MEASUREMENT,
         "measurement_detail": MEASUREMENT_DETAIL,
@@ -393,10 +720,48 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         )
 
     model_input = _load_model_input(case_id, case_dir)
+    cutoff_date = entry.get("cutoff_date")
+    leak = leak_check(case_dir, cutoff_date)
+    provenance = label_provenance(
+        case_dir, label_source_ids(entry, case_dir), cutoff_date
+    )
+    observation_ids: list[str] = []
+    if model_input is not None:
+        observed = model_input.get("observation")
+        if isinstance(observed, dict) and observed.get("source_id"):
+            observation_ids = [str(observed["source_id"]).strip()]
+        elif model_input.get("source_id"):
+            observation_ids = [str(model_input["source_id"]).strip()]
+    observation = label_provenance(case_dir, observation_ids, cutoff_date)
+    leak_clean = (
+        leak["verdict"] == LEAK_PASS
+        and provenance["clean"]
+        and observation["clean"]
+    )
+    leak_block = {
+        "verdict": leak["verdict"],
+        "scored_rows": leak["scored_rows"],
+        "excluded_rows": leak["excluded_rows"],
+        "label_provenance": provenance["rows"],
+        "observation_provenance": observation["rows"],
+        "clean": leak_clean,
+        "reasons": leak["reasons"]
+        + [
+            f"label row {item['source_id']} is {item['status']}"
+            for item in provenance["rows"]
+            if item["status"] != "ok"
+        ]
+        + [
+            f"observation row {item['source_id']} is {item['status']}"
+            for item in observation["rows"]
+            if item["status"] != "ok"
+        ],
+    }
     if model_input is None:
         return {
             "case_id": case_id,
             "measured": False,
+            "leak": leak_block,
             "covered": None,
             "miss_km": None,
             "radius_km": None,
@@ -438,6 +803,8 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
         return {
             "case_id": case_id,
             "measured": True,
+            "leak": leak_block,
+            "leak_clean": leak_clean,
             "covered": covered,
             "model": "route_corridor",
             "miss_km": round(miss_km, 2),
@@ -483,6 +850,8 @@ def _measurement_entry(entry: dict, cases_dir: Path) -> dict:
     return {
         "case_id": case_id,
         "measured": True,
+        "leak": leak_block,
+        "leak_clean": leak_clean,
         "covered": covered,
         "model": "bearing_distance",
         "miss_km": round(miss_km, 2),
@@ -527,13 +896,174 @@ def build_measurement_report(
     entries = [
         _measurement_entry(entry, base) for entry in manifest.get("cases", [])
     ]
+    validated = [entry for entry in entries if entry.get("leak_clean") is True]
     return {
         "entries": entries,
         "coverage": {
             "measured": sum(1 for entry in entries if entry["measured"]),
             "covered": sum(1 for entry in entries if entry["covered"] is True),
         },
+        # The leak-free view: only a measurement whose evidence and label
+        # both precede the cutoff can be called validated.
+        "validated": {
+            "measured": len(validated),
+            "covered": sum(1 for entry in validated if entry["covered"] is True),
+        },
     }
+
+
+def build_review(manifest_path: str | Path, cases_dir: str | Path) -> dict:
+    """The human review packet: one entry per case, with its blockers.
+
+    The packet is the evidence a human needs to sign a freeze, gathered so
+    that a review is one sitting instead of one retrieval task per case.
+    It contains no new claim: every line is a row, a date or a check that
+    already exists in the case.
+    """
+    base = Path(cases_dir)
+    if not base.is_dir():
+        raise ValueError(f"benchmark cases directory does not exist: {base}")
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    entries = []
+    for entry in manifest.get("cases", []):
+        case_id = entry.get("case_id")
+        if not case_id:
+            raise ValueError("manifest entry has no case_id")
+        case_dir = base / case_id
+        report = _entry_report(entry, base)
+        measured = _measurement_entry(entry, base)
+        measurement = (
+            entry.get("measurement")
+            if isinstance(entry.get("measurement"), dict)
+            else {}
+        )
+        if measured["measured"] and measured["leak_clean"]:
+            status = "measured"
+        elif measured["measured"]:
+            status = "measured_leaked"
+        else:
+            status = "not_measurable"
+        reason = str(
+            measurement.get("reason")
+            or ("" if measured["measured"] else "no model-input.json")
+        )
+        entries.append(
+            {
+                "case_id": case_id,
+                "title": entry.get("title"),
+                "cutoff_date": entry.get("cutoff_date"),
+                "freeze": report["freeze"],
+                "leak": report["leak"],
+                "label": report["label"],
+                "locality_text": (entry.get("label") or {}).get("locality_text")
+                or entry.get("label_coarse"),
+                "identifier_kind": (entry.get("label") or {}).get("identifier_kind"),
+                "human_checks": entry.get("human_checks") or [],
+                "freeze_check_rows": [
+                    {
+                        "source_id": (row.get("source_id") or "").strip(),
+                        "note": (row.get("reliability_notes") or "").strip(),
+                    }
+                    for row in _data_rows(case_dir)
+                    if is_freeze_check_row(row)
+                ],
+                "measurement": {
+                    "status": status,
+                    "reason": reason,
+                    "leak_clean": measured.get("leak_clean"),
+                },
+            }
+        )
+    states = [entry["freeze"]["state"] for entry in entries]
+    return {
+        "entries": entries,
+        "summary": {
+            "cases": len(entries),
+            "freeze_ready_pending_signoff": states.count(FREEZE_READY),
+            "not_freezable": states.count(FREEZE_BLOCKED),
+            "frozen": states.count(FREEZE_SIGNED),
+            "human_check_rows": sum(len(entry["human_checks"]) for entry in entries),
+            "freeze_check_rows": sum(
+                len(entry["freeze_check_rows"]) for entry in entries
+            ),
+        },
+    }
+
+
+def render_review(report: dict) -> str:
+    """Render a :func:`build_review` report as the review packet markdown."""
+    summary = report["summary"]
+    lines = [
+        "# Freeze review packet",
+        "",
+        "Generated by `python -m src.benchmark --review`. Regenerate it after any",
+        "change to a manifest label, a source row or a cutoff; a test fails when this",
+        "file and the generator disagree.",
+        "",
+        "A case is `freeze_ready_pending_signoff` when the machine checks pass and the",
+        "only missing step is a human signature. A case is `not_freezable` when its own",
+        "evidence cannot support a label at its cutoff; the blocker names why. Nothing",
+        "here is a freeze: only a human signs, by setting `signoff.frozen_by` and",
+        "`signoff.frozen_at` in `benchmark/manifest.json`.",
+        "",
+        "| case | cutoff | state | scored rows | excluded rows |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for entry in report["entries"]:
+        lines.append(
+            f"| {entry['case_id']} | {entry['cutoff_date']} | "
+            f"{entry['freeze']['state']} | {entry['leak']['scored_rows']} | "
+            f"{len(entry['leak']['excluded_rows'])} |"
+        )
+    lines.append("")
+    lines.append(
+        f"{summary['freeze_ready_pending_signoff']} ready for signature, "
+        f"{summary['not_freezable']} blocked, {summary['frozen']} signed, "
+        f"{summary['freeze_check_rows']} rows naming a before-freeze check, "
+        f"{summary['human_check_rows']} human-check lines in total."
+    )
+    lines.append("")
+    for entry in report["entries"]:
+        lines.append(f"## {entry['case_id']} — {entry['title']}")
+        lines.append("")
+        lines.append(f"- cutoff: `{entry['cutoff_date']}`")
+        lines.append(f"- state: `{entry['freeze']['state']}`")
+        lines.append(f"- label locality: {entry.get('locality_text') or '(none)'}")
+        if entry.get("identifier_kind"):
+            lines.append(f"- identifier kind: {entry['identifier_kind']}")
+        lines.append(
+            f"- measurement: `{entry['measurement']['status']}`"
+            + (
+                f" ({entry['measurement']['reason']})"
+                if entry["measurement"]["reason"]
+                else ""
+            )
+        )
+        scored = entry["leak"]["scored_rows"]
+        lines.append(f"- pre-cutoff rows usable: {scored}")
+        if entry["leak"]["excluded_rows"]:
+            lines.append("- excluded rows:")
+            for item in entry["leak"]["excluded_rows"]:
+                lines.append(f"  - `{item['source_id']}` — {item['reason']}")
+        if entry["freeze"]["blockers"]:
+            lines.append("- blocking the freeze:")
+            for blocker in entry["freeze"]["blockers"]:
+                lines.append(f"  - {blocker}")
+        if entry["label"]["provenance"]["rows"]:
+            lines.append("- label rows:")
+            for item in entry["label"]["provenance"]["rows"]:
+                lines.append(f"  - `{item['source_id']}` — {item['status']}")
+        if entry["freeze_check_rows"]:
+            lines.append("- rows whose notes name a before-freeze check:")
+            for item in entry["freeze_check_rows"]:
+                note = " ".join(item["note"].split())
+                lines.append(f"  - `{item['source_id']}` — {note}")
+        if entry["human_checks"]:
+            lines.append("- human checks carried from the manifest:")
+            for check in entry["human_checks"]:
+                lines.append(f"  - {check}")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -554,6 +1084,14 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--review",
+        action="store_true",
+        help=(
+            "print the human freeze-review packet as markdown "
+            "(benchmark/freeze-review.md is its committed copy)"
+        ),
+    )
+    parser.add_argument(
         "--manifest",
         default=str(DEFAULT_MANIFEST),
         help="benchmark manifest JSON (default: benchmark/manifest.json)",
@@ -566,6 +1104,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.review:
+            sys.stdout.write(render_review(build_review(args.manifest, args.cases_dir)))
+            return 0
         if args.measure:
             report = build_measurement_report(args.manifest, args.cases_dir)
         else:

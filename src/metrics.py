@@ -59,11 +59,19 @@ import csv
 import json
 from pathlib import Path
 
+from src.benchmark import build_report
 from src.maturity import MAX_AUTO_LEVEL, assess_all
+from src.quote_verifier import verify_case_quotes
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = ROOT / "cases"
 CONNECTORS_DIR = ROOT / "src" / "connectors"
+BENCHMARK_MANIFEST = ROOT / "benchmark" / "manifest.json"
+BENCHMARK_CASES = ROOT / "benchmark" / "cases"
+
+# The solve loop's budget unit: one 30-minute run.
+BUDGET_SECONDS = 1800.0
+VERIFIER_STAGE_HINTS = ("verify", "validate", "sceptic")
 
 LIVE_FUNCTION_HINTS = ("search", "fetch", "download")
 DEFAULT_TYPE = "wreck-matching"
@@ -160,9 +168,147 @@ def _run_case_lines(case_dirs: list[Path]) -> tuple[int, int]:
     return total, runnable
 
 
+def _ledger_files(case_dirs: list[Path]) -> list[tuple[Path, Path]]:
+    """Case directories that carry a solve-loop ledger."""
+    found = []
+    for case_dir in case_dirs:
+        path = case_dir / "agent" / "ledger.jsonl"
+        if path.is_file():
+            found.append((case_dir, path))
+    return found
+
+
+def _parse_timestamp(value: object) -> float | None:
+    """Seconds since the epoch from an ISO timestamp, else None."""
+    from datetime import datetime
+
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        return None
+
+
+def _verification_outcomes(event: dict) -> list[str]:
+    """Result strings of the verification stages named in one ledger event.
+
+    Two ledger shapes exist: the solve loop writes a ``stages`` mapping,
+    the orchestrator writes one ``stage``/``result`` pair per line. Both
+    are read here so a metric does not depend on which loop ran.
+    """
+    outcomes: list[str] = []
+    stages = event.get("stages")
+    if isinstance(stages, dict):
+        for stage, result in stages.items():
+            if any(hint in str(stage).lower() for hint in VERIFIER_STAGE_HINTS):
+                outcomes.append(str(result))
+    stage = event.get("stage")
+    if isinstance(stage, str) and any(
+        hint in stage.lower() for hint in VERIFIER_STAGE_HINTS
+    ):
+        outcomes.append(str(event.get("result")))
+    return outcomes
+
+
+def _ledger_metrics(case_dirs: list[Path]) -> dict:
+    """Research yield and verifier rejection, read from the loop ledgers.
+
+    ``sources_verified_per_budget`` is the count of source rows whose
+    quote verifies against its excerpt, divided by the ledger's wall time
+    in 30-minute budgets. It is ``None`` when no ledger exists or the
+    ledger has no usable span: an absent measurement is reported as
+    absent, never as zero yield.
+    """
+    events = 0
+    progress_events = 0
+    verifier_checks = 0
+    verifier_failures = 0
+    verified_rows = 0
+    stamps: list[float] = []
+    cases_with_ledger = 0
+
+    for case_dir, path in _ledger_files(case_dirs):
+        cases_with_ledger += 1
+        report = verify_case_quotes(case_dir)
+        verified_rows += max(0, report.rows_checked - len(report.failures))
+        for line in _read_text(path).splitlines():
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            events += 1
+            stamp = _parse_timestamp(event.get("ts"))
+            if stamp is not None:
+                stamps.append(stamp)
+            if event.get("progress") is True:
+                progress_events += 1
+            for outcome in _verification_outcomes(event):
+                verifier_checks += 1
+                lowered = outcome.lower()
+                if lowered.startswith("fail") or lowered.startswith("error"):
+                    verifier_failures += 1
+
+    span = (max(stamps) - min(stamps)) if len(stamps) > 1 else 0.0
+    return {
+        "ledger_cases": cases_with_ledger,
+        "ledger_events": events,
+        "ledger_hours": round(span / 3600.0, 3),
+        "iterations_with_progress": progress_events,
+        "sources_verified": verified_rows,
+        "sources_verified_per_budget": (
+            round(verified_rows / (span / BUDGET_SECONDS), 3) if span > 0 else None
+        ),
+        "verifier_checks": verifier_checks,
+        "verifier_reject_rate": (
+            round(verifier_failures / verifier_checks, 3)
+            if verifier_checks
+            else None
+        ),
+    }
+
+
+def _benchmark_metrics(
+    manifest_path: str | Path | None, cases_dir: str | Path | None
+) -> dict:
+    """Freeze and leak state of the retrodiction benchmark, or ``None``s.
+
+    ``benchmark_frozen`` is the number of human-signed labels; a script can
+    only ever raise ``benchmark_freeze_ready``.
+    """
+    keys = {
+        "benchmark_cases": None,
+        "benchmark_freeze_ready": None,
+        "benchmark_frozen": None,
+        "benchmark_not_freezable": None,
+        "benchmark_leak_clean": None,
+    }
+    if manifest_path is None or cases_dir is None:
+        return keys
+    manifest = Path(manifest_path)
+    cases = Path(cases_dir)
+    if not manifest.is_file() or not cases.is_dir():
+        return keys
+    summary = build_report(manifest, cases)["summary"]
+    return {
+        "benchmark_cases": summary["cases"],
+        "benchmark_freeze_ready": summary["freeze_ready_pending_signoff"],
+        "benchmark_frozen": summary["frozen"],
+        "benchmark_not_freezable": summary["not_freezable"],
+        "benchmark_leak_clean": summary["leak_clean"],
+    }
+
+
 def compute_metrics(
     cases_dir: str | Path | None = None,
     connectors_dir: str | Path | None = None,
+    benchmark_manifest: str | Path | None = BENCHMARK_MANIFEST,
+    benchmark_cases_dir: str | Path | None = BENCHMARK_CASES,
 ) -> dict:
     """Compute all P0 metrics from the filesystem."""
     cases_path = Path(cases_dir) if cases_dir is not None else CASES_DIR
@@ -208,6 +354,8 @@ def compute_metrics(
         "run_case_loc_total": loc_total,
         "loc_cases_runnable": loc_runnable,
         "loc_per_case": (loc_total / loc_runnable) if loc_runnable else 0,
+        **_ledger_metrics(case_dirs),
+        **_benchmark_metrics(benchmark_manifest, benchmark_cases_dir),
     }
 
 

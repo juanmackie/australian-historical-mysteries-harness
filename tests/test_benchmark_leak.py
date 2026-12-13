@@ -1,0 +1,335 @@
+"""Tests for the benchmark leak check, freeze state and review packet.
+
+A retrodiction label is only evidence if it was written before the
+discovery it claims to predict. These tests pin that rule, including the
+deliberate case where a post-cutoff row is planted into an otherwise clean
+case and the check must catch it.
+"""
+
+import csv
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.benchmark import (  # noqa: E402
+    FREEZE_BLOCKED,
+    FREEZE_READY,
+    FREEZE_SIGNED,
+    LEAK_FAIL,
+    LEAK_PASS,
+    LEAK_UNKNOWN,
+    build_report,
+    build_review,
+    exceeds_cutoff,
+    freeze_assessment,
+    leak_check,
+    label_provenance,
+    render_review,
+)
+
+BENCHMARK = ROOT / "benchmark"
+MANIFEST = BENCHMARK / "manifest.json"
+CASES_DIR = BENCHMARK / "cases"
+PACKET = BENCHMARK / "freeze-review.md"
+
+FIELDS = [
+    "source_id",
+    "case_id",
+    "date",
+    "place",
+    "observer_or_publication",
+    "verbatim_quote",
+    "locator",
+    "archive_or_library",
+    "url_or_reference",
+    "accessed_date",
+    "file_hash_sha256",
+    "reliability_notes",
+    "rights_or_access_notes",
+]
+
+
+def write_case(base: Path, case_id: str, rows: list[dict]) -> Path:
+    case_dir = base / case_id
+    case_dir.mkdir(parents=True, exist_ok=True)
+    with (case_dir / "sources.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=FIELDS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: row.get(field, "") for field in FIELDS})
+    return case_dir
+
+
+def row(source_id: str, date: str, notes: str = "") -> dict:
+    return {
+        "source_id": source_id,
+        "case_id": "x",
+        "date": date,
+        "locator": "p 1",
+        "url_or_reference": f"evidence/{source_id}.txt",
+        "accessed_date": "2026-12-13",
+        "reliability_notes": notes,
+    }
+
+
+class ExceedsCutoffTests(unittest.TestCase):
+    def test_year_month_day_precision(self):
+        self.assertFalse(exceeds_cutoff("1999", "2000"))
+        self.assertFalse(exceeds_cutoff("2000", "2000"))
+        self.assertTrue(exceeds_cutoff("2001", "2000"))
+        self.assertFalse(exceeds_cutoff("2022-05", "2022-05"))
+        self.assertTrue(exceeds_cutoff("2022-06", "2022-05"))
+        self.assertFalse(exceeds_cutoff("2019-04-23", "2019-04-23"))
+        self.assertTrue(exceeds_cutoff("2019-04-24", "2019-04-23"))
+
+    def test_a_month_cutoff_accepts_any_day_in_that_month(self):
+        self.assertFalse(exceeds_cutoff("2022-05-31", "2022-05"))
+        self.assertFalse(exceeds_cutoff("1958-10-29", "1958-10"))
+
+    def test_unparseable_row_date_is_after_the_cutoff(self):
+        for value in ("", "unknown", "c. 1904", "1904-13-01"):
+            self.assertTrue(exceeds_cutoff(value, "2000"), value)
+
+    def test_unparseable_cutoff_treats_the_row_as_after(self):
+        self.assertTrue(exceeds_cutoff("1904", "not-a-date"))
+
+
+class LeakCheckTests(unittest.TestCase):
+    def test_planted_post_cutoff_row_fails_the_case(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(
+                Path(tmp),
+                "case-a",
+                [row("SRC-1", "1904-07-08"), row("SRC-2", "2024")],
+            )
+            report = leak_check(case_dir, "2019-04-23")
+        self.assertEqual(report["verdict"], LEAK_FAIL)
+        self.assertEqual(report["scored_rows"], 1)
+        self.assertEqual(
+            report["excluded_rows"], [{"source_id": "SRC-2", "reason": "post_cutoff_or_undated"}]
+        )
+        self.assertIn("SRC-2", " ".join(report["reasons"]))
+
+    def test_provisional_row_is_excluded_without_failing_the_case(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(
+                Path(tmp),
+                "case-a",
+                [row("SRC-1", "1988-06"), row("SRC-2", "1904", "PROVISIONAL: modern page")],
+            )
+            report = leak_check(case_dir, "2009-12-20")
+        self.assertEqual(report["verdict"], LEAK_PASS)
+        self.assertEqual(report["scored_rows"], 1)
+        self.assertEqual(report["excluded_rows"][0]["reason"], "provisional")
+
+    def test_all_provisional_rows_leave_nothing_to_score(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(
+                Path(tmp),
+                "case-a",
+                [row("SRC-1", "1904", "MODERN SUMMARY (PROVISIONAL): page")],
+            )
+            report = leak_check(case_dir, "2022-05")
+        self.assertEqual(report["verdict"], LEAK_FAIL)
+        self.assertEqual(report["scored_rows"], 0)
+        self.assertIn("no pre-cutoff row can be scored", " ".join(report["reasons"]))
+
+    def test_missing_cutoff_is_unknown_not_a_guess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(Path(tmp), "case-a", [row("SRC-1", "1904")])
+            report = leak_check(case_dir, None)
+        self.assertEqual(report["verdict"], LEAK_UNKNOWN)
+        self.assertIn("no cutoff_date", " ".join(report["reasons"]))
+
+    def test_missing_sources_file_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case-a"
+            case_dir.mkdir()
+            report = leak_check(case_dir, "2000")
+        self.assertEqual(report["verdict"], LEAK_FAIL)
+
+    def test_undated_row_fails_because_it_cannot_be_ordered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(Path(tmp), "case-a", [row("SRC-1", "unknown")])
+            report = leak_check(case_dir, "2000")
+        self.assertEqual(report["verdict"], LEAK_FAIL)
+
+
+class LabelProvenanceTests(unittest.TestCase):
+    def test_clean_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(Path(tmp), "case-a", [row("SRC-1", "1942-06-04")])
+            report = label_provenance(case_dir, ["SRC-1"], "2019-04-23")
+        self.assertTrue(report["clean"])
+        self.assertEqual(report["rows"], [{"source_id": "SRC-1", "status": "ok"}])
+
+    def test_provisional_late_and_missing_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(
+                Path(tmp),
+                "case-a",
+                [row("SRC-P", "1904", "PROVISIONAL: page"), row("SRC-L", "2024")],
+            )
+            report = label_provenance(
+                case_dir, ["SRC-P", "SRC-L", "SRC-GONE"], "2019-04-23"
+            )
+        statuses = {item["source_id"]: item["status"] for item in report["rows"]}
+        self.assertEqual(
+            statuses,
+            {"SRC-P": "provisional", "SRC-L": "post_cutoff", "SRC-GONE": "missing_row"},
+        )
+        self.assertFalse(report["clean"])
+        self.assertEqual(report["usable"], 0)
+
+    def test_no_source_rows_is_not_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = write_case(Path(tmp), "case-a", [])
+            report = label_provenance(case_dir, [], "2019-04-23")
+        self.assertFalse(report["clean"])
+
+
+class RealBenchmarkStateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.report = build_report(MANIFEST, CASES_DIR)
+        cls.entries = {entry["case_id"]: entry for entry in cls.report["entries"]}
+
+    def test_freeze_states_are_computed_not_asserted(self):
+        summary = self.report["summary"]
+        self.assertEqual(summary["frozen"], 0)
+        self.assertEqual(summary["freeze_ready_pending_signoff"], 1)
+        self.assertEqual(summary["not_freezable"], 6)
+        self.assertEqual(
+            summary["freeze_ready_pending_signoff"]
+            + summary["not_freezable"]
+            + summary["frozen"],
+            summary["cases"],
+        )
+
+    def test_iron_crown_is_the_only_case_ready_for_signature(self):
+        entry = self.entries["1942-ss-iron-crown"]
+        self.assertEqual(entry["freeze"]["state"], FREEZE_READY)
+        self.assertEqual(entry["freeze"]["blockers"], [])
+        self.assertTrue(entry["leak"]["verdict"] == LEAK_PASS)
+        self.assertEqual(entry["leak"]["scored_rows"], 5)
+
+    def test_southern_cloud_and_nemesis_have_nothing_to_score(self):
+        for case_id in ("1931-southern-cloud", "1904-ss-nemesis"):
+            with self.subTest(case_id=case_id):
+                entry = self.entries[case_id]
+                self.assertEqual(entry["freeze"]["state"], FREEZE_BLOCKED)
+                self.assertEqual(entry["leak"]["scored_rows"], 0)
+                self.assertEqual(entry["leak"]["verdict"], LEAK_FAIL)
+
+    def test_centaur_label_and_observation_rows_are_provisional(self):
+        entry = self.entries["1943-ahs-centaur"]
+        self.assertEqual(entry["freeze"]["state"], FREEZE_BLOCKED)
+        self.assertIn(
+            "SRC-CT07=provisional",
+            " ".join(entry["freeze"]["blockers"]),
+        )
+
+    def test_ae1_has_no_label_source_row(self):
+        entry = self.entries["1914-hmas-ae1"]
+        self.assertEqual(entry["freeze"]["state"], FREEZE_BLOCKED)
+        self.assertEqual(entry["label"]["provenance"]["source_ids"], [])
+        self.assertIn("source_ids", " ".join(entry["freeze"]["blockers"]))
+
+    def test_no_entry_is_signed_by_the_harness(self):
+        for entry in self.report["entries"]:
+            self.assertFalse(entry["freeze"]["signed"], entry["case_id"])
+
+
+class FreezeAssessmentTests(unittest.TestCase):
+    def _clean(self):
+        return {
+            "source_ids": ["SRC-1"],
+            "rows": [{"source_id": "SRC-1", "status": "ok"}],
+            "usable": 1,
+            "clean": True,
+        }
+
+    def _label(self):
+        return {"clean": True, "problems": [], "provenance": self._clean()}
+
+    def _leak(self):
+        return {"verdict": LEAK_PASS, "reasons": [], "scored_rows": 3}
+
+    def test_human_signoff_is_the_only_way_to_frozen(self):
+        entry = {
+            "freeze_status": "frozen",
+            "signoff": {"frozen_by": "A reviewer", "frozen_at": "2026-12-13"},
+        }
+        report = freeze_assessment(entry, self._leak(), self._label(), True)
+        self.assertEqual(report["state"], FREEZE_SIGNED)
+        self.assertTrue(report["signed"])
+
+    def test_status_alone_does_not_freeze_a_case(self):
+        entry = {"freeze_status": "frozen", "signoff": {}}
+        report = freeze_assessment(entry, self._leak(), self._label(), True)
+        self.assertEqual(report["state"], FREEZE_READY)
+        self.assertFalse(report["signed"])
+
+    def test_a_blocker_prevents_a_freeze_even_when_signed(self):
+        entry = {
+            "freeze_status": "frozen",
+            "signoff": {"frozen_by": "A reviewer", "frozen_at": "2026-12-13"},
+        }
+        leak = {"verdict": LEAK_FAIL, "reasons": ["planted row"], "scored_rows": 0}
+        report = freeze_assessment(entry, leak, self._label(), True)
+        self.assertNotEqual(report["state"], FREEZE_SIGNED)
+        self.assertIn("planted row", " ".join(report["blockers"]))
+
+
+class ReviewPacketTests(unittest.TestCase):
+    def test_packet_names_every_case_and_its_state(self):
+        packet = render_review(build_review(MANIFEST, CASES_DIR))
+        for case_id in (
+            "1942-ss-iron-crown",
+            "1931-southern-cloud",
+            "1914-hmas-ae1",
+            "1943-ahs-centaur",
+            "1941-hmas-sydney-ii",
+            "1941-hsk-kormoran",
+            "1904-ss-nemesis",
+        ):
+            self.assertIn(f"## {case_id}", packet)
+        self.assertIn("freeze_ready_pending_signoff", packet)
+        self.assertIn("not_freezable", packet)
+
+    def test_committed_packet_matches_the_generator(self):
+        self.assertTrue(PACKET.is_file(), "benchmark/freeze-review.md is missing")
+        self.assertEqual(
+            PACKET.read_text(encoding="utf-8"),
+            render_review(build_review(MANIFEST, CASES_DIR)),
+        )
+
+    def test_packet_carries_the_human_checks(self):
+        report = build_review(MANIFEST, CASES_DIR)
+        self.assertGreater(report["summary"]["human_check_rows"], 30)
+        # The rows whose own notes name a before-freeze check are the
+        # retrieval tasks, so the packet must list them by id.
+        self.assertEqual(report["summary"]["freeze_check_rows"], 35)
+        for entry in report["entries"]:
+            self.assertTrue(entry["human_checks"], entry["case_id"])
+
+    def test_measurement_status_is_derived_from_the_leak_check(self):
+        report = build_review(MANIFEST, CASES_DIR)
+        entries = {entry["case_id"]: entry for entry in report["entries"]}
+        self.assertEqual(
+            entries["1942-ss-iron-crown"]["measurement"]["status"], "measured"
+        )
+        self.assertEqual(
+            entries["1943-ahs-centaur"]["measurement"]["status"], "measured_leaked"
+        )
+        self.assertEqual(
+            entries["1914-hmas-ae1"]["measurement"]["status"], "not_measurable"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

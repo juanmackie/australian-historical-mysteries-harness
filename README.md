@@ -360,11 +360,38 @@ Hypotheses are in `hypotheses.md` with `hypothesis_id`, `statement`,
 python -m unittest discover -s tests -v
 python methodology/verify.py
 python benchmark/linkage/score.py     # METRIC linkage_f1=<value>
+python methodology/gate.py            # freeze, leak, ruler, planted-leak gates
+python -m src.benchmark --review      # the freeze review packet
 ```
 
 The verifier re-runs Case 000 into a temporary directory and compares every
 published output. It also resolves citations, checks SHA-256 hashes, and scans
 public outputs for precise coordinate fields.
+
+`.github/workflows/verify.yml` runs the tests, the verifier and the gates on
+every push and pull request. `methodology/gate.py` also plants a post-cutoff
+row into a temporary copy of a real benchmark case and fails if the leak check
+does not reject it, so the check is proven reachable rather than configured.
+
+### Retrodiction benchmark status
+
+A benchmark case is only scoreable if its label locality and its evidence were
+written before the discovery it claims to predict. `src/benchmark.py` checks
+that mechanically: a source row is excluded when its notes carry the
+`PROVISIONAL` prefix, when its recorded date falls after the case cutoff, or
+when it has no parseable date. The label is checked the same way through
+`label.source_ids`.
+
+`benchmark/freeze-review.md` is the generated review packet. Today: **1 case is
+ready for a human signature (Iron Crown), 6 are not freezable** because their
+label locality rests on modern pages, and 0 are signed. Only Iron Crown's
+measurement is leak-clean, and it misses its label by 103.54 km against a
+40.69 km radius plus a 30 km tolerance. The old "2 of 3 covered" figure was
+indicative: two of those three labels came from post-cutoff pages.
+
+Only a human signs a freeze, by setting `signoff.frozen_by` and
+`signoff.frozen_at` in `benchmark/manifest.json`. A script can raise the
+`freeze_ready_pending_signoff` count; it can never raise `frozen`.
 
 The linkage benchmark measures cross-register identity resolution against a
 synthetic answer key and prints a single metric line. It is a measurement, not
