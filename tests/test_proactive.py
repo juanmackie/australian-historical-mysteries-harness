@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.proactive import (  # noqa: E402
+    AGENT_SOLVED,
     ASSESSOR_ERROR,
     BUDGET_EXHAUSTED,
     KILL_SWITCH,
@@ -100,6 +101,109 @@ class ProactiveLoopTest(unittest.TestCase):
         self.assertFalse(result.success)
         self.assertEqual(result.stop_reason, STALLED)
         self.assertEqual(result.iterations, 2)
+
+    def test_agent_declared_solved_stops_below_target(self):
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=lambda case_dir: (
+                {**PASSING_STAGES, "agent": "pass"},
+                {"declared_solved": "true"},
+            ),
+            assessor=_assessor(1),
+            monotonic=lambda: 0.0,
+        )
+        self.assertTrue(result.success)
+        self.assertEqual(result.stop_reason, AGENT_SOLVED)
+        self.assertEqual(result.iterations, 1)
+
+    def test_agent_declared_solved_accepts_warn_with_gates_passing(self):
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=lambda case_dir: (
+                {"validate": "pass", "quotes": "pass", "agent": "warn"},
+                {"declared_solved": "true"},
+            ),
+            assessor=_assessor(1),
+            monotonic=lambda: 0.0,
+        )
+        self.assertTrue(result.success)
+        self.assertEqual(result.stop_reason, AGENT_SOLVED)
+
+    def test_declared_solved_without_agent_pass_stalls(self):
+        result = proactive_solve(
+            Path("unused"),
+            60,
+            solver=lambda case_dir: (
+                {"validate": "pass", "quotes": "pass", "agent": "fail"},
+                {"declared_solved": "true"},
+            ),
+            assessor=_assessor(1),
+            monotonic=lambda: 0.0,
+        )
+        self.assertFalse(result.success)
+        self.assertEqual(result.stop_reason, STALLED)
+        self.assertEqual(result.iterations, 2)
+
+    def test_best_effort_report_written_on_stall_not_on_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            (case / "claim.md").write_text("A test claim.", encoding="utf-8")
+            (case / "hypotheses.md").write_text("- H1", encoding="utf-8")
+            stalled = proactive_solve(
+                case,
+                60,
+                solver=lambda case_dir: {"validate": "pass", "quotes": "pass"},
+                assessor=_assessor(1),
+                monotonic=lambda: 0.0,
+            )
+            self.assertEqual(stalled.stop_reason, STALLED)
+            report = case / "agent" / "best-effort.md"
+            self.assertTrue(report.is_file())
+            text = report.read_text(encoding="utf-8")
+            self.assertIn("`stalled`", text)
+            self.assertIn("A test claim.", text)
+
+            solved_case = Path(tmp) / "solved"
+            solved_case.mkdir()
+            (solved_case / "claim.md").write_text("Done.", encoding="utf-8")
+            solved = proactive_solve(
+                solved_case,
+                60,
+                solver=lambda case_dir: dict(PASSING_STAGES),
+                assessor=_assessor(4),
+                monotonic=lambda: 0.0,
+            )
+            self.assertTrue(solved.success)
+            self.assertFalse((solved_case / "agent" / "best-effort.md").exists())
+
+            missing = Path(tmp) / "missing-case"
+            proactive_solve(
+                missing,
+                60,
+                solver=lambda case_dir: {"validate": "pass", "quotes": "pass"},
+                assessor=_assessor(1),
+                monotonic=lambda: 0.0,
+            )
+            self.assertFalse(missing.exists())
+
+    def test_unwritable_ledger_does_not_crash_loop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            ledger_dir = Path(tmp) / "ledger-is-a-dir"
+            ledger_dir.mkdir()
+            result = proactive_solve(
+                case,
+                60,
+                ledger_path=ledger_dir,
+                solver=lambda case_dir: {"validate": "pass", "quotes": "pass"},
+                assessor=_assessor(1),
+                monotonic=lambda: 0.0,
+            )
+        self.assertEqual(result.stop_reason, STALLED)
 
     def test_budget_exhausted_after_one_iteration(self):
         clock = FakeClock([0.0, 0.0, 100.0, 100.0])

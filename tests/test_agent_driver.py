@@ -8,6 +8,7 @@ against a temporary COPY of a tracked case, never the tracked tree.
 import io
 import json
 import shutil
+import itertools
 import subprocess
 import sys
 import tempfile
@@ -25,13 +26,16 @@ from src.agent_driver import (  # noqa: E402
     DEFAULT_TOOLS,
     ROLE_PROMPTS,
     AgentDriverError,
+    MAX_PLAN_BYTES,
+    _read_plan,
+    _state_summary,
     build_pi_argv,
     build_task,
     main,
     make_pi_solver,
     run_pi_stage,
 )
-from src.proactive import TARGET_REACHED, proactive_solve  # noqa: E402
+from src.proactive import AGENT_SOLVED, TARGET_REACHED, proactive_solve  # noqa: E402
 
 CASES = ROOT / "cases"
 FIXTURE = "002-synthetic-drift-reconstruction"
@@ -46,9 +50,7 @@ STAGE_RESULTS_OK = {
 def write_stage_results(case_dir, payload):
     agent_dir = Path(case_dir) / "agent"
     agent_dir.mkdir(parents=True, exist_ok=True)
-    (agent_dir / "stage-results.json").write_text(
-        json.dumps(payload), encoding="utf-8"
-    )
+    (agent_dir / "stage-results.json").write_text(json.dumps(payload), encoding="utf-8")
 
 
 def fake_runner(
@@ -70,9 +72,7 @@ def fake_runner(
             raise subprocess.TimeoutExpired(
                 argv, timeout_seconds, output=timeout_output, stderr="killed"
             )
-        return SimpleNamespace(
-            returncode=returncode, stdout=stdout, stderr=stderr
-        )
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
 
     runner.calls = []
     return runner
@@ -92,7 +92,7 @@ class ArgvTests(unittest.TestCase):
         self.assertEqual(model, f"{DEFAULT_MODEL}:max")
         tools = argv[argv.index("--tools") + 1]
         self.assertEqual(tools, ",".join(DEFAULT_TOOLS))
-        self.assertNotIn("bash", tools.split(","))
+        self.assertIn("bash", tools.split(","))  # full bash, owner choice
         prompt = argv[argv.index("--append-system-prompt") + 1]
         self.assertEqual(
             prompt, (ROOT / "prompts" / "01-archivist.md").read_text(encoding="utf-8")
@@ -102,13 +102,9 @@ class ArgvTests(unittest.TestCase):
         self.assertNotIn("--api-key", argv)
 
     def test_model_without_provider_omits_provider_flag(self):
-        argv = build_pi_argv(
-            CASES / FIXTURE, "mapper", "task", model="local-model"
-        )
+        argv = build_pi_argv(CASES / FIXTURE, "mapper", "task", model="local-model")
         self.assertNotIn("--provider", argv)
-        self.assertEqual(
-            argv[argv.index("--model") + 1], "local-model:max"
-        )
+        self.assertEqual(argv[argv.index("--model") + 1], "local-model:max")
 
     def test_thinking_and_tools_are_forwarded(self):
         argv = build_pi_argv(
@@ -118,9 +114,7 @@ class ArgvTests(unittest.TestCase):
             thinking="high",
             tools=("read",),
         )
-        self.assertEqual(
-            argv[argv.index("--model") + 1], f"{DEFAULT_MODEL}:high"
-        )
+        self.assertEqual(argv[argv.index("--model") + 1], f"{DEFAULT_MODEL}:high")
         self.assertEqual(argv[argv.index("--tools") + 1], "read")
 
     def test_role_prompt_mapping_covers_repo_files(self):
@@ -132,18 +126,12 @@ class ArgvTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_pi_argv(CASES / FIXTURE, "nobody", "task")
         with self.assertRaises(ValueError):
-            run_pi_stage(
-                CASES / FIXTURE, "nobody", "task", runner=fake_runner()
-            )
+            run_pi_stage(CASES / FIXTURE, "nobody", "task", runner=fake_runner())
 
     def test_missing_prompt_file_raises_driver_error(self):
-        with mock.patch.dict(
-            ROLE_PROMPTS, {"archivist": "prompts/does-not-exist.md"}
-        ):
+        with mock.patch.dict(ROLE_PROMPTS, {"archivist": "prompts/does-not-exist.md"}):
             with self.assertRaises(AgentDriverError):
-                run_pi_stage(
-                    CASES / FIXTURE, "archivist", "task", runner=fake_runner()
-                )
+                run_pi_stage(CASES / FIXTURE, "archivist", "task", runner=fake_runner())
 
 
 class TaskTests(unittest.TestCase):
@@ -163,6 +151,27 @@ class TaskTests(unittest.TestCase):
         self.assertIn("A" * 1500 + "B" * 500, task)
         self.assertNotIn("B" * 600, task)
 
+    def test_default_task_includes_research_tools_and_repo_root(self):
+        task = build_task(CASES / FIXTURE, "archivist")
+        self.assertIn("Research actively with bash", task)
+        self.assertIn("rustscrapling research", task)
+        self.assertIn(str(ROOT), task)
+        self.assertIn("agent/verdict.md", task)
+
+    def test_state_summary_placeholder(self):
+        task = build_task(
+            CASES / FIXTURE,
+            "planner",
+            "{state_summary}",
+            state_summary="L2; unmet none",
+        )
+        self.assertEqual(task, "L2; unmet none")
+
+    def test_state_summary_reports_level_and_source_count(self):
+        summary = _state_summary(CASES / FIXTURE)
+        self.assertIn("Maturity L4", summary)
+        self.assertIn("sources listed: 3", summary)
+
     def test_custom_template_placeholders(self):
         task = build_task(
             CASES / FIXTURE,
@@ -179,9 +188,7 @@ class TaskTests(unittest.TestCase):
 
 def _copy_case(tmp):
     copy = Path(tmp) / FIXTURE
-    shutil.copytree(
-        CASES / FIXTURE, copy, ignore=shutil.ignore_patterns("__pycache__")
-    )
+    shutil.copytree(CASES / FIXTURE, copy, ignore=shutil.ignore_patterns("__pycache__"))
     return copy
 
 
@@ -195,9 +202,7 @@ class RunStageTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
         self.assertFalse(result.timed_out)
-        self.assertEqual(
-            result.changed_files, ("agent/stage-results.json",)
-        )
+        self.assertEqual(result.changed_files, ("agent/stage-results.json",))
         self.assertEqual(result.violations, ())
         argv, cwd, timeout = runner.calls[0]
         self.assertEqual(Path(cwd), Path(tmp))
@@ -215,9 +220,7 @@ class RunStageTests(unittest.TestCase):
             result = run_pi_stage(tmp, "archivist", "task", runner=runner)
 
         self.assertIn("results/evil.json", result.changed_files)
-        self.assertTrue(
-            any("results/evil.json" in item for item in result.violations)
-        )
+        self.assertTrue(any("results/evil.json" in item for item in result.violations))
 
     def test_deletion_of_allowed_file_is_a_violation(self):
         def delete_evidence(cwd):
@@ -299,6 +302,52 @@ class RunStageTests(unittest.TestCase):
                 )
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_verifier_report_path_is_allowed(self):
+        # prompts/05-verifier.md writes a verification report; that
+        # path must be inside the audit allowlist or a live verifier
+        # pass could never be accepted (found in a live loop run).
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_case(tmp)
+
+            def fake_runner(argv, cwd, timeout):
+                report = Path(cwd) / "verification" / "verifier-report.md"
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text("PASS", encoding="utf-8")
+                write_stage_results(cwd, STAGE_RESULTS_OK)
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            result = run_pi_stage(case_dir, "verifier", "task", runner=fake_runner)
+            self.assertEqual(result.violations, ())
+            self.assertIn("verification/verifier-report.md", result.changed_files)
+
+    def test_sceptic_can_write_its_own_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_case(tmp)
+
+            def fake_runner(argv, cwd, timeout):
+                report = Path(cwd) / "verification" / "sceptic-report.md"
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text("findings", encoding="utf-8")
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            result = run_pi_stage(case_dir, "sceptic", "task", runner=fake_runner)
+            self.assertEqual(result.violations, ())
+
+    def test_archivist_cannot_write_sceptic_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = _copy_case(tmp)
+
+            def fake_runner(argv, cwd, timeout):
+                report = Path(cwd) / "verification" / "sceptic-report.md"
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text("fabricated", encoding="utf-8")
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            result = run_pi_stage(case_dir, "archivist", "task", runner=fake_runner)
+            self.assertTrue(
+                any("sceptic-report" in v for v in result.violations),
+                result.violations,
+            )
 
     def test_symlink_creation_is_flagged_by_audit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -310,9 +359,7 @@ class RunStageTests(unittest.TestCase):
                 (Path(cwd) / "agent-link").symlink_to(outside)
                 return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
-            result = run_pi_stage(
-                case_dir, "archivist", "task", runner=fake_runner
-            )
+            result = run_pi_stage(case_dir, "archivist", "task", runner=fake_runner)
             self.assertTrue(
                 any("agent-link" in v for v in result.violations),
                 result.violations,
@@ -342,6 +389,46 @@ class RunStageTests(unittest.TestCase):
             stages, _details = solver(case_dir, timeout=0)
             self.assertGreaterEqual(seen["timeout"], 0.1)
             self.assertEqual(stages["agent"], "pass")
+
+
+class PlanTests(unittest.TestCase):
+    def test_read_plan_clamps_actions_and_requires_bool_declared(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            (case_dir / "agent").mkdir()
+            plan_path = case_dir / "agent" / "plan.json"
+            self.assertIsNone(_read_plan(case_dir))  # absent -> no plan
+            plan_path.write_text("not json", encoding="utf-8")
+            self.assertIsNone(_read_plan(case_dir))  # invalid -> no plan
+            plan_path.write_text(
+                json.dumps(
+                    {
+                        "next_actions": [
+                            "archivist",
+                            "planner",
+                            "bogus",
+                            "archivist",
+                            "mapper",
+                            "sceptic",
+                            "verifier",
+                        ],
+                        "declared_solved": "yes",
+                        "rationale": "  keep   going  ",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            plan = _read_plan(case_dir)
+            self.assertEqual(plan["actions"], ["archivist", "mapper", "sceptic"])
+            self.assertFalse(plan["declared_solved"])
+            self.assertEqual(plan["rationale"], "keep going")
+            plan_path.write_text(
+                json.dumps({"next_actions": [], "declared_solved": True}),
+                encoding="utf-8",
+            )
+            self.assertTrue(_read_plan(case_dir)["declared_solved"])
+            plan_path.write_text("x" * (MAX_PLAN_BYTES + 1), encoding="utf-8")
+            self.assertIsNone(_read_plan(case_dir))  # over the size cap
 
 
 class SolverIntegrationTests(unittest.TestCase):
@@ -384,6 +471,265 @@ class SolverIntegrationTests(unittest.TestCase):
         self.assertEqual(stages["quotes"], "pass")
         self.assertIn("fake agent pass", events[0]["stage_details"]["agent"])
 
+    @staticmethod
+    def _planner_runner(
+        *,
+        declared=False,
+        verifier_result="pass",
+        actions=("archivist",),
+        write_verdict=True,
+        verifier_report=True,
+    ):
+        calls = []
+
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            if prompt.startswith("# Role 07"):
+                role = "planner"
+            elif prompt.startswith("# Role 05"):
+                role = "verifier"
+            elif prompt.startswith("# Role 02"):
+                role = "mapper"
+            elif prompt.startswith("# Role 04"):
+                role = "sceptic"
+            else:
+                role = "archivist"
+            calls.append(role)
+            case_dir = Path(cwd)
+            if role == "planner":
+                agent_dir = case_dir / "agent"
+                agent_dir.mkdir(parents=True, exist_ok=True)
+                (agent_dir / "plan.json").write_text(
+                    json.dumps(
+                        {
+                            "next_actions": list(actions),
+                            "declared_solved": declared,
+                            "rationale": "test plan",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                if declared and write_verdict:
+                    (agent_dir / "verdict.md").write_text("verdict", encoding="utf-8")
+            if role == "verifier" and declared:
+                if verifier_report:
+                    report = case_dir / "verification" / "verifier-report.md"
+                    report.parent.mkdir(parents=True, exist_ok=True)
+                    report.write_text("PASS", encoding="utf-8")
+                payload = {
+                    "agent": "fake-verifier",
+                    "summary": "verdict check",
+                    "stages": {
+                        "verdict": {"result": verifier_result, "detail": "checked"}
+                    },
+                }
+            else:
+                payload = STAGE_RESULTS_OK
+            write_stage_results(case_dir, payload)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        runner.calls = calls
+        return runner
+
+    def test_planner_led_solver_runs_planned_role(self):
+        runner = self._planner_runner()
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(runner.calls, ["planner", "archivist"])
+        self.assertEqual(stages["agent"], "pass")
+        self.assertIn("actions=archivist", details["planner"])
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_declared_solved_runs_verifier_and_stops_loop(self):
+        runner = self._planner_runner(declared=True, verifier_result="pass")
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            result = proactive_solve(
+                copy,
+                120,
+                target_level=99,
+                solver=make_pi_solver(runner=runner),
+                monotonic=lambda: 0.0,
+            )
+        self.assertEqual(runner.calls, ["planner", "verifier"])
+        self.assertTrue(result.success)
+        self.assertEqual(result.stop_reason, AGENT_SOLVED)
+        self.assertEqual(result.iterations, 1)
+
+    def test_declared_solved_verifier_fail_is_not_accepted(self):
+        runner = self._planner_runner(declared=True, verifier_result="fail")
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(runner.calls, ["planner", "verifier"])
+        self.assertEqual(stages["agent"], "fail")
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_declared_solved_verifier_warn_is_accepted_with_gates(self):
+        # Live-loop finding: a verifier that passes every check but
+        # warns on minor items must still accept the declaration when
+        # deterministic validate/quotes pass.
+        runner = self._planner_runner(declared=True, verifier_result="warn")
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(runner.calls, ["planner", "verifier"])
+        self.assertEqual(stages["agent"], "warn")
+        self.assertEqual(details["declared_solved"], "true")
+
+    def test_valid_empty_plan_runs_no_role(self):
+        runner = self._planner_runner(actions=())
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            _stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(runner.calls, ["planner"])
+        self.assertTrue(details["planner"].startswith("actions= declared=False"))
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_stale_plan_is_not_reused(self):
+        calls = []
+
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            role = "planner" if prompt.startswith("# Role 07") else "archivist"
+            calls.append(role)
+            write_stage_results(Path(cwd), STAGE_RESULTS_OK)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            agent_dir = copy / "agent"
+            agent_dir.mkdir(parents=True, exist_ok=True)
+            (agent_dir / "plan.json").write_text(
+                json.dumps({"next_actions": ["verifier"], "declared_solved": True}),
+                encoding="utf-8",
+            )
+            _stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(calls, ["planner", "archivist"])
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_declared_requires_fresh_verifier_stage_results(self):
+        calls = []
+
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            role = "planner" if prompt.startswith("# Role 07") else "verifier"
+            calls.append(role)
+            case_dir = Path(cwd)
+            if role == "planner":
+                agent_dir = case_dir / "agent"
+                agent_dir.mkdir(parents=True, exist_ok=True)
+                (agent_dir / "plan.json").write_text(
+                    json.dumps({"next_actions": [], "declared_solved": True}),
+                    encoding="utf-8",
+                )
+                (agent_dir / "verdict.md").write_text("v", encoding="utf-8")
+            else:
+                report = case_dir / "verification" / "verifier-report.md"
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text("PASS", encoding="utf-8")
+            write_stage_results(case_dir, STAGE_RESULTS_OK)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        # Verifier branch above still writes stage-results via the
+        # shared tail; remove it there to simulate a report-only run.
+        base_runner = runner
+
+        def report_only_runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            if prompt.startswith("# Role 05"):
+                calls.append("verifier")
+                report = Path(cwd) / "verification" / "verifier-report.md"
+                report.parent.mkdir(parents=True, exist_ok=True)
+                report.write_text("PASS", encoding="utf-8")
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+            return base_runner(argv, cwd, timeout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, details = make_pi_solver(runner=report_only_runner)(
+                copy, timeout=60
+            )
+        self.assertEqual(calls, ["planner", "verifier"])
+        self.assertEqual(stages["agent"], "skipped")
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_budget_split_skips_later_actions(self):
+        # Injected durations (each pi run "takes" 10s of clock) instead
+        # of wall-clock sleeps, so the split cannot flake on a slow host.
+        from src import agent_driver as driver_module
+
+        runner = self._planner_runner(actions=("archivist", "mapper"))
+        clock = itertools.count(0, 10)
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            with mock.patch.object(
+                driver_module.time, "monotonic", lambda: next(clock)
+            ):
+                make_pi_solver(runner=runner)(copy, timeout=15)
+        self.assertEqual(runner.calls, ["planner", "archivist"])
+
+    def test_timeout_none_runs_every_planned_action(self):
+        runner = self._planner_runner(actions=("archivist", "mapper"))
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            make_pi_solver(runner=runner)(copy, timeout=None)
+        self.assertEqual(runner.calls, ["planner", "archivist", "mapper"])
+
+    def test_invalid_plan_falls_back_to_default_role(self):
+        calls = []
+
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            role = "planner" if prompt.startswith("# Role 07") else "archivist"
+            calls.append(role)
+            if role == "planner":
+                agent_dir = Path(cwd) / "agent"
+                agent_dir.mkdir(parents=True, exist_ok=True)
+                (agent_dir / "plan.json").write_text("not json", encoding="utf-8")
+            write_stage_results(Path(cwd), STAGE_RESULTS_OK)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            _stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(calls, ["planner", "archivist"])
+        self.assertEqual(details["declared_solved"], "false")
+
+    def test_declared_requires_fresh_verdict_and_verifier_report(self):
+        for label, kwargs in (
+            ("no verdict", {"write_verdict": False}),
+            ("no verifier report", {"verifier_report": False}),
+        ):
+            with self.subTest(label=label):
+                runner = self._planner_runner(declared=True, **kwargs)
+                with tempfile.TemporaryDirectory() as tmp:
+                    copy = self._copy_fixture(tmp)
+                    _stages, details = make_pi_solver(runner=runner)(copy, timeout=60)
+                self.assertEqual(details["declared_solved"], "false")
+
+    def test_last_role_writing_no_stage_results_yields_skipped(self):
+        def runner(argv, cwd, timeout):
+            prompt = argv[argv.index("--append-system-prompt") + 1]
+            case_dir = Path(cwd)
+            if prompt.startswith("# Role 07"):
+                agent_dir = case_dir / "agent"
+                agent_dir.mkdir(parents=True, exist_ok=True)
+                (agent_dir / "plan.json").write_text(
+                    json.dumps({"next_actions": ["archivist", "mapper"]}),
+                    encoding="utf-8",
+                )
+                write_stage_results(case_dir, STAGE_RESULTS_OK)
+            elif prompt.startswith("# Role 01"):
+                write_stage_results(case_dir, STAGE_RESULTS_OK)
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._copy_fixture(tmp)
+            stages, _details = make_pi_solver(runner=runner)(copy, timeout=60)
+        self.assertEqual(stages["agent"], "skipped")
+
     def test_solver_marks_violations_as_agent_error(self):
         def write_outside(cwd):
             (cwd / "results").mkdir(exist_ok=True)
@@ -421,9 +767,7 @@ class CliTests(unittest.TestCase):
     def test_missing_case_directory_exits_2(self):
         err = self._stderr()
         with redirect_stderr(err):
-            code = main(
-                ["/tmp/definitely-not-a-case-dir-xyz", "--role", "archivist"]
-            )
+            code = main(["/tmp/definitely-not-a-case-dir-xyz", "--role", "archivist"])
         self.assertEqual(code, 2)
         self.assertIn("not a case directory", err.getvalue())
 
@@ -434,6 +778,69 @@ class CliTests(unittest.TestCase):
                 code = main([tmp, "--role", "nobody"])
         self.assertEqual(code, 2)
         self.assertIn("unknown role", err.getvalue())
+
+    def test_solve_dispatch_uses_sys_argv_when_argv_is_none(self):
+        # `python -m` calls main() with argv=None; dispatch must look
+        # at sys.argv or `solve` falls into the legacy stage parser.
+        err = io.StringIO()
+        argv = ["src.agent_driver", "solve", "/nope-xyz-case", "--budget-seconds", "60"]
+        with mock.patch.object(sys, "argv", argv), redirect_stderr(err):
+            code = main()
+        self.assertEqual(code, 2)
+        self.assertIn("unknown case", err.getvalue())
+
+    def test_solve_unknown_case_exits_2(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = main(["solve", "/nope-xyz-case", "--budget-seconds", "60"])
+        self.assertEqual(code, 2)
+        self.assertIn("unknown case", err.getvalue())
+
+    def test_solve_missing_pi_exits_2(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            with redirect_stderr(err):
+                code = main(
+                    [
+                        "solve",
+                        tmp,
+                        "--budget-seconds",
+                        "60",
+                        "--pi-binary",
+                        "definitely-missing-pi-xyz",
+                    ]
+                )
+        self.assertEqual(code, 2)
+        self.assertIn("pi binary not found", err.getvalue())
+
+    def test_solve_exit_codes_follow_result(self):
+        from src import agent_driver as driver_module
+        from src.proactive import KILL_SWITCH, ProactiveResult
+
+        def fake_result(stop_reason, success):
+            return ProactiveResult(
+                case_id="case",
+                success=success,
+                stop_reason=stop_reason,
+                iterations=1,
+                final_level=4,
+                target_level=4,
+                budget_seconds=60.0,
+                elapsed_seconds=0.1,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(
+                    driver_module.shutil, "which", return_value="/usr/bin/pi"
+                ),
+                mock.patch("src.proactive.proactive_solve") as mocked,
+                redirect_stdout(io.StringIO()),
+            ):
+                mocked.return_value = fake_result(AGENT_SOLVED, True)
+                self.assertEqual(main(["solve", tmp, "--budget-seconds", "60"]), 0)
+                mocked.return_value = fake_result(KILL_SWITCH, False)
+                self.assertEqual(main(["solve", tmp, "--budget-seconds", "60"]), 3)
 
     def test_stage_success_prints_json_and_exits_0(self):
         from src.agent_driver import AgentRunResult
@@ -449,9 +856,7 @@ class CliTests(unittest.TestCase):
             stderr_tail="",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch(
-                "src.agent_driver.run_pi_stage", return_value=result
-            ):
+            with mock.patch("src.agent_driver.run_pi_stage", return_value=result):
                 with redirect_stderr(self._stderr()), redirect_stdout(io.StringIO()):
                     code = main([tmp, "--role", "archivist"])
         self.assertEqual(code, 0)
@@ -470,9 +875,7 @@ class CliTests(unittest.TestCase):
             stderr_tail="",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch(
-                "src.agent_driver.run_pi_stage", return_value=result
-            ):
+            with mock.patch("src.agent_driver.run_pi_stage", return_value=result):
                 with redirect_stderr(self._stderr()), redirect_stdout(io.StringIO()):
                     code = main([tmp, "--role", "archivist"])
         self.assertEqual(code, 1)

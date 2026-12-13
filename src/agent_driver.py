@@ -11,8 +11,8 @@ Stage contract
 --------------
 :func:`run_pi_stage` runs one role:
 
-1. Snapshot ``case_dir`` (relative path to SHA-256, ``__pycache__`` and
-   symlinks skipped).
+1. Snapshot ``case_dir`` (relative path to SHA-256; symlinks recorded
+   as markers and never followed; ``__pycache__`` is included).
 2. Run ``pi`` with :func:`build_pi_argv`.
 3. Snapshot again. Added, modified and deleted paths are the audit.
 
@@ -21,18 +21,39 @@ failure (non-zero exit, timeout, changed files). Setup errors raise
 :class:`AgentDriverError` (or ``ValueError`` for an unknown role): missing
 pi binary, missing role prompt file. The CLI maps those to exit 2.
 
+Persistent solve loop
+---------------------
+:func:`make_pi_solver` is planner-led: each solver call first runs the
+``planner`` role, which reads the disk state (claim, hypotheses,
+research trail, ledger, maturity summary) and writes
+``agent/plan.json`` naming the next role stages (or declaring the case
+solved, with ``agent/verdict.md``). The controller validates/clamps
+the plan, runs those stages in order, then the deterministic stages.
+A declaration is only accepted after a fresh ``verifier`` stage passes or warns (minor
+findings only) with deterministic validate/quotes green (see
+``src.proactive`` ``agent_solved``). All durable state lives in
+the case directory and the loop ledger, so any fresh process can
+resume a case mid-loop (disk-first; no session or host service is
+required at run time — pi is a local subprocess). The ``solve`` CLI
+subcommand runs the whole loop:
+
+    python -m src.agent_driver solve cases/<case> --budget-seconds 1800
+
 Allowed writes
 --------------
 An agent may change only case inputs and its own output::
 
-    agent/  evidence/  inputs/
+    agent/  evidence/  inputs/  verification/
     sources.csv  hypotheses.md  claim.md  assumptions-log.md
     research-trail.md  candidates.csv
 
 Everything else (``results/``, ``case-config.json``, markdown not listed,
 any deletion anywhere) is a violation. Violations are recorded, not
-prevented: pi's tool allowlist is the first guard, this audit is the
-backstop. v1 gives pi no bash tool.
+prevented. The owner chose full bash tools for research (the vendored
+RustScrapling/Trove/run CLIs must be runnable by the agent): the file
+audit is therefore the backstop for case-dir writes, and writes
+outside the case directory are invisible to it. Keep agent runs on a
+machine whose account you trust with that access.
 
 Auth and cost
 -------------
@@ -75,11 +96,12 @@ ROLE_PROMPTS = {
     "physicist": "prompts/03-physicist.md",
     "sceptic": "prompts/04-sceptic.md",
     "verifier": "prompts/05-verifier.md",
+    "planner": "prompts/07-planner.md",
 }
 
 DEFAULT_MODEL = "subq/subq-savant-1.4"
 DEFAULT_THINKING = "max"
-DEFAULT_TOOLS = ("read", "write", "edit")
+DEFAULT_TOOLS = ("read", "write", "edit", "bash")
 DEFAULT_TIMEOUT_SECONDS = 600.0
 
 # Files and directory prefixes an agent stage may change. Anything else,
@@ -96,6 +118,14 @@ ALLOWED_FILES = frozenset(
 )
 ALLOWED_PREFIXES = ("agent/", "evidence/", "inputs/")
 
+# Exact verification outputs per role: a sceptic report only counts
+# when the sceptic wrote it, likewise the verifier report — otherwise
+# any role could fabricate the L4 sceptic artifact.
+ROLE_FILES = {
+    "sceptic": frozenset({"verification/sceptic-report.md"}),
+    "verifier": frozenset({"verification/verifier-report.md"}),
+}
+
 MAX_TAIL = 4000
 MAX_CLAIM_CHARS = 2000
 MAX_SOURCE_IDS = 200
@@ -109,10 +139,33 @@ Do not create, edit or delete anything outside it. Do not edit results/ or
 the case state files.
 
 Rules:
-- Use only evidence that already exists in this case. Do not invent a
-  source, page, date or quotation.
-- Every quotation must be a verbatim excerpt from an existing source row or
-  evidence file, with its locator.
+- Research actively with bash. Run harness CLIs from the repository
+  root ({repo_root}), for example:
+  * inventory what exists: ls, cat of case files (you are already in
+    the case directory; repo root is {repo_root})
+  * vendored research lane: python3 -m src.connectors.rustscrapling doctor
+  * open one public page into an evidence excerpt:
+    python3 -m src.connectors.rustscrapling page <url> --out {case_dir}/evidence/<file>.txt
+  * web research leads (not evidence by themselves):
+    python3 -m src.connectors.rustscrapling research "<query>" --out {case_dir}/evidence/research-leads.md
+  * stdlib lane: python3 -m src.connectors.web_fetch <url> --backend stdlib --out {case_dir}/evidence/<file>.txt
+  Paths in --out are relative to your cwd (the repo root after cd),
+  so always pass absolute {case_dir}/evidence/... paths like these.
+  Do NOT run `python3 -m src.run` yourself: the controller runs it
+  (it writes results/, which the stage audit forbids for agents).
+  Keep writes inside this case directory (plus the repo cache/).
+- Do not invent a source, page, date or quotation. Research leads and
+  search snippets are not evidence: open the record itself first.
+- Every quotation must be a verbatim excerpt from a source row or an
+  evidence file in this case, with its locator. A new sources.csv row
+  needs its excerpt file under evidence/ hashed (the quote check will
+  verify it); use --out evidence/<file>.txt when retrieving.
+- Public pages only. Never use credentials, never bypass a login or
+  paywall, and never publish precise coordinates (follow your role
+  prompt's hard rules).
+- If you judge the case solved, also write agent/verdict.md: leading
+  hypothesis, [S:<source_id>] citations, confidence, and what remains
+  uncertain. Scores and search results alone are never "solved".
 - Write your stage results to agent/stage-results.json:
   {{"agent": "{role}", "summary": "<one line>",
    "stages": {{"<stage name>": {{"result": "pass|warn|fail|skipped",
@@ -125,6 +178,9 @@ Claim excerpt (first {claim_limit} characters of claim.md):
 
 Known source row ids:
 {source_ids}
+
+State summary:
+{state_summary}
 """
 
 
@@ -254,7 +310,11 @@ def _snapshot(case_dir: Path) -> dict[str, str]:
                 snapshot[rel] = f"symlink->{os.readlink(path)}"
                 continue
             try:
-                snapshot[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+                digest = hashlib.sha256()
+                with path.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                snapshot[rel] = digest.hexdigest()
             except OSError:
                 try:
                     stat = path.stat()
@@ -265,14 +325,16 @@ def _snapshot(case_dir: Path) -> dict[str, str]:
     return snapshot
 
 
-def _is_allowed(rel: str) -> bool:
-    return rel in ALLOWED_FILES or any(
-        rel.startswith(prefix) for prefix in ALLOWED_PREFIXES
+def _is_allowed(rel: str, role: str | None = None) -> bool:
+    return (
+        rel in ALLOWED_FILES
+        or any(rel.startswith(prefix) for prefix in ALLOWED_PREFIXES)
+        or rel in ROLE_FILES.get(role or "", frozenset())
     )
 
 
 def _audit(
-    before: dict[str, str], after: dict[str, str]
+    before: dict[str, str], after: dict[str, str], role: str | None = None
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     added = sorted(set(after) - set(before))
     deleted = sorted(set(before) - set(after))
@@ -284,7 +346,7 @@ def _audit(
     for rel in changed:
         if rel in deleted:
             violations.append(f"deleted: {rel}")
-        elif not _is_allowed(rel):
+        elif not _is_allowed(rel, role):
             violations.append(f"outside allowed paths: {rel}")
     return changed, tuple(violations)
 
@@ -375,7 +437,7 @@ def run_pi_stage(
         returncode = None
 
     after = _snapshot(case_path)
-    changed, violations = _audit(before, after)
+    changed, violations = _audit(before, after, role)
     return AgentRunResult(
         role=role,
         returncode=returncode,
@@ -391,12 +453,12 @@ def run_pi_stage(
 def _claim_excerpt(case_dir: Path) -> str:
     path = case_dir / "claim.md"
     try:
-        text = path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            return handle.read(MAX_CLAIM_CHARS)
     except FileNotFoundError:
         return "(no claim.md)"
-    except (OSError, UnicodeDecodeError) as error:
+    except OSError as error:
         return f"(claim.md unreadable: {error})"
-    return text[:MAX_CLAIM_CHARS]
 
 
 def _source_ids(case_dir: Path) -> str:
@@ -423,14 +485,100 @@ def _source_ids(case_dir: Path) -> str:
     return ", ".join(shown) + suffix
 
 
+def _state_summary(case_dir: Path) -> str:
+    """Bounded deterministic progress summary for the planner stage."""
+    try:
+        from src.maturity import assess_case
+
+        assessment = assess_case(case_dir)
+    except Exception as error:  # noqa: BLE001 - summary is advisory text
+        return f"(maturity assessment unavailable: {type(error).__name__})"
+    unmet = "; ".join(assessment.unmet[:6]) or "none"
+    source_count: object
+    sources_path = case_dir / "sources.csv"
+    if not sources_path.is_file():
+        source_count = 0
+    else:
+        try:
+            from src.source_table import ValidationReport, load_sources
+
+            source_count = len(load_sources(sources_path, ValidationReport()))
+        except Exception:  # noqa: BLE001 - advisory summary only
+            source_count = "unknown"
+    return (
+        f"Maturity L{assessment.level} ({assessment.level_name}); "
+        f"unmet: {unmet}; sources listed: {source_count}; "
+        "consultation_required: "
+        f"{assessment.consultation_required}. "
+        "Continue until the gates pass, you declare the case solved "
+        "with agent/verdict.md, the loop stalls, or budget ends."
+    )[:1200]
+
+
+PLAN_PATH = "agent/plan.json"
+MAX_PLAN_ACTIONS = 3
+
+
+MAX_PLAN_BYTES = 1_000_000
+
+
+def _read_plan(case_dir: Path) -> dict | None:
+    """Read/clamp agent/plan.json, or ``None`` when absent/invalid.
+
+    ``None`` (no usable plan — caller falls back to the default role)
+    is distinct from a valid plan whose ``actions`` is empty (planner
+    deliberately wants nothing run this iteration, e.g. a heritage
+    consultation gate).
+    """
+    path = case_dir / PLAN_PATH
+    try:
+        if not path.is_file():
+            return None
+        with path.open("rb") as handle:
+            data = handle.read(MAX_PLAN_BYTES + 1)
+        if len(data) > MAX_PLAN_BYTES:
+            return None
+        raw = json.loads(data.decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    actions: list[str] = []
+    requested = raw.get("next_actions")
+    if isinstance(requested, list):
+        for item in requested:
+            if (
+                isinstance(item, str)
+                and item in ROLE_PROMPTS
+                and item != "planner"
+                and item not in actions
+            ):
+                actions.append(item)
+            if len(actions) >= MAX_PLAN_ACTIONS:
+                break
+    rationale = raw.get("rationale")
+    return {
+        "actions": actions,
+        "declared_solved": raw.get("declared_solved") is True,
+        "rationale": " ".join(str(rationale).split())[:300]
+        if isinstance(rationale, str)
+        else "",
+    }
+
+
 def build_task(
-    case_dir: str | Path, role: str, task_template: str | None = None
+    case_dir: str | Path,
+    role: str,
+    task_template: str | None = None,
+    *,
+    state_summary: str | None = None,
 ) -> str:
     """Fill the task template with bounded case context.
 
     Available placeholders: ``{role}``, ``{case_dir}``, ``{claim_excerpt}``,
-    ``{source_ids}`` and ``{claim_limit}``. The claim excerpt is capped at
-    2000 characters and the source id list at 200 ids.
+    ``{source_ids}``, ``{claim_limit}``, ``{repo_root}`` and
+    ``{state_summary}``. The claim excerpt is capped at 2000 characters
+    and the source id list at 200 ids.
     """
     case_path = Path(case_dir).resolve()
     template = task_template if task_template is not None else DEFAULT_TASK_TEMPLATE
@@ -441,8 +589,12 @@ def build_task(
             claim_excerpt=_claim_excerpt(case_path),
             source_ids=_source_ids(case_path),
             claim_limit=MAX_CLAIM_CHARS,
+            repo_root=ROOT,
+            state_summary=state_summary
+            if state_summary is not None
+            else "(read the case files; no separate summary supplied)",
         )
-    except (KeyError, IndexError) as error:
+    except (KeyError, IndexError, ValueError) as error:
         raise ValueError(
             f"task_template has an unknown placeholder: {error}"
         ) from error
@@ -456,23 +608,40 @@ def make_pi_solver(
     thinking: str = DEFAULT_THINKING,
     timeout_cap_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     runner=None,
+    pi_binary: str = "pi",
 ):
-    """Return a solver ``solver(case_dir, timeout=None)`` for proactive_solve.
+    """Return a planner-led solver for ``proactive_solve``.
 
-    One call runs the pi stage (timeout ``min(cap, timeout or cap)``), then
-    the deterministic stages via :func:`src.proactive._deterministic_solver`,
-    then re-reads the file seam with
-    :func:`src.solver_stages.file_stage` so ``stages["agent"]`` reflects
-    what pi wrote. The return value is the ``(stages, details)`` tuple the
-    proactive loop unpacks.
+    One solver call (one loop iteration) runs:
 
-    ``agent`` is ``error`` when pi timed out, exited non-zero, or changed a
-    path outside the allowed set, whatever the file says. Otherwise it is
-    the file stage's own token (``pass``/``warn``/``fail``/``skipped``).
+    1. the ``planner`` pi stage with a deterministic state summary
+       (maturity level + unmet criteria); it writes
+       ``agent/plan.json``;
+    2. the planned role stages in order (clamped to known non-planner
+       roles, at most ``MAX_PLAN_ACTIONS``; an absent/invalid plan or a
+       failed planner stage falls back to ``[role]``). A plan with
+       ``declared_solved: true`` instead runs the ``verifier`` stage;
+    3. the deterministic stages via
+       :func:`src.proactive._deterministic_solver`, then re-reads the
+       file seam with :func:`src.solver_stages.file_stage` so
+       ``stages["agent"]`` reflects the last pi stage.
 
-    ``runner`` is forwarded to :func:`run_pi_stage` (tests inject a fake;
-    production leaves it ``None``).
+    ``details["declared_solved"]`` is ``"true"`` only when the planner
+    declared the case solved, every pi run succeeded without audit
+    violations, the verifier freshly wrote ``agent/stage-results.json``,
+    and its token is ``pass``/``warn`` with deterministic gates green — the
+    proactive loop's ``agent_solved`` stop. ``details["planner"]``
+    records the clamped actions and rationale (bounded).
+
+    ``agent`` is ``error`` when any pi run timed out, exited non-zero,
+    or changed a path outside the allowed set, whatever the file says.
+    Otherwise it is the file stage's own token.
+
+    ``task_template`` applies to stages of the primary ``role`` only;
+    ``runner`` is forwarded to :func:`run_pi_stage` (tests inject a
+    fake; production leaves it ``None``).
     """
+
     def solver(case_dir, timeout=None):
         # Lazy imports: src.proactive imports src.solver_stages, and the
         # driver must stay importable from either side without a cycle.
@@ -480,52 +649,134 @@ def make_pi_solver(
         from src.solver_stages import file_stage
 
         case_path = Path(case_dir)
-        stage_timeout = (
-            timeout_cap_seconds
-            if timeout is None
-            else min(timeout_cap_seconds, max(timeout, 0.1))
+        runs: list[AgentRunResult] = []
+        spent = 0.0
+
+        def run_role(stage_role, template=None, summary=None):
+            nonlocal spent
+            if timeout is None:
+                stage_timeout = timeout_cap_seconds
+            else:
+                stage_timeout = min(timeout_cap_seconds, max(timeout - spent, 0.1))
+            task = build_task(case_path, stage_role, template, state_summary=summary)
+            # Freshness: the file seam must only ever read this stage's
+            # own stage-results, never an earlier stage's leftovers.
+            _fresh_file("agent/stage-results.json")
+            result = run_pi_stage(
+                case_path,
+                stage_role,
+                task,
+                model=model,
+                thinking=thinking,
+                timeout_seconds=stage_timeout,
+                runner=runner,
+                pi_binary=pi_binary,
+            )
+            spent += result.duration_seconds
+            runs.append(result)
+            return result
+
+        def _ok(result) -> bool:
+            return (
+                not result.timed_out
+                and result.returncode == 0
+                and not result.violations
+            )
+
+        def _fresh_file(rel: str) -> None:
+            # Remove a stale agent-written file so only a fresh write
+            # by the stage about to run can be read back (disk-first
+            # resume otherwise resurrects previous iterations' files).
+            try:
+                (case_path / rel).unlink()
+            except OSError:
+                pass
+
+        _fresh_file(PLAN_PATH)
+        _fresh_file("agent/verdict.md")
+        planner_result = run_role("planner", None, _state_summary(case_path))
+        planner_fresh = (
+            _ok(planner_result) and PLAN_PATH in planner_result.changed_files
         )
-        task = build_task(case_path, role, task_template)
-        result = run_pi_stage(
-            case_path,
-            role,
-            task,
-            model=model,
-            thinking=thinking,
-            timeout_seconds=stage_timeout,
-            runner=runner,
-        )
-        # The pi call spent part of the budget; pass the remainder to the
-        # in-process deterministic stages so their run subprocess stays
-        # bounded by the same budget.
-        remaining = (
-            None
-            if timeout is None
-            else max(timeout - result.duration_seconds, 0.1)
-        )
+        verdict_fresh = "agent/verdict.md" in planner_result.changed_files
+        plan = _read_plan(case_path) if planner_fresh else None
+        if plan is None:
+            actions: list[str] = [role]
+            declared = False
+            rationale = ""
+        else:
+            actions = list(plan["actions"])
+            declared = bool(plan["declared_solved"])
+            rationale = plan["rationale"]
+        if declared:
+            actions = ["verifier"]
+            _fresh_file("agent/stage-results.json")
+        verifier_result = None
+        for action in actions:
+            if timeout is not None and spent >= timeout:
+                break
+            result = run_role(action, task_template if action == role else None)
+            if declared and action == "verifier":
+                verifier_result = result
+
+        # The pi calls spent part of the budget; pass the remainder to
+        # the in-process deterministic stages so their run subprocess
+        # stays bounded by the same budget.
+        remaining = None if timeout is None else max(timeout - spent, 0.1)
         stages, details = _deterministic_solver(case_path, timeout=remaining)
         stages = dict(stages)
         details = dict(details)
 
         file_result, file_detail = file_stage(case_path)
-        if result.timed_out or result.returncode != 0:
-            reason = "timed out" if result.timed_out else f"exit {result.returncode}"
+        first_bad = next((r for r in runs if r.timed_out or r.returncode != 0), None)
+        if first_bad is not None:
+            reason = (
+                "timed out" if first_bad.timed_out else f"exit {first_bad.returncode}"
+            )
             stages["agent"] = "error"
-            detail = f"pi {role} {reason}"
-            extra = result.stderr_tail or file_detail
+            detail = f"pi {first_bad.role} {reason}"
+            extra = first_bad.stderr_tail or file_detail
             if extra:
                 detail += f": {extra}"
             details["agent"] = detail[:MAX_DETAIL]
         else:
             stages["agent"] = file_result
-            details["agent"] = (file_detail or result.stderr_tail)[:MAX_DETAIL]
-        if result.violations:
+            last = runs[-1] if runs else None
+            tail = last.stderr_tail if last is not None else ""
+            details["agent"] = (file_detail or tail)[:MAX_DETAIL]
+        all_violations = [v for r in runs for v in r.violations]
+        if all_violations:
             stages["agent"] = "error"
-            audit = "violations: " + "; ".join(result.violations)
+            audit = "violations: " + "; ".join(all_violations)
             current = details.get("agent", "")
-            details["agent"] = (
-                f"{current}; {audit}" if current else audit
-            )[:MAX_DETAIL]
+            details["agent"] = (f"{current}; {audit}" if current else audit)[
+                :MAX_DETAIL
+            ]
+        details["planner"] = (
+            f"actions={','.join(actions)} declared={declared} {rationale}"
+        )[:MAX_DETAIL]
+        verifier_fresh = (
+            verifier_result is not None
+            and "agent/stage-results.json" in verifier_result.changed_files
+        )
+        verifier_report_fresh = (
+            verifier_result is not None
+            and "verification/verifier-report.md" in verifier_result.changed_files
+        )
+        # A verifier "warn" (minor findings, all checks run) still
+        # accepts the declaration when the deterministic gates pass;
+        # "fail"/"error"/"skipped" never do.
+        details["declared_solved"] = (
+            "true"
+            if declared
+            and verdict_fresh
+            and verifier_fresh
+            and verifier_report_fresh
+            and stages["agent"] in ("pass", "warn")
+            and stages.get("validate") == "pass"
+            and stages.get("quotes") == "pass"
+            else "false"
+        )
         return stages, details
 
     return solver
@@ -535,13 +786,77 @@ def _resolve_case(raw: str) -> Path | None:
     candidate = Path(raw)
     if candidate.is_dir():
         return candidate.resolve()
+    named = ROOT / "cases" / raw
+    if named.is_dir():
+        return named.resolve()
     return None
 
 
+def _solve_main(argv: list[str]) -> int:
+    """``python -m src.agent_driver solve <case> --budget-seconds N``.
+
+    Runs the persistent proactive loop with the planner-led pi solver.
+    Disk-first: state lives in the case dir plus the ledger
+    (default ``<case>/agent/ledger.jsonl``), so rerunning this command
+    resumes a case wherever a previous run stopped. Exit codes mirror
+    ``src.proactive``: 0 success (target or agent-declared + verifier
+    pass), 1 stopped without success, 3 kill switch, 2 setup error.
+    """
+    from src.proactive import KILL_SWITCH, proactive_solve
+
+    parser = argparse.ArgumentParser(
+        prog="python -m src.agent_driver solve",
+        description="Persistently solve one case with planner-led pi stages.",
+    )
+    parser.add_argument("case", help="case name under cases/ or a case path")
+    parser.add_argument("--budget-seconds", type=float, required=True)
+    parser.add_argument("--target-level", type=int, default=4)
+    parser.add_argument("--max-iterations", type=int, default=10)
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--thinking", default=DEFAULT_THINKING)
+    parser.add_argument("--pi-binary", default="pi")
+    parser.add_argument("--ledger", default=None)
+    parser.add_argument("--kill-switch", default=None)
+    options = parser.parse_args(argv)
+
+    case_dir = _resolve_case(options.case)
+    if case_dir is None:
+        print(f"error: unknown case: {options.case!r}", file=sys.stderr)
+        return 2
+    if shutil.which(options.pi_binary) is None:
+        print(f"error: pi binary not found: {options.pi_binary}", file=sys.stderr)
+        return 2
+    result = proactive_solve(
+        case_dir,
+        options.budget_seconds,
+        target_level=options.target_level,
+        max_iterations=options.max_iterations,
+        ledger_path=options.ledger or (case_dir / "agent" / "ledger.jsonl"),
+        kill_switch_path=options.kill_switch or (ROOT / "STOP"),
+        solver=make_pi_solver(
+            model=options.model,
+            thinking=options.thinking,
+            pi_binary=options.pi_binary,
+        ),
+    )
+    print(json.dumps(asdict(result), sort_keys=True))
+    if result.stop_reason == KILL_SWITCH:
+        return 3
+    return 0 if result.success else 1
+
+
 def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:]) if argv is None else list(argv)
+    # `solve` subcommand, unless this is a legacy stage invocation on
+    # a case directory literally named "solve" (raw[1] == "--role").
+    if raw[:1] == ["solve"] and (len(raw) == 1 or raw[1] != "--role"):
+        return _solve_main(raw[1:])
     parser = argparse.ArgumentParser(
         prog="python -m src.agent_driver",
         description="Run one audited pi agent stage on a case directory.",
+        epilog="Subcommand: solve <case> --budget-seconds N \n"
+        "runs the persistent planner-led solve loop (see "
+        "`python -m src.agent_driver solve --help`).",
     )
     parser.add_argument("case_dir", help="path to a case directory")
     parser.add_argument("--role", required=True, help=", ".join(sorted(ROLE_PROMPTS)))
@@ -550,9 +865,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS
     )
-    parser.add_argument(
-        "--task", default=None, help="override the generated task text"
-    )
+    parser.add_argument("--task", default=None, help="override the generated task text")
     options = parser.parse_args(argv)
 
     case_dir = _resolve_case(options.case_dir)

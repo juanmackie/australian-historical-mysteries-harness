@@ -12,8 +12,10 @@ and you do not fix a failure silently.
 
 ## Outputs
 
-1. A verification report with one PASS/FAIL line per check, the exact commands
-   run, the Python version, and any discrepancy.
+1. A verification report at `{case_dir}/verification/verifier-report.md`
+   with one PASS/FAIL line per check, the exact commands run, the Python
+   version, and any discrepancy. (That exact path is the one the stage
+   audit allows a verifier run to write.)
 2. A list of unverified items where an input, tool, or network access was
    unavailable.
 

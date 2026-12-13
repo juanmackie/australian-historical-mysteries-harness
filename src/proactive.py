@@ -3,10 +3,13 @@
 The user says how long the harness may keep trying (``budget_seconds``).
 The loop stops early when the case reaches the target maturity with
 passing validation and quote stages, so a quick success never spends the
-whole block. v1 is deterministic: the default solver re-runs the existing
-pipeline stages, so a case converges in one iteration or stalls. The loop
-earns its keep when future agent-role stages plug into the ``solver``
-hook and make progress across iterations. No LLM stage exists here.
+whole block. The default solver is deterministic and re-runs the existing
+pipeline stages, so with it a case converges in one iteration or stalls.
+Agent progress comes from an injected ``solver`` hook —
+:func:`src.agent_driver.make_pi_solver` plugs planner-led pi role stages
+in here, and its ``declared_solved`` detail (planner declaration +
+verifier pass) stops the loop as ``agent_solved``. On any non-success
+stop the loop writes ``agent/best-effort.md`` (closest-progress report).
 
 Loop semantics
 --------------
@@ -33,6 +36,11 @@ never a traceback). After the iteration, the first matching stop wins:
 
 1. ``target_reached`` (success): assessed level >= ``target_level`` and
    the ``validate`` and ``quotes`` stages both passed.
+   ``agent_solved`` (success) also stops the loop when the solver's
+   ``stage_details`` carry ``declared_solved == "true"`` and the
+   ``agent`` stage passed or warned (minor findings only) and the
+   deterministic ``validate``/``quotes`` stages passed (the
+   planner-led pi solver only sets this after a fresh verifier stage).
 2. ``stalled``: at least 2 iterations ran, there was no progress, and the
    stage results equal the previous iteration's.
 3. ``max_iterations``: this was the last allowed iteration.
@@ -91,13 +99,14 @@ from pathlib import Path
 from src.maturity import assess_case
 from src.quote_verifier import verify_case_quotes
 from src.solver_stages import ADVISORY_STAGES, DEFAULT_ADVISORY_STAGES
-from src.source_table import validate_case
+from src.source_table import ValidationReport, load_sources, validate_case
 from src.triage import case_type
 from src.types import RUNNERS
 
 ROOT = Path(__file__).resolve().parents[1]
 
 TARGET_REACHED = "target_reached"
+AGENT_SOLVED = "agent_solved"
 BUDGET_EXHAUSTED = "budget_exhausted"
 STALLED = "stalled"
 KILL_SWITCH = "kill_switch"
@@ -136,7 +145,20 @@ def _utc_now() -> str:
 
 
 def _append_ledger(ledger_path: Path, case_id: str, record: IterationRecord) -> None:
-    """Append one iteration event, creating parent directories."""
+    """Append one iteration event, creating parent directories.
+
+    Ledger failures (unwritable path) are swallowed: the ledger is
+    evidence, never a reason to crash a solve loop.
+    """
+    try:
+        return _append_ledger_inner(ledger_path, case_id, record)
+    except OSError:
+        return
+
+
+def _append_ledger_inner(
+    ledger_path: Path, case_id: str, record: IterationRecord
+) -> None:
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
     event = {
         "ts": _utc_now(),
@@ -238,8 +260,7 @@ def _deterministic_solver(
 def _stall_key(stages: dict[str, str]) -> dict[str, str]:
     """Stages with error text normalised away, for stall detection."""
     return {
-        key: ("<error>" if key == "error" else value)
-        for key, value in stages.items()
+        key: ("<error>" if key == "error" else value) for key, value in stages.items()
     }
 
 
@@ -261,6 +282,65 @@ def _call_solver(solver, case_path: Path, timeout_supplier):
     if accepts_timeout:
         return solver(case_path, timeout=timeout_supplier())
     return solver(case_path)
+
+
+def _excerpt(path: Path, limit: int) -> str:
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            return handle.read(limit)
+    except OSError:
+        return f"({path.name} absent or unreadable)"
+
+
+def _write_best_effort_report(
+    case_path: Path,
+    *,
+    stop_reason: str,
+    iterations: int,
+    final_level: int,
+    target_level: int,
+    ledger_path: Path | None,
+) -> None:
+    """Write agent/best-effort.md: closest-progress snapshot on a stop.
+
+    Deterministic and bounded: claim and hypotheses excerpts, source
+    count, research-trail tail, and the stop facts. This is the
+    "get as close as possible" artifact when the loop stops without
+    success; failures to write it never mask the loop result. A
+    nonexistent case directory is left alone (no directories created).
+    """
+    if not case_path.is_dir():
+        return
+    try:
+        sources = case_path / "sources.csv"
+        if sources.is_file():
+            report = ValidationReport()
+            source_count: object = len(load_sources(sources, report))
+        else:
+            source_count = 0
+    except Exception:  # noqa: BLE001 - report is advisory
+        source_count = "unknown"
+    trail = _excerpt(case_path / "research-trail.md", 6000)
+    open_questions = trail[-1500:] if len(trail) > 1500 else trail
+    text = (
+        f"# Best-effort report · {case_path.name}\n\n"
+        f"Stop reason: `{stop_reason}` · iterations: {iterations} · "
+        f"maturity: L{final_level} (target L{target_level}) · "
+        f"sources: {source_count}\n"
+        f"Ledger: {ledger_path if ledger_path is not None else '(none)'}\n\n"
+        "## Claim (excerpt)\n\n"
+        f"{_excerpt(case_path / 'claim.md', 1200)}\n\n"
+        "## Hypotheses (excerpt)\n\n"
+        f"{_excerpt(case_path / 'hypotheses.md', 2000)}\n\n"
+        "## Research trail tail (open questions / next steps)\n\n"
+        f"{open_questions}\n"
+    )
+    try:
+        target = case_path / "agent" / "best-effort.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    except OSError:
+        pass
 
 
 def proactive_solve(
@@ -290,9 +370,9 @@ def proactive_solve(
     started = monotonic()
     try:
         level = assess(case_path).level
-    except Exception as error:  # noqa: BLE001 - ledgered stop, never a traceback
+    except Exception:  # noqa: BLE001 - ledgered stop, never a traceback
         _record_stop(ledger, case_id, 1, -1, ASSESSOR_ERROR)
-        return ProactiveResult(
+        result = ProactiveResult(
             case_id=case_id,
             success=False,
             stop_reason=ASSESSOR_ERROR,
@@ -302,6 +382,15 @@ def proactive_solve(
             budget_seconds=budget_seconds,
             elapsed_seconds=monotonic() - started,
         )
+        _write_best_effort_report(
+            case_path,
+            stop_reason=ASSESSOR_ERROR,
+            iterations=0,
+            final_level=-1,
+            target_level=target_level,
+            ledger_path=ledger,
+        )
+        return result
     iterations = 0
     previous_stages: dict[str, str] | None = None
     stop_reason = MAX_ITERATIONS
@@ -325,6 +414,7 @@ def proactive_solve(
         before = level
         solver_failed = False
         stage_details: dict[str, str] = {}
+
         def _timeout_supplier() -> float:
             return max(budget_seconds - (monotonic() - started), 0.1)
 
@@ -355,7 +445,7 @@ def proactive_solve(
                         stop_reason=ASSESSOR_ERROR,
                     ),
                 )
-            return ProactiveResult(
+            result = ProactiveResult(
                 case_id=case_id,
                 success=False,
                 stop_reason=ASSESSOR_ERROR,
@@ -365,6 +455,15 @@ def proactive_solve(
                 budget_seconds=budget_seconds,
                 elapsed_seconds=monotonic() - started,
             )
+            _write_best_effort_report(
+                case_path,
+                stop_reason=ASSESSOR_ERROR,
+                iterations=iterations,
+                final_level=before,
+                target_level=target_level,
+                ledger_path=ledger,
+            )
+            return result
         stall_key = _stall_key(stages)
         previous_key = _stall_key(previous_stages or {})
         progress = level > before or stall_key != previous_key
@@ -378,6 +477,14 @@ def proactive_solve(
             and stages.get("quotes") == "pass"
         ):
             iteration_stop = TARGET_REACHED
+            success = True
+        elif (
+            str(stage_details.get("declared_solved", "")).lower() == "true"
+            and stages.get("agent") in ("pass", "warn")
+            and stages.get("validate") == "pass"
+            and stages.get("quotes") == "pass"
+        ):
+            iteration_stop = AGENT_SOLVED
             success = True
         elif iterations >= 2 and not progress and stall_key == previous_key:
             iteration_stop = STALLED
@@ -403,7 +510,7 @@ def proactive_solve(
             stop_reason = iteration_stop
             break
 
-    return ProactiveResult(
+    result = ProactiveResult(
         case_id=case_id,
         success=success,
         stop_reason=stop_reason,
@@ -413,6 +520,16 @@ def proactive_solve(
         budget_seconds=budget_seconds,
         elapsed_seconds=monotonic() - started,
     )
+    if not success:
+        _write_best_effort_report(
+            case_path,
+            stop_reason=stop_reason,
+            iterations=iterations,
+            final_level=level,
+            target_level=target_level,
+            ledger_path=ledger,
+        )
+    return result
 
 
 def _resolve_case(raw: str) -> Path | None:

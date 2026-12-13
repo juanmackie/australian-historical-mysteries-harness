@@ -154,6 +154,12 @@ Stop conditions, in the order they are decided:
 - `target_reached` (success): after an iteration the maturity level is at
   or above `--target-level` and the `validate` and `quotes` stages passed.
   This stops inside the budget instead of spending the rest of it.
+- `agent_solved` (success): the solver's `stage_details` carry
+  `declared_solved` true, the `agent` stage passed or warned (minor
+  findings only), and `validate`/`quotes` passed. The planner-led
+  pi solver only sets that after the planner declares the case solved
+  (with `agent/verdict.md`) and a fresh verifier stage freshly writes
+  its stage results.
 - `stalled`: at least two iterations ran with no progress (no level rise
   and identical stage results, with error text normalised away).
 - `assessor_error`: the maturity assessor raised; the loop stops cleanly
@@ -163,8 +169,12 @@ Stop conditions, in the order they are decided:
 An iteration is solver-then-assess. The default solver re-runs
 deterministic stages in-process (`validate`, `quotes`) plus
 `python -m src.run` for the configured type (`run`). `solver=` and
-`assessor=` are injectable, and that is the seam where future agent-role
-stages plug in without changing the loop. The ledger appends one JSON
+`assessor=` are injectable: `src.agent_driver.make_pi_solver` plugs
+planner-led pi role stages in there without changing the loop (see
+the pi driver section and `agent_driver solve`). On any non-success
+stop the loop writes `agent/best-effort.md` (closest-progress report:
+claim/hypotheses excerpts, source count, research-trail tail, stop
+facts). The ledger appends one JSON
 object per iteration (`ts`, `case_id`, `iteration`, `maturity_before`,
 `maturity_after`, `stages`, `progress`, `stop_reason`).
 
@@ -211,15 +221,17 @@ The file is untrusted case-directory data: the harness validates its shape
 and token vocabulary only, never executes it, and a `pass` is the external
 agent's claim rather than independent evidence.
 
-The success gate is unchanged: `agent=fail` is ledgered but does not block
-`target_reached` (which still needs `validate`, `quotes` and the target
-level). Gating progress on an agent failure is a future policy decision,
-not something v1 silently implies.
+The `target_reached` gate is unchanged: `agent=fail` is ledgered but
+does not block it (which still needs `validate`, `quotes` and the
+target level). Separately, `declared_solved` true plus an `agent`
+pass/warn and green deterministic gates stops the loop as
+`agent_solved` (see above).
 
-v1 honesty: deterministic stages converge in one iteration or stall, so
-the loop mostly proves the case is already as far as code can take it. It
-pays off only when solver stages can make progress across iterations
-(future agent roles). No LLM stage exists in v1.
+v1 honesty: the default deterministic solver converges in one
+iteration or stalls. Progress across iterations comes from the
+planner-led pi solver (`src.agent_driver`): each iteration the planner
+reads the disk state and ledger, chooses the next role stage(s), and
+the deterministic stages re-check everything the agent wrote.
 
 ### Pi agent driver (optional)
 
@@ -230,8 +242,13 @@ stages and the file seam re-read and check them. pi is optional; the
 harness does not need it installed.
 
 ```sh
-# Manual smoke only. pi must be installed and authenticated in its own
-# config. Never run this in the test suite.
+# Persistent solve loop (disk-first: rerunning resumes from case files
+# + agent/ledger.jsonl). pi must be installed and authenticated in its
+# own config. Never run this in the test suite.
+python -m src.agent_driver solve cases/<case> --budget-seconds 1800 \
+    [--target-level 4] [--max-iterations 10] [--ledger ...]
+
+# One bounded stage only:
 python -m src.agent_driver /tmp/case-copy --role archivist \
     [--model subq/subq-savant-1.4] [--thinking max] \
     [--timeout-seconds 600] [--task "..."]
@@ -250,7 +267,7 @@ The argv is:
 
 ```
 pi -p --no-session [--provider P] --model MODEL:THINKING \
-   --tools read,write,edit --append-system-prompt <role prompt text> \
+   --tools read,write,edit,bash --append-system-prompt <role prompt text> \
    -- <task>
 ```
 
@@ -261,17 +278,25 @@ pi -p --no-session [--provider P] --model MODEL:THINKING \
   a path. pi reads a value as a file only when that path exists, and the
   repo prompt path is not relative to the case directory pi runs in.
 - `--no-session` keeps the run ephemeral.
-- `--tools read,write,edit` is the v1 allowlist: no `bash`. A shell would
-  make any path reachable, so v1 defers it. pi can still write case files
-  with `write`/`edit`; the audit below is the backstop, not the
-  allowlist alone. `--api-key` is never passed: pi uses its own auth.
-- Roles: archivist, mapper, physicist, sceptic, verifier (`ROLE_PROMPTS`).
+- `--tools read,write,edit,bash` (owner decision): the agent needs a
+  shell to run the research CLIs (vendored RustScrapling, Trove, case
+  runners) inside the loop. The file audit below is the backstop for
+  case-dir writes; bash writes outside the case are invisible to it, so
+  run agent stages only on a trusted account/machine. `--api-key` is
+  never passed: pi uses its own auth. This project is standalone: pi is
+  a local subprocess dependency, with no host-service/session coupling.
+- Roles: planner (decides the next stages from `agent/plan.json`),
+  archivist, mapper, physicist, sceptic, verifier (`ROLE_PROMPTS`).
 
 File audit: `run_pi_stage` hashes every file under the case directory
-before and after the run (`__pycache__` and symlinks skipped). Allowed
-writes are `agent/`, `evidence/`, `inputs/`, `sources.csv`,
-`hypotheses.md`, `claim.md`, `assumptions-log.md`, `research-trail.md` and
-`candidates.csv`. Any other added or modified path, and any deletion, is a
+before and after the run (streamed hashing; symlinks recorded as
+markers and never followed; `__pycache__` included). Allowed writes
+are `agent/`, `evidence/`, `inputs/`, `sources.csv`, `hypotheses.md`,
+`claim.md`, `assumptions-log.md`, `research-trail.md`,
+`candidates.csv`, plus per-role exact verification outputs
+(`verification/sceptic-report.md` for the sceptic role,
+`verification/verifier-report.md` for the verifier). Any other added
+or modified path, and any deletion, is a
 violation. A violation, a timeout or a non-zero exit sets the `agent`
 stage to `error` with the reason in `stage_details.agent`, whatever the
 agent file says. The audit detects, it does not prevent: inspect the case
@@ -370,8 +395,9 @@ stance for `agent-browser`, which remains a manual option only.
 
 ## What v1 does not do
 
-- No Archivist, Mapper, Physicist, Sceptic or Verifier agents. Those prompts
-  are not wired as stage contracts yet.
+- No long-lived in-process agent session: agents run as bounded pi
+  subprocess stages (planner-led sequence per iteration). Persistence
+  is disk-first (case files + ledger), so a fresh process resumes.
 - No leases across machines, no parallel workers: one process writes.
 - No token or cost accounting; `est_cost` is constant.
 - No human inbox. Cases that need a human step (archive retrieval,

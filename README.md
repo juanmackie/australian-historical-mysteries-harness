@@ -196,6 +196,31 @@ It records the register URL and the open questions, writes header-only source
 and candidate tables, and never invents a source or a coordinate. If it reports
 `CONSULTATION REQUIRED`, stop.
 
+### Persistent solve loop
+
+Give the agent a case (wizard above, then put your detail into
+`claim.md`) and run the loop:
+
+```sh
+python -m src.agent_driver solve cases/<case> --budget-seconds 1800
+```
+
+Each iteration the planner role reads the disk state (claim, hypotheses,
+research trail, ledger, maturity level/unmet criteria) and writes
+`agent/plan.json` choosing the next role stages; those stages run as
+bounded pi subprocesses with full tools (including bash, so they can
+use the vendored RustScrapling/Trove/runner CLIs to gather evidence),
+then the deterministic stages re-validate sources, quotes and results.
+The loop stops on the maturity target, on an agent-declared solution
+accepted by a verifier stage (`agent/verdict.md`), on stall, on budget,
+or on the kill switch. On a non-success stop it writes
+`agent/best-effort.md` — the closest-progress report (leading
+material, open questions, stop facts). Persistence is disk-first:
+case files plus `agent/ledger.jsonl` are the memory, so interrupting
+and rerunning the same command resumes the case. This is a standalone
+project: pi is a local subprocess, with no host service or session
+required at run time.
+
 You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
 
 1. In `claim.md`, write the narrowest testable question. Do not write a
