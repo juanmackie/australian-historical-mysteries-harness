@@ -117,6 +117,11 @@ def gate_leak(report: dict, measurement: dict) -> list[str]:
         > measurement["validated"]["measured"]
     ):
         raise GateFailure("consistency_only exceeds the validated count")
+    if (
+        measurement["validated"]["independent_labels"]
+        > measurement["validated"]["measured"]
+    ):
+        raise GateFailure("independent_labels exceeds the validated count")
     notes.append(
         f"leak: {leak_clean} clean cases; validated "
         f"{measurement['validated']['measured']} measured, "

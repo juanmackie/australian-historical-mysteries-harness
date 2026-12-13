@@ -401,6 +401,14 @@ Only a human signs a freeze, by setting `signoff.frozen_by` and
 `signoff.frozen_at` in `benchmark/manifest.json`. A script can raise the
 `freeze_ready_pending_signoff` count; it can never raise `frozen`.
 
+A coarse label makes the scored number a consistency check. To score accuracy
+instead, put held-out precise positions in
+`$MH_PRIVATE_DIR/benchmark-labels.json` (gitignored; schema in
+`src/benchmark.py:load_private_labels`). `--measure` then reports
+`label.basis: independent_position` and counts them under
+`validated.independent_labels`. The file is optional, is never committed, and
+the precise point never appears in a report.
+
 The linkage benchmark measures cross-register identity resolution against a
 synthetic answer key and prints a single metric line. It is a measurement, not
 a gate: the number is compared between candidate matchers. See
