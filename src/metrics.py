@@ -41,12 +41,19 @@ Fields:
   fetch/search/download function. ``trove_client.TroveClient.search``
   is a method, not a top-level function, so the live-capable client
   is not counted either (it stays inert without ``TROVE_API_KEY``).
-- ``ledger_cases`` / ``ledger_events``: case directories carrying
-  ``agent/ledger.jsonl`` and the events read from them.
+- ``ledger_cases`` / ``ledger_events``: distinct cases named by either
+  ledger source (per-case ``agent/ledger.jsonl`` solve ledgers, plus the
+  factory ledger when ``factory_ledger`` is passed and case-attributed
+  via ``case_id``) and the events read from them. Global factory events
+  (``case_id`` is ``null``) count toward events, not cases.
 - ``ledger_hours``: wall span of those events, from the first to the last
-  ``ts``. A run too short to span a second reports 0.0.
+  ``ts`` across both sources. A run too short to span a second reports 0.0.
 - ``sources_verified``: source rows whose quote verifies against its
-  excerpt, counted only for cases that carry a ledger.
+  excerpt, counted only for cases that carry a ledger in either source
+  and whose case directory is present under ``cases_dir``. A factory-only
+  case whose directory is absent is skipped: there is no local
+  ``sources.csv`` or excerpt to quote-verify, so its rows cannot be
+  counted honestly. A case named by both sources is counted once.
 - ``sources_verified_per_budget``: verified rows divided by the ledger span
   in 30-minute budgets (``BUDGET_SECONDS``). ``None`` when no ledger exists
   or the span is zero: an absent measurement is reported as absent, never
@@ -54,7 +61,8 @@ Fields:
 - ``iterations_with_progress``: ledger events whose ``progress`` is true.
 - ``verifier_checks`` / ``verifier_reject_rate``: verification-stage
   outcomes recorded in the ledgers (both the solve-loop ``stages`` shape
-  and the orchestrator ``stage``/``result`` shape) and the share that
+  and the orchestrator ``stage``/``result`` shape, including factory
+  ``validate``/``verify``/``maturity_*`` stages) and the share that
   failed. This is the slop meter: a rising rate means agent output is
   being rejected more often.
 - ``benchmark_cases`` / ``benchmark_freeze_ready`` / ``benchmark_frozen`` /
@@ -90,10 +98,11 @@ CASES_DIR = ROOT / "cases"
 CONNECTORS_DIR = ROOT / "src" / "connectors"
 BENCHMARK_MANIFEST = ROOT / "benchmark" / "manifest.json"
 BENCHMARK_CASES = ROOT / "benchmark" / "cases"
+FACTORY_LEDGER = ROOT / "runs" / "factory-ledger.jsonl"
 
 # The solve loop's budget unit: one 30-minute run.
 BUDGET_SECONDS = 1800.0
-VERIFIER_STAGE_HINTS = ("verify", "validate", "sceptic")
+VERIFIER_STAGE_HINTS = ("verify", "validate", "sceptic", "maturity")
 
 LIVE_FUNCTION_HINTS = ("search", "fetch", "download")
 DEFAULT_TYPE = "wreck-matching"
@@ -272,8 +281,42 @@ def _verification_outcomes(event: dict) -> list[str]:
     return outcomes
 
 
-def _ledger_metrics(case_dirs: list[Path]) -> dict:
+def _ledger_events(path: Path):
+    """Yield parsed dict events from one JSONL ledger.
+
+    Blank and malformed lines are skipped, as before: a broken line must
+    not hide the readable events around it. An unreadable file yields
+    nothing, so an absent factory ledger reads as an absent measurement.
+    """
+    try:
+        text = _read_text(path)
+    except OSError:
+        return
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def _ledger_metrics(
+    case_dirs: list[Path],
+    cases_path: Path,
+    factory_ledger: str | Path | None = None,
+) -> dict:
     """Research yield and verifier rejection, read from the loop ledgers.
+
+    Per-case solve ledgers and the factory ledger (when given) are merged:
+    ``ledger_cases`` is the union of cases named by either source,
+    timestamps span both, and ``sources_verified`` counts each present
+    case once. A factory-only case whose directory is absent from
+    ``cases_path`` contributes its events, checks and case name, but no
+    verified rows: without its local ``sources.csv`` and excerpts there
+    is nothing to quote-verify.
 
     ``sources_verified_per_budget`` is the count of source rows whose
     quote verifies against its excerpt, divided by the ledger's wall time
@@ -287,36 +330,60 @@ def _ledger_metrics(case_dirs: list[Path]) -> dict:
     verifier_failures = 0
     verified_rows = 0
     stamps: list[float] = []
-    cases_with_ledger = 0
+    cases_with_ledger: set[str] = set()
+    verified_cases: set[str] = set()
+    case_dirs_by_name = {case_dir.name: case_dir for case_dir in case_dirs}
 
-    for case_dir, path in _ledger_files(case_dirs):
-        cases_with_ledger += 1
+    def count_verified(case_dir: Path) -> None:
+        nonlocal verified_rows
+        if case_dir.name in verified_cases:
+            return
+        verified_cases.add(case_dir.name)
         report = verify_case_quotes(case_dir)
         verified_rows += max(0, report.rows_checked - len(report.failures))
-        for line in _read_text(path).splitlines():
-            if not line.strip():
-                continue
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(event, dict):
-                continue
-            events += 1
-            stamp = _parse_timestamp(event.get("ts"))
-            if stamp is not None:
-                stamps.append(stamp)
-            if event.get("progress") is True:
-                progress_events += 1
-            for outcome in _verification_outcomes(event):
-                verifier_checks += 1
-                lowered = outcome.lower()
-                if lowered.startswith("fail") or lowered.startswith("error"):
-                    verifier_failures += 1
+
+    def tally(event: dict) -> None:
+        nonlocal events, progress_events, verifier_checks, verifier_failures
+        events += 1
+        stamp = _parse_timestamp(event.get("ts"))
+        if stamp is not None:
+            stamps.append(stamp)
+        if event.get("progress") is True:
+            progress_events += 1
+        for outcome in _verification_outcomes(event):
+            verifier_checks += 1
+            lowered = outcome.lower()
+            if lowered.startswith("fail") or lowered.startswith("error"):
+                verifier_failures += 1
+
+    for case_dir, path in _ledger_files(case_dirs):
+        cases_with_ledger.add(case_dir.name)
+        count_verified(case_dir)
+        for event in _ledger_events(path):
+            tally(event)
+
+    if factory_ledger is not None:
+        factory_path = Path(factory_ledger)
+        if factory_path.is_file():
+            for event in _ledger_events(factory_path):
+                tally(event)
+                case_id = event.get("case_id")
+                if not isinstance(case_id, str) or not case_id.strip():
+                    continue
+                case_id = case_id.strip()
+                cases_with_ledger.add(case_id)
+                case_dir = case_dirs_by_name.get(case_id)
+                if case_dir is None and Path(case_id).name == case_id:
+                    # A simple name only: a ledger-supplied "../x" must
+                    # not resolve outside cases_path.
+                    candidate = cases_path / case_id
+                    case_dir = candidate if candidate.is_dir() else None
+                if case_dir is not None:
+                    count_verified(case_dir)
 
     span = (max(stamps) - min(stamps)) if len(stamps) > 1 else 0.0
     return {
-        "ledger_cases": cases_with_ledger,
+        "ledger_cases": len(cases_with_ledger),
         "ledger_events": events,
         "ledger_hours": round(span / 3600.0, 3),
         "iterations_with_progress": progress_events,
@@ -369,6 +436,7 @@ def compute_metrics(
     connectors_dir: str | Path | None = None,
     benchmark_manifest: str | Path | None = BENCHMARK_MANIFEST,
     benchmark_cases_dir: str | Path | None = BENCHMARK_CASES,
+    factory_ledger: str | Path | None = None,
 ) -> dict:
     """Compute all P0 metrics from the filesystem."""
     cases_path = Path(cases_dir) if cases_dir is not None else CASES_DIR
@@ -419,13 +487,16 @@ def compute_metrics(
         "run_case_loc_total": loc_total,
         "loc_cases_runnable": loc_runnable,
         "loc_per_case": (loc_total / loc_runnable) if loc_runnable else 0,
-        **_ledger_metrics(case_dirs),
+        **_ledger_metrics(case_dirs, cases_path, factory_ledger),
         **_benchmark_metrics(benchmark_manifest, benchmark_cases_dir),
     }
 
 
 def main() -> int:
-    print(json.dumps(compute_metrics(), sort_keys=True))
+    factory_ledger = FACTORY_LEDGER if FACTORY_LEDGER.is_file() else None
+    print(
+        json.dumps(compute_metrics(factory_ledger=factory_ledger), sort_keys=True)
+    )
     return 0
 
 
