@@ -14,17 +14,23 @@ This module lets the harness use it for the two jobs the stdlib lane in
   itself, quote it verbatim and hash the excerpt, as the archivist
   prompt requires.
 
-Optional, never required
-------------------------
-No binary is bundled or downloaded and there is no new Python
-dependency. The stdlib connector stays the default lane and works
-exactly as before when no binary is installed. Resolution order is the
-``RUSTSCRAPLING_BIN`` environment variable, then ``rustscrapling``,
-then ``rscr`` on ``PATH``. A missing binary is a clear error naming the
-upstream installer; it never falls back silently and never invents a
-result. Install (operator action, not done by the harness) with the
-upstream one-line installer, optionally ``--no-browser`` for the
-HTTP/PDF/MCP-only build.
+Self-contained vendored binary
+------------------------------
+The pinned v0.2.0 release binaries for all four upstream platforms
+are extracted under ``tools/rustscrapling/bin/`` with a SHA-256
+manifest (``tools/rustscrapling/manifest.json``; update with
+``tools/rustscrapling/update.py``). No install step and no network
+are needed to use this lane on a supported platform, and there is
+still no new Python dependency. Resolution order is an explicit
+``--binary``, then ``RUSTSCRAPLING_BIN``, then the vendored binary
+for the current platform, then ``rustscrapling``/``rscr`` on
+``PATH``. This lane is the harness default for the ``web_fetch``
+CLI and for ``ingest_to_excerpt``; the stdlib lane remains one flag
+(``--backend stdlib``) or one explicit transport away. A missing
+binary on an unsupported platform is a clear error naming the
+upstream installer; it never falls back silently within this lane
+and never invents a result. No browser is vendored: the ``auto``
+browser tier needs an operator-installed Obscura/Chrome.
 
 Safety boundary (v1)
 --------------------
@@ -61,15 +67,16 @@ error on stderr. Any other shape is refused rather than guessed.
 
 Naming: public functions avoid ``fetch``/``search``/``download`` for
 the same reason as :mod:`src.connectors.web_fetch`:
-:mod:`src.metrics` reads those substrings as a live connector, and
-this lane is inert when the binary is absent.
+:mod:`src.metrics` reads those substrings as a live connector.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import platform as _platform
 import shutil
 import subprocess
 import sys
@@ -90,6 +97,10 @@ from src.connectors.web_fetch import (
 
 BINARY_ENV_VAR = "RUSTSCRAPLING_BIN"
 BINARY_NAMES = ("rustscrapling", "rscr")
+
+#: Vendored release binaries (see tools/rustscrapling/README.md).
+VENDORED_DIR = Path(__file__).resolve().parents[2] / "tools" / "rustscrapling"
+VENDORED_MANIFEST = VENDORED_DIR / "manifest.json"
 UPSTREAM_URL = "https://github.com/iiinno/RustScrapling"
 ALLOWED_TIERS = ("auto", "http")
 ALLOWED_RESEARCH_FORMATS = ("md", "jsonl")
@@ -189,7 +200,8 @@ class RustScraplingConfig:
     """Settings for the RustScrapling lane.
 
     ``binary`` is an explicit executable path/name; when ``None`` the
-    ``RUSTSCRAPLING_BIN`` environment variable, then ``PATH``, is used.
+    ``RUSTSCRAPLING_BIN`` environment variable, then the vendored
+    binary, then ``PATH``, is used.
     ``tier`` is ``auto`` (HTTP escalating to a browser tier when the
     operator has one installed) or ``http`` (no browser). ``max_chars``
     is passed to the binary as ``--max-chars``; the byte cap that
@@ -214,6 +226,115 @@ class RustScraplingConfig:
 # -- binary resolution and subprocess runner ---------------------------
 
 
+def _musl_loader_present(
+    directories: tuple[str, ...] = ("/lib", "/lib64", "/usr/lib"),
+) -> bool:
+    for directory in (Path(d) for d in directories):
+        try:
+            if any(
+                p.name.startswith("ld-musl-") for p in directory.glob("ld-musl-*.so.1")
+            ):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _is_glibc_linux() -> bool:
+    """True unless this Linux is musl-based (vendored builds are glibc).
+
+    A reported glibc libc is authoritative: a glibc host that merely
+    has a musl loader installed (e.g. musl-tools) must not be
+    misclassified. The loader scan is only a fallback for an empty
+    ``libc_ver`` report.
+    """
+    libc = _platform.libc_ver()[0].strip().lower()
+    if libc == "glibc":
+        return True
+    # A bare "libc" report (or empty) is uninformative: fall through
+    # to the loader scan instead of assuming musl.
+    if libc and libc != "libc":
+        return False
+    return not _musl_loader_present()
+
+
+def _platform_candidates() -> list[str]:
+    """Vendored platform keys to try, in order, for this machine.
+
+    Native key first. Emulation fallbacks: Windows ARM64 runs the
+    x86_64 binary under emulation. Linux is glibc-only (the vendored
+    builds are ``unknown-linux-gnu``; on musl the glibc binary cannot
+    exec, so no candidate is offered and resolution falls through to
+    PATH or the explicit stdlib lane). An Intel Mac gets no candidate
+    (no darwin-x86_64 asset exists upstream).
+    """
+    machine = _platform.machine().strip().lower()
+    if machine in ("x86_64", "amd64"):
+        arch = "x86_64"
+    elif machine in ("aarch64", "arm64"):
+        arch = "aarch64"
+    else:
+        return []
+    system = _platform.system().strip().lower()
+    if system == "linux":
+        return [f"linux-{arch}"] if _is_glibc_linux() else []
+    if system == "darwin":
+        return ["darwin-aarch64"] if arch == "aarch64" else []
+    if system == "windows":
+        return ["windows-x86_64"]
+    return []
+
+
+def _platform_key() -> str | None:
+    """Primary vendored-binary platform key, or ``None``."""
+    candidates = _platform_candidates()
+    return candidates[0] if candidates else None
+
+
+def _vendored_binary() -> Path | None:
+    """Vendored binary for this machine, or ``None``.
+
+    A vendored file that is missing or (on POSIX) not executable is
+    skipped, so a damaged/partial copy falls through to ``PATH``
+    instead of shadowing a working binary with an exec failure.
+    """
+    for key in _platform_candidates():
+        name = "rustscrapling.exe" if key.startswith("windows") else "rustscrapling"
+        path = VENDORED_DIR / "bin" / key / name
+        if not path.is_file():
+            continue
+        if os.name == "posix" and not os.access(path, os.X_OK):
+            continue
+        return path
+    return None
+
+
+def _vendored_manifest() -> dict:
+    try:
+        data = json.loads(VENDORED_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _vendored_sha256_ok(path: Path, key: str | None = None) -> bool:
+    """Whether ``path`` matches the vendored manifest hash for ``key``."""
+    key = key or path.parent.name
+    platforms = _vendored_manifest().get("platforms")
+    entry = platforms.get(key) if isinstance(platforms, dict) and key else None
+    expected = entry.get("binary_sha256") if isinstance(entry, dict) else None
+    if not expected:
+        return False
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return False
+    return digest.hexdigest() == expected
+
+
 def find_binary(
     explicit: str | Path | None = None,
     *,
@@ -222,9 +343,10 @@ def find_binary(
     """Resolve the ``rustscrapling``/``rscr`` executable, or ``None``.
 
     Order: ``explicit`` argument, ``RUSTSCRAPLING_BIN`` in ``env`` (the
-    process environment by default), then ``rustscrapling`` and
-    ``rscr`` on ``PATH``. An explicit value naming a missing file
-    resolves to ``None`` so the caller fails with a clear error
+    process environment by default), the vendored binary for this
+    platform, then ``rustscrapling`` and ``rscr`` on ``PATH``. An
+    explicit value naming a missing file resolves to ``None`` (no
+    vendored/PATH fallback) so the caller fails with a clear error
     instead of a raw ``OSError`` from deep in ``subprocess``.
     """
     environ = os.environ if env is None else env
@@ -242,6 +364,9 @@ def find_binary(
             return None
         found = shutil.which(path.name)
         return Path(found).resolve() if found else None
+    vendored = _vendored_binary()
+    if vendored is not None:
+        return vendored
     for name in BINARY_NAMES:
         found = shutil.which(name)
         if found:
@@ -253,9 +378,9 @@ def _require_binary(config: RustScraplingConfig) -> Path:
     binary = find_binary(config.binary)
     if binary is None:
         raise RustScraplingError(
-            "rustscrapling binary not found: install it from "
-            f"{UPSTREAM_URL} (or set {BINARY_ENV_VAR}); "
-            "the stdlib lane in src.connectors.web_fetch remains available",
+            "rustscrapling binary not found for this platform: "
+            f"install it from {UPSTREAM_URL} or set {BINARY_ENV_VAR}; "
+            "the explicit stdlib lane (--backend stdlib) remains available",
             kind="not_found",
         )
     return binary
@@ -314,6 +439,10 @@ def _child_env(
             "XDG_CONFIG_HOME": str(state_dir / "xdg-config"),
             "XDG_DATA_HOME": str(state_dir / "xdg-data"),
             "TMPDIR": str(state_dir / "tmp"),
+            # Windows programs use TEMP/TMP/USERPROFILE, not TMPDIR/HOME.
+            "TEMP": str(state_dir / "tmp"),
+            "TMP": str(state_dir / "tmp"),
+            "USERPROFILE": str(state_dir / "home"),
         }
     )
     return env
@@ -341,6 +470,7 @@ def _subprocess_runner(
         proc = subprocess.Popen(
             argv,
             shell=False,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=_child_env(state_dir),
@@ -514,7 +644,12 @@ def _page_payload(
     # schema_version 1, an integer status and the final URL (the
     # status-null shape is only the local-file `md` tier, which this
     # lane never invokes). Values are never echoed into messages.
-    if payload.get("schema_version") != 1:
+    schema_version = payload.get("schema_version")
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version != 1
+    ):
         raise RustScraplingError(
             "rustscrapling returned an unsupported document schema version",
             kind="unparseable",
@@ -784,7 +919,11 @@ def doctor_status(
     """Report whether a rustscrapling binary resolves and runs.
 
     Never raises for a missing or broken binary: the result is
-    ``{"found", "binary", "version", "error"}`` for diagnostics.
+    ``{"found", "binary", "version", "error", "vendored",
+    "sha256_ok"}`` for diagnostics. ``vendored`` is true when the
+    resolved binary is the in-repo copy; ``sha256_ok`` then reports
+    whether it matches ``tools/rustscrapling/manifest.json`` (and is
+    ``None`` for a non-vendored binary).
     """
     cfg = config or RustScraplingConfig()
     binary = find_binary(cfg.binary, env=env)
@@ -794,29 +933,35 @@ def doctor_status(
             "binary": None,
             "version": None,
             "error": (
-                f"not found (checked {BINARY_ENV_VAR}, then "
+                f"not found (checked {BINARY_ENV_VAR}, vendored "
+                f"tools/rustscrapling/bin, then "
                 f"{', '.join(BINARY_NAMES)} on PATH); install from {UPSTREAM_URL}"
             ),
+            "vendored": False,
+            "sha256_ok": None,
         }
+    vendored_path = _vendored_binary()
+    is_vendored = vendored_path is not None and binary == vendored_path
+    sha256_ok = (
+        _vendored_sha256_ok(binary, vendored_path.parent.name)
+        if is_vendored and vendored_path is not None
+        else None
+    )
+    base = {
+        "found": True,
+        "binary": str(binary),
+        "vendored": is_vendored,
+        "sha256_ok": sha256_ok,
+    }
     try:
         returncode, stdout, stderr = _run(runner, [str(binary), "--version"], 10.0)
     except RustScraplingError as error:
-        return {
-            "found": True,
-            "binary": str(binary),
-            "version": None,
-            "error": str(error),
-        }
+        return {**base, "version": None, "error": str(error)}
     if returncode != 0:
         detail = _binary_error(returncode, stdout, stderr, "--version")
-        return {
-            "found": True,
-            "binary": str(binary),
-            "version": None,
-            "error": str(detail),
-        }
+        return {**base, "version": None, "error": str(detail)}
     version = _bounded(stdout.splitlines()[0] if stdout.strip() else "", 200) or None
-    return {"found": True, "binary": str(binary), "version": version, "error": None}
+    return {**base, "version": version, "error": None}
 
 
 # -- CLI ---------------------------------------------------------------
@@ -826,7 +971,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--binary",
         metavar="PATH",
-        help="rustscrapling executable (default: $RUSTSCRAPLING_BIN, then PATH)",
+        help="rustscrapling executable (default: $RUSTSCRAPLING_BIN, then the vendored binary, then PATH)",
     )
     parser.add_argument(
         "--tier",
@@ -932,7 +1077,12 @@ def main(argv: list[str] | None = None, *, runner: Runner | None = None) -> int:
         if args.command == "doctor":
             status = doctor_status(_config_from(args), runner=runner)
             print(json.dumps(status, sort_keys=True))
-            return 0 if status["found"] and status["version"] else 2
+            healthy = (
+                status["found"]
+                and status["version"]
+                and not (status.get("vendored") and status.get("sha256_ok") is not True)
+            )
+            return 0 if healthy else 2
         if args.command == "page":
             web_config = WebFetchConfig(
                 cache_dir=Path(args.cache_dir)

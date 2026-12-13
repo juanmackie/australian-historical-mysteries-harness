@@ -297,13 +297,16 @@ python -m src.connectors.web_fetch <url> [--out excerpt.txt] \
     [--refresh] [--cache-dir DIR]
 ```
 
-It fetches with the standard library, caches the raw body under
-`cache/web` (gitignored), extracts readable text and can write the excerpt
-file that the normal source row and quote check consume
-(`ingest_to_excerpt` does the same in code and returns the excerpt hash).
-Choose the lane by source: `trove_client` for Trove metadata (it owns the
-API key, rate limit and 30-day NLA cache), `web_fetch` for ordinary public
-pages, and a manual import for anything behind a login or paywall.
+The CLI defaults to the vendored RustScrapling backend (below);
+`--backend stdlib` selects the standard-library transport. Both cache
+the raw body under `cache/web` (gitignored; RustScrapling bodies in
+the `rustscrapling/` namespace), extract readable text and can write
+the excerpt file that the normal source row and quote check consume
+(`ingest_to_excerpt` defaults to the RustScrapling lane and returns
+the excerpt hash). Choose the lane by source: `trove_client` for
+Trove metadata (it owns the API key, rate limit and 30-day NLA cache),
+`web_fetch` for ordinary public pages, and a manual import for
+anything behind a login or paywall.
 
 Limits: only http(s) URLs without embedded credentials; literal private,
 loopback, link-local, reserved or multicast IP hosts and
@@ -314,18 +317,24 @@ errors only, and cached without expiry (`--refresh` re-fetches; unlike
 Trove there is no NLA 30-day rule).
 
 JavaScript-rendered or aggressively blocked pages need a real browser.
-`src.connectors.rustscrapling` is the OPTIONAL external lane for those:
-it shells out (no shell, captured output, timeout) only to a
-RustScrapling binary the operator installed (`--binary`, then
-`RUSTSCRAPLING_BIN`, then `rustscrapling`/`rscr` on PATH) and only for
-one page (`auto`/`get`) or one bounded research query (`research`,
-`--no-input` always):
+`src.connectors.rustscrapling` is the DEFAULT lane (vendored, pinned
+v0.2.0 binaries for all four upstream platforms under
+`tools/rustscrapling/bin/`, SHA-256 manifest in `manifest.json`,
+updatable via `tools/rustscrapling/update.py`): it shells out (no
+shell, streamed capped output, timeout, stdin from /dev/null) only to
+that vendored binary unless overridden (`--binary`, then
+`RUSTSCRAPLING_BIN`, then vendored, then `rustscrapling`/`rscr` on
+PATH; `doctor` reports the vendored copy and its hash check) and only
+for one page (`auto`/`get`) or one bounded research query
+(`research`, `--no-input` always). No browser is vendored, so the
+browser tier still needs an operator-installed Obscura/Chrome:
 
 ```
 python -m src.connectors.rustscrapling doctor
 python -m src.connectors.rustscrapling page <url> [--out excerpt.txt] \
     [--tier auto|http] [--timeout S] [--refresh] [--cache-dir DIR]
-python -m src.connectors.web_fetch <url> --backend rustscrapling
+python -m src.connectors.web_fetch <url>   # default backend
+python -m src.connectors.web_fetch <url> --backend stdlib
 python -m src.connectors.rustscrapling research "<query>" \
     [--max-urls N] [--format md|jsonl] [--out leads.md]
 ```
@@ -351,9 +360,10 @@ binary's own retries apply; the harness adds no second retry loop.
 Research output is cited leads material, never evidence rows: open
 each record, quote it verbatim and hash the excerpt as usual. Auth
 vaults, sessions, daemons, MCP serving, proxies and `--limitbreak`
-are deliberately not exposed. With no binary installed the lane
-fails with a typed `not_found` error; the stdlib lane is unaffected
-and no test needs the binary (fake-runner tests in
+are deliberately not exposed. On an unsupported platform with no
+PATH binary the lane fails with a typed `not_found` error;
+`--backend stdlib` is unaffected, and unit tests need no binary
+(fake-runner tests in
 `tests/test_rustscrapling.py`). This
 supersedes the earlier "never shells out to an external renderer"
 stance for `agent-browser`, which remains a manual option only.

@@ -1,0 +1,49 @@
+{
+  "license": "BSD-3-Clause",
+  "license_files": {
+    "LICENSE": "7c64a4c32f58625f903d90278d4ad883376dd815f39b4806ed7795dd873059fa",
+    "NOTICE": "2a6f589160e9896d17c9aa4f8e62bd133311fc62abe916a80aa2400fdc765c33",
+    "SBOM.cdx.json": "654a76d77605fecd5757d4473898af16b7a19658b178750ab41d469447054992",
+    "THIRD_PARTY_LICENSES.md": "994e4ab69030f9eaba1b5d92d506299fc349cd89213cac695df2724fd27e0b62"
+  },
+  "licenses_dir_files": {
+    "licenses/Playwright-Apache-2.0.txt": "7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9",
+    "licenses/RUSTScrapling-MIT.txt": "a328599d5b35ac8ac96b9d0db991f5e7f25286df6c5c1ebffda9dfc0ea36c0c9",
+    "licenses/Scrapling-BSD-3-Clause.txt": "5c782ef0346e4fbfe0dc76fd435f181a0f1e4a1a7a6b13c169c6e74314ff5964",
+    "licenses/markdownify-MIT.txt": "fae8b42db142dabf03b0c5c495831a5d11b9649ead0cf0bd4ab4f52294b263be"
+  },
+  "name": "rustscrapling",
+  "platforms": {
+    "darwin-aarch64": {
+      "asset": "rustscrapling-v0.2.0-aarch64-apple-darwin.tar.gz",
+      "asset_sha256": "f387f6e52980701696a898d49dad830e5f6494df0fc3d414a9c044589406588c",
+      "binary": "bin/darwin-aarch64/rustscrapling",
+      "binary_sha256": "9b69e34d081447864f8f40050620ddace8b45cbb00fc882b411e0866a4fa2d4f",
+      "binary_size": 32640160
+    },
+    "linux-aarch64": {
+      "asset": "rustscrapling-v0.2.0-aarch64-unknown-linux-gnu.tar.gz",
+      "asset_sha256": "b8ccb195e253ffbdaf79df9ec88102d4388f8bbb4abd8c2b32c3605d81f52f80",
+      "binary": "bin/linux-aarch64/rustscrapling",
+      "binary_sha256": "05464a1e14d8bfd34a30d978e6e8ad4a9446f976328e4273193337d29b78b941",
+      "binary_size": 37529776
+    },
+    "linux-x86_64": {
+      "asset": "rustscrapling-v0.2.0-x86_64-unknown-linux-gnu.tar.gz",
+      "asset_sha256": "ccde7d2f2c327ce3cf9a83ec14d2982170403745efa2afb34c7359accb85cf3d",
+      "binary": "bin/linux-x86_64/rustscrapling",
+      "binary_sha256": "5f511d558f055fcff8b5fa1624e97508f6bb61770098db13f95c5210f925d398",
+      "binary_size": 41906536
+    },
+    "windows-x86_64": {
+      "asset": "rustscrapling-v0.2.0-x86_64-pc-windows-msvc.zip",
+      "asset_sha256": "1321207d5febd191ad2fe43a46876b5556ba3cb40b3662f03092d1cf181e0284",
+      "binary": "bin/windows-x86_64/rustscrapling.exe",
+      "binary_sha256": "ca80e2a556862f839636c933068e018ac311f9ac7d0c20949be8f4187ba5ea46",
+      "binary_size": 37315072
+    }
+  },
+  "release_url": "https://github.com/iiinno/RustScrapling/releases/tag/v0.2.0",
+  "tag": "v0.2.0",
+  "version": "0.2.0"
+}

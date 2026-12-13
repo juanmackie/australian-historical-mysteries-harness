@@ -69,8 +69,11 @@ The harness uses the Python standard library. The reference run used Python
 3.13. No third-party Python package is required.
 
 - **RustScrapling** (<https://github.com/iiinno/RustScrapling>, BSD-3-Clause)
-  is an optional external binary the operator may install for the
-  `src/connectors/rustscrapling.py` lane (JS-rendered or blocked pages and
-  bounded research queries). No code from it is copied or bundled, it is
-  not a harness dependency, and the harness runs without it. The lane
-  targets its documented v0.2.0 CLI JSON contract (`schema_version: 1`).
+  v0.2.0 release binaries are vendored (extracted, with `LICENSE`,
+  `NOTICE`, `THIRD_PARTY_LICENSES.md` and `SBOM.cdx.json`) under
+  `tools/rustscrapling/` for the `src/connectors/rustscrapling.py` lane
+  (the default web lane; JS-rendered or blocked pages and bounded
+  research queries). No upstream code is copied into the Python tree;
+  the lane targets its documented v0.2.0 CLI JSON contract
+  (`schema_version: 1`) and verifies the vendored binary against
+  `tools/rustscrapling/manifest.json` in `doctor`.

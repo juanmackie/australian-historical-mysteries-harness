@@ -5,7 +5,18 @@ government pages that are plain HTML or text. It replaces the ad-hoc agent
 web fetches with one auditable path: validate the URL, fetch with a size cap
 and retries, cache the raw body, extract readable text, and hand an excerpt
 file to the existing SHA-256 + quote-verification pipeline. Stdlib only
-(``urllib``, ``html.parser``, ``ipaddress``).
+(``urllib``, ``html.parser``, ``ipaddress``) in this module.
+
+Default lane
+------------
+The harness default web lane is now the vendored RustScrapling binary
+(:mod:`src.connectors.rustscrapling`): this module's CLI defaults to
+``--backend rustscrapling`` and :func:`ingest_to_excerpt` defaults to
+``retrieve_page`` there. ``get_page`` with ``transport=None`` remains
+the stdlib urllib transport seam (used directly in tests and by any
+caller passing its own transport); ``--backend stdlib`` selects it
+explicitly on the CLI. Both lanes share the cache code below, with
+RustScrapling bodies namespaced under ``cache/web/rustscrapling/``.
 
 Transport
 ---------
@@ -676,7 +687,9 @@ def ingest_to_excerpt(
 
     ``excerpt_relpath`` must resolve inside ``case_dir`` (``..``, absolute
     paths and symlinks escaping it raise ``ValueError``). ``fetcher`` is
-    injectable and defaults to :func:`get_page`.
+    injectable and defaults to the harness default lane,
+    :func:`src.connectors.rustscrapling.retrieve_page` (vendored
+    binary). Pass ``fetcher=get_page`` for the stdlib transport.
 
     Returns ``{"url", "sha256", "chars", "cache_hit"}``: ``url`` is the
     final page URL, ``sha256`` is the hash of the WRITTEN excerpt file (the
@@ -693,7 +706,12 @@ def ingest_to_excerpt(
         raise ValueError(
             f"excerpt path escapes the case directory: {excerpt_relpath}"
         )
-    page = (fetcher or get_page)(url)
+    if fetcher is None:
+        # Local import: rustscrapling imports this module.
+        from src.connectors.rustscrapling import retrieve_page
+
+        fetcher = retrieve_page
+    page = fetcher(url)
     if not 200 <= page.status < 300:
         raise WebFetchError(
             f"refusing to ingest HTTP {page.status} response from {url}"
@@ -732,9 +750,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--backend",
         choices=("stdlib", "rustscrapling"),
-        default="stdlib",
-        help="page retrieval backend (default stdlib; rustscrapling "
-        "is the optional external binary, see "
+        default="rustscrapling",
+        help="page retrieval backend (default rustscrapling, the "
+        "vendored binary; stdlib for the stdlib urllib lane, see "
         "src.connectors.rustscrapling)",
     )
     parser.add_argument(
@@ -749,6 +767,13 @@ def main(argv: list[str] | None = None) -> int:
         help="rustscrapling acquisition tier (default auto; "
         "rustscrapling backend only)",
     )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=None,
+        metavar="SECONDS",
+        help="per-request timeout (default 30 stdlib, 60 rustscrapling)",
+    )
     args = parser.parse_args(argv)
 
     if args.backend == "stdlib" and (args.binary or args.tier):
@@ -757,12 +782,16 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.timeout is not None and args.timeout <= 0:
+        print("web_fetch: --timeout must be positive", file=sys.stderr)
+        return 2
 
-    config = (
-        WebFetchConfig(cache_dir=Path(args.cache_dir))
-        if args.cache_dir
-        else WebFetchConfig()
-    )
+    config_kwargs: dict = {}
+    if args.cache_dir:
+        config_kwargs["cache_dir"] = Path(args.cache_dir)
+    if args.timeout is not None:
+        config_kwargs["timeout_seconds"] = float(args.timeout)
+    config = WebFetchConfig(**config_kwargs)
     transport = None
     # Under `python -m src.connectors.web_fetch` this module is
     # __main__, while the lane imports src.connectors.web_fetch as a
@@ -786,7 +815,9 @@ def main(argv: list[str] | None = None) -> int:
             RustScraplingConfig(
                 binary=args.binary,
                 tier=args.tier or "auto",
-                timeout_seconds=config.timeout_seconds,
+                timeout_seconds=(
+                    float(args.timeout) if args.timeout is not None else 60.0
+                ),
                 max_chars=config.max_bytes,
             )
         )

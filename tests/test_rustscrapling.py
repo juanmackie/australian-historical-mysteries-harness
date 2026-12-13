@@ -1,5 +1,6 @@
 """Tests for the optional RustScrapling connector (fake runner; no network)."""
 
+import hashlib
 import io
 import json
 import os
@@ -27,7 +28,12 @@ from src.connectors.rustscrapling import (  # noqa: E402
     retrieve_to_excerpt,
     rustscrapling_transport,
 )
-from src.connectors.web_fetch import WebFetchConfig, WebFetchError  # noqa: E402
+from src.connectors.web_fetch import (  # noqa: E402
+    FetchedPage,
+    WebFetchConfig,
+    WebFetchError,
+    ingest_to_excerpt,
+)
 from src.quote_verifier import quote_matches  # noqa: E402
 from src.source_table import sha256_file  # noqa: E402
 
@@ -107,7 +113,8 @@ class BinaryResolutionTests(unittest.TestCase):
             self.assertIsNone(find_binary("./rscr", env={}))
             self.assertIsNone(find_binary("bin/rscr", env={}))
 
-    def test_path_fallback_prefers_rustscrapling_then_rscr(self):
+    @mock.patch.object(rscr, "_vendored_binary", return_value=None)
+    def test_path_fallback_prefers_rustscrapling_then_rscr(self, _vendored_none):
         def fake_which(name):
             return "/usr/bin/rustscrapling" if name == "rustscrapling" else None
 
@@ -257,6 +264,8 @@ class PageTransportTests(unittest.TestCase):
         cases = [
             ("not json", "unparseable"),
             (page_json(schema_version=2), "unparseable"),
+            (page_json(schema_version=True), "unparseable"),  # bool is not int 1
+            (page_json(schema_version=1.0), "unparseable"),  # float is not int 1
             (
                 json.dumps({"url": URL, "status": 200, "content": {"text": TEXT}}),
                 "unparseable",  # missing schema_version
@@ -374,7 +383,7 @@ class RetrieveIntegrationTests(unittest.TestCase):
                 retrieve_page(URL, config=config, web_config=web_config, runner=runner)
             self.assertEqual(caught.exception.kind, "not_found")
             self.assertIn(BINARY_ENV_VAR, str(caught.exception))
-            self.assertIn("web_fetch", str(caught.exception))
+            self.assertIn("--backend stdlib", str(caught.exception))
             self.assertEqual(runner.calls, [])
 
     def test_rust_lane_cache_is_namespaced_from_stdlib(self):
@@ -456,6 +465,10 @@ class SubprocessRunnerTests(unittest.TestCase):
         self.assertFalse(Path(child["RUSTSCRAPLING_DAEMON_STATE_FILE"]).exists())
         self.assertEqual(child["RUSTSCRAPLING_AUTH_DIR"], "/state/auth")
         self.assertEqual(child["HOME"], "/state/home")
+        # Windows temp/profile isolation (programs use TEMP/TMP/USERPROFILE).
+        self.assertEqual(child["TEMP"], "/state/tmp")
+        self.assertEqual(child["TMP"], "/state/tmp")
+        self.assertEqual(child["USERPROFILE"], "/state/home")
 
     def test_streamed_stdout_over_cap_is_refused(self):
         with self.assertRaises(RustScraplingError) as caught:
@@ -475,7 +488,8 @@ class SubprocessRunnerTests(unittest.TestCase):
                 "import os\n"
                 "print('public_only=' + str(os.environ.get('RUSTSCRAPLING_PUBLIC_ONLY')))\n"
                 "print('trove=' + ('present' if os.environ.get('TROVE_API_KEY') else 'absent'))\n"
-                "print('provider=' + ('present' if os.environ.get('RUSTSCRAPLING_SEARCH_PROVIDER_CMD') else 'absent'))\n",
+                "print('provider=' + ('present' if os.environ.get('RUSTSCRAPLING_SEARCH_PROVIDER_CMD') else 'absent'))\n"
+                "import sys; print('stdin_len=' + str(len(sys.stdin.read())))\n",
                 encoding="utf-8",
             )
             script.chmod(0o755)
@@ -493,6 +507,7 @@ class SubprocessRunnerTests(unittest.TestCase):
             self.assertIn("public_only=1", stdout)
             self.assertIn("trove=absent", stdout)
             self.assertIn("provider=absent", stdout)
+            self.assertIn("stdin_len=0", stdout)
 
 
 class ResearchTests(unittest.TestCase):
@@ -601,6 +616,8 @@ class DoctorTests(unittest.TestCase):
             status = doctor_status(RustScraplingConfig(binary=binary), runner=runner)
             self.assertTrue(status["found"])
             self.assertEqual(status["version"], "rustscrapling 0.2.0")
+            self.assertFalse(status["vendored"])
+            self.assertIsNone(status["sha256_ok"])
             self.assertEqual(runner.calls[0][0], [str(binary), "--version"])
 
             runner = FakeRunner([(1, "", "boom")])
@@ -626,6 +643,22 @@ class CliTests(unittest.TestCase):
                 code = main(["doctor", "--binary", str(Path(tmp) / "missing")])
             self.assertEqual(code, 2)
             self.assertFalse(json.loads(out.getvalue())["found"])
+
+    def test_doctor_cli_fails_when_vendored_hash_mismatches(self):
+        if rscr._vendored_binary() is None:
+            self.skipTest("unsupported platform: no vendored binary")
+        runner = FakeRunner([(0, "rustscrapling 0.2.0\n", "")])
+        out = io.StringIO()
+        with (
+            mock.patch.object(rscr, "_vendored_sha256_ok", return_value=False),
+            mock.patch.dict(os.environ, {BINARY_ENV_VAR: ""}),
+            redirect_stdout(out),
+        ):
+            code = main(["doctor"], runner=runner)
+        self.assertEqual(code, 2)
+        payload = json.loads(out.getvalue())
+        self.assertTrue(payload["vendored"])
+        self.assertIs(payload["sha256_ok"], False)
 
     def test_page_success_writes_out_and_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -755,7 +788,7 @@ class WebFetchCliGuardTests(unittest.TestCase):
             with self.subTest(extra=extra):
                 stderr = io.StringIO()
                 with redirect_stderr(stderr):
-                    code = web_main([URL, *extra])
+                    code = web_main([URL, "--backend", "stdlib", *extra])
                 self.assertEqual(code, 2)
                 self.assertIn("require --backend rustscrapling", stderr.getvalue())
 
@@ -799,6 +832,205 @@ class WebFetchCliGuardTests(unittest.TestCase):
                     self.assertEqual(proc.returncode, 2, proc.stderr)
                     self.assertNotIn("Traceback", proc.stderr)
                     self.assertIn("rustscrapling", proc.stderr)
+
+
+class PlatformKeyTests(unittest.TestCase):
+    def _key_and_candidates(self, machine, system, libc=("glibc", "2.41")):
+        with (
+            mock.patch.object(rscr._platform, "machine", return_value=machine),
+            mock.patch.object(rscr._platform, "system", return_value=system),
+            mock.patch.object(rscr._platform, "libc_ver", return_value=libc),
+        ):
+            return rscr._platform_key(), rscr._platform_candidates()
+
+    def test_all_native_mappings(self):
+        cases = [
+            (("x86_64", "Linux"), "linux-x86_64"),
+            (("aarch64", "Linux"), "linux-aarch64"),
+            (("arm64", "Darwin"), "darwin-aarch64"),
+            (("AMD64", "Windows"), "windows-x86_64"),
+        ]
+        for (machine, system), expected in cases:
+            with self.subTest(machine=machine, system=system):
+                key, candidates = self._key_and_candidates(machine, system)
+                self.assertEqual(key, expected)
+                self.assertEqual(candidates, [expected])
+
+    def test_musl_linux_has_no_candidate(self):
+        key, candidates = self._key_and_candidates("x86_64", "Linux", ("musl", "1.2"))
+        self.assertIsNone(key)
+        self.assertEqual(candidates, [])
+
+    def test_empty_libc_ver_falls_back_to_loader_scan(self):
+        # Empty or bare-"libc" libc_ver: the ld-musl loader scan
+        # decides. A reported glibc (even with a musl loader also
+        # installed) short-circuits to glibc in
+        # test_all_native_mappings via the glibc mock.
+        cases = (
+            ("", True, []),
+            ("", False, ["linux-x86_64"]),
+            ("libc", True, []),
+        )
+        for libc_name, loader_present, expected in cases:
+            with self.subTest(libc_name=libc_name, loader_present=loader_present):
+                with (
+                    mock.patch.object(rscr._platform, "machine", return_value="x86_64"),
+                    mock.patch.object(rscr._platform, "system", return_value="Linux"),
+                    mock.patch.object(
+                        rscr._platform, "libc_ver", return_value=(libc_name, "")
+                    ),
+                    mock.patch.object(
+                        rscr, "_musl_loader_present", return_value=loader_present
+                    ),
+                ):
+                    self.assertEqual(rscr._platform_candidates(), expected)
+
+    def test_musl_loader_present_real_glob(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(rscr._musl_loader_present((tmp,)))
+            (Path(tmp) / "ld-musl-x86_64.so.1").write_text("", encoding="utf-8")
+            self.assertTrue(rscr._musl_loader_present((tmp,)))
+            self.assertFalse(rscr._musl_loader_present((str(Path(tmp) / "missing"),)))
+
+    def test_windows_arm64_uses_x86_64_emulation_candidate(self):
+        key, candidates = self._key_and_candidates("arm64", "Windows")
+        self.assertEqual(key, "windows-x86_64")
+        self.assertEqual(candidates, ["windows-x86_64"])
+
+    def test_intel_mac_and_unknown_arch_have_no_candidate(self):
+        for machine, system in (("x86_64", "Darwin"), ("ppc64le", "Linux")):
+            with self.subTest(machine=machine, system=system):
+                key, candidates = self._key_and_candidates(machine, system)
+                self.assertIsNone(key)
+                self.assertEqual(candidates, [])
+
+
+class VendoredBinaryTests(unittest.TestCase):
+    def test_vendored_binary_matches_manifest_for_this_platform(self):
+        vendored = rscr._vendored_binary()
+        if vendored is None:
+            self.skipTest("unsupported platform: no vendored binary")
+        self.assertTrue(vendored.is_file())
+        manifest = json.loads(
+            (ROOT / "tools" / "rustscrapling" / "manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        entry = manifest["platforms"][rscr._platform_key()]
+        digest = hashlib.sha256()
+        with vendored.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        self.assertEqual(digest.hexdigest(), entry["binary_sha256"])
+        self.assertEqual(vendored.stat().st_size, entry["binary_size"])
+
+    def test_find_binary_prefers_vendored_over_path(self):
+        if rscr._vendored_binary() is None:
+            self.skipTest("unsupported platform: no vendored binary")
+        with mock.patch.object(
+            rscr.shutil, "which", return_value="/usr/bin/rustscrapling"
+        ):
+            self.assertEqual(find_binary(env={}), rscr._vendored_binary())
+
+    def test_all_four_vendored_binaries_match_manifest(self):
+        manifest = json.loads(
+            (ROOT / "tools" / "rustscrapling" / "manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(
+            set(manifest["platforms"]),
+            {"linux-x86_64", "linux-aarch64", "darwin-aarch64", "windows-x86_64"},
+        )
+        for key, entry in sorted(manifest["platforms"].items()):
+            with self.subTest(platform=key):
+                path = ROOT / "tools" / "rustscrapling" / entry["binary"]
+                self.assertTrue(path.is_file(), entry["binary"])
+                self.assertEqual(path.stat().st_size, entry["binary_size"])
+                digest = hashlib.sha256()
+                with path.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                self.assertEqual(digest.hexdigest(), entry["binary_sha256"])
+
+    @unittest.skipUnless(os.name == "posix", "exec-bit check is posix-only")
+    def test_nonexecutable_vendored_copy_falls_through(self):
+        key = rscr._platform_key()
+        if key is None:
+            self.skipTest("unsupported platform: no vendored binary")
+        # dir=ROOT: /tmp is noexec on some systems, which makes even
+        # an executable file fail os.access(X_OK) there.
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            binary = Path(tmp) / "bin" / key / "rustscrapling"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("not executable", encoding="utf-8")
+            binary.chmod(0o644)
+            with (
+                mock.patch.object(rscr, "VENDORED_DIR", Path(tmp)),
+                mock.patch.object(rscr, "_platform_candidates", return_value=[key]),
+            ):
+                self.assertIsNone(rscr._vendored_binary())
+                binary.chmod(0o755)
+                self.assertEqual(rscr._vendored_binary(), binary)
+
+    def test_doctor_reports_vendored_hash_ok(self):
+        vendored = rscr._vendored_binary()
+        if vendored is None:
+            self.skipTest("unsupported platform: no vendored binary")
+        runner = FakeRunner([(0, "rustscrapling 0.2.0\n", "")])
+        status = doctor_status(runner=runner, env={})
+        self.assertTrue(status["found"])
+        self.assertTrue(status["vendored"])
+        self.assertTrue(status["sha256_ok"])
+        self.assertEqual(status["version"], "rustscrapling 0.2.0")
+        self.assertEqual(runner.calls[0][0], [str(vendored), "--version"])
+
+
+class DefaultLaneTests(unittest.TestCase):
+    def test_ingest_default_fetcher_uses_retrieve_page(self):
+        page = FetchedPage(
+            url=URL,
+            requested_url=URL,
+            status=200,
+            content_type="text/plain",
+            text="default lane text",
+            sha256="0" * 64,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            case_dir.mkdir()
+            with mock.patch.object(rscr, "retrieve_page", return_value=page) as mocked:
+                result = ingest_to_excerpt(URL, case_dir, "evidence/x.txt")
+            mocked.assert_called_once_with(URL)
+            excerpt = case_dir / "evidence" / "x.txt"
+            self.assertEqual(excerpt.read_text(encoding="utf-8"), "default lane text")
+            self.assertEqual(result["sha256"], sha256_file(excerpt))
+
+    @unittest.skipUnless(os.name == "posix", "fake executable needs a posix shell")
+    def test_web_fetch_cli_defaults_to_rustscrapling_backend(self):
+        from src.connectors.web_fetch import main as web_main
+
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            script = Path(tmp) / "rustscrapling"
+            script.write_text(
+                "#!" + sys.executable + "\n"
+                "import json, sys\n"
+                "print(json.dumps({'schema_version': 1, 'url': sys.argv[3], "
+                "'status': 200, 'content': {'text': 'default backend text'}, "
+                "'truncated': False}))\n",
+                encoding="utf-8",
+            )
+            script.chmod(0o755)
+            stdout = io.StringIO()
+            with mock.patch.dict(os.environ, {BINARY_ENV_VAR: str(script)}):
+                with redirect_stdout(stdout):
+                    code = web_main([URL, "--cache-dir", str(Path(tmp) / "cache")])
+            self.assertEqual(code, 0)
+            summary = json.loads(stdout.getvalue())
+            self.assertEqual(summary["chars"], len("default backend text"))
+            self.assertTrue(
+                list((Path(tmp) / "cache" / "rustscrapling" / "index").glob("*.json"))
+            )
 
 
 class MetricsNamingTests(unittest.TestCase):

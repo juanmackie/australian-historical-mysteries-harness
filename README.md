@@ -25,8 +25,9 @@ and a case, and the same pipeline applies.
   map it with uncertainty, reconstruct physical conditions, rank candidate
   explanations, and publish a reproducible evidence trail.
 - A set of small, documented Python modules with no third-party runtime
-  dependencies. The one optional external tool is the RustScrapling binary
-  (see below); it is never required and never downloaded by the harness.
+  dependencies. The one external tool, the RustScrapling binary, is
+  vendored pinned in `tools/rustscrapling/` for all four upstream
+  platforms (see below); nothing is downloaded at run time.
 - A worked synthetic case (Case 000) that proves the pipeline end-to-end.
 - A verified template (Case 001) for the first real pilot, with a casebook
   assessment of three directions.
@@ -37,9 +38,10 @@ and a case, and the same pipeline applies.
 - It is not a salvage, dive, or site-access tool. It contains no instructions
   to disturb a site.
 - It is not a live Trove or weather client. The connectors are manual-import
-  tools or explicit stubs that never invent results. The optional
-  RustScrapling lane only runs a binary the operator installed; without
-  one it fails clearly and the stdlib lane is unchanged.
+  tools or explicit stubs that never invent results. The RustScrapling
+  lane runs the vendored pinned binary (or an explicit `--binary` /
+  `RUSTSCRAPLING_BIN` override); on an unsupported platform without one
+  it fails clearly, and `--backend stdlib` is unchanged.
 - It is not a validated drift model. The drift module is a transparent
   interface with sensitivity runs.
 - It is not legal advice on heritage law.
@@ -131,11 +133,13 @@ Open it in a browser.
     connectors/
       trove_stub.py           Trove search plan; API-ready stub
       trove_client.py         Trove API v3 client (mock-tested; live use needs TROVE_API_KEY)
-      web_fetch.py            guarded stdlib web-page fetcher: cache + HTML-to-text
-      rustscrapling.py        optional RustScrapling binary lane: JS/blocked pages + research leads
+      web_fetch.py            web fetcher (default: vendored RustScrapling lane; stdlib transport seam)
+      rustscrapling.py        vendored RustScrapling binary lane (default): JS/blocked pages + research leads
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
       weather_import.py       BOM / reanalysis CSV -> drift environment
       ausseabed_import.py     AusSeabed survey metadata catalogue
+  tools/
+    rustscrapling/          vendored pinned RustScrapling v0.2.0 binaries (all platforms) + SHA-256 manifest
   cases/
     000-synthetic-test-case/  SYNTHETIC end-to-end case
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
@@ -221,25 +225,29 @@ You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
 
 The `prompts/01-archivist.md` prompt gives the full procedure.
 
-### Optional: RustScrapling for JS-rendered or blocked pages
+### RustScrapling lane (default): JS-rendered, blocked pages, research
 
-Plain HTML is handled by the stdlib lane (`python -m src.connectors.web_fetch`).
-For JavaScript-rendered or bot-walled pages, and for one-shot web research
-queries, the harness can shell out to the operator-installed
+The default web lane is the vendored
 [RustScrapling](https://github.com/iiinno/RustScrapling) binary
-(`rustscrapling`/`rscr`, BSD-3-Clause). It is not bundled, vendored or
-downloaded by this repository, and no test or case run needs it:
+(`rustscrapling`/`rscr`, BSD-3-Clause), pinned at v0.2.0 under
+`tools/rustscrapling/bin/` for Linux x86_64/aarch64, macOS aarch64 and
+Windows x86_64, with a SHA-256 manifest. It handles plain HTML too;
+the stdlib lane remains available explicitly (`--backend stdlib`, or
+a caller-supplied transport to `get_page`). No install or download
+step is needed on a supported platform (no browser is vendored, so
+the browser tier needs an operator-installed Obscura/Chrome):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/iiinno/RustScrapling/main/scripts/install.sh | sh -s -- --no-browser  # operator install, HTTP-only build
-python -m src.connectors.rustscrapling doctor                    # found? version?
+python -m src.connectors.rustscrapling doctor                    # vendored? hash ok? version?
 python -m src.connectors.rustscrapling page <url> --out cases/<case>/evidence/<file>.txt
-python -m src.connectors.web_fetch <url> --backend rustscrapling # same cache pipeline
+python -m src.connectors.web_fetch <url>                         # default backend: rustscrapling
+python -m src.connectors.web_fetch <url> --backend stdlib        # stdlib urllib lane
 python -m src.connectors.rustscrapling research "<query>" --max-urls 8 --out cases/<case>/evidence/research-leads.md
 ```
 
 The binary is resolved from `--binary`, then `RUSTSCRAPLING_BIN`, then
-`PATH`. Only `auto`/`get` for one page and `research` for one query are
+the vendored copy for the current platform, then `PATH`. Only
+`auto`/`get` for one page and `research` for one query are
 ever invoked (always `--no-input`); auth, vault, daemon, MCP-serving and
 robots-ignoring modes are not exposed. Every run also sets upstream's
 `RUSTSCRAPLING_PUBLIC_ONLY=1` guard inside the binary (private or

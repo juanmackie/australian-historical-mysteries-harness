@@ -1,9 +1,8 @@
 # No third-party runtime dependencies.
 #
 # The harness uses the Python standard library only (Python 3.10+). The
-# optional RustScrapling lane (src/connectors/rustscrapling.py) calls an
-# operator-installed external binary; it is not a pip dependency and is
-# never required.
+# RustScrapling lane (src/connectors/rustscrapling.py) calls the binary
+# vendored in tools/rustscrapling/; it is not a pip dependency.
 # Tests use unittest from the standard library.
 # An optional future plotting backend such as matplotlib is not required;
 # the synthetic case writes an SVG map directly.
