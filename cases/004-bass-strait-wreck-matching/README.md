@@ -67,7 +67,5 @@ and the relevant authority. No salvage, dive, or site-access work is in scope.
 
 ## Notes
 
-- `CASEBOOK.md` has no row for this case yet. The file is outside this task's
-  allowed file scope, so the row is left for the integrating agent.
 - The register entry points checked on 2026-12-12 and their fetch results
   (including HTTP 403/418 blocks) are recorded in `research-trail.md`.

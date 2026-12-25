@@ -11,7 +11,7 @@ from the same files. No network access is required.
 | L0 | Queued | The case directory exists under `cases/`. | Code |
 | L1 | Scoped | `claim.md` has non-empty text. `hypotheses.md` has a falsifier. The consultation gate is clear. | Code |
 | L2 | Sourced | `sources.csv` has 3 or more data rows. It has 2 or more distinct `observer_or_publication` values. Each row has a non-empty `verbatim_quote` and `locator`. Each quote passes `src.quote_verifier`: the excerpt file is inside the case dir, its SHA-256 matches `file_hash_sha256`, and the normalised quote is a substring of it. | Code |
-| L3 | Modelled | The ranked output for the configured type has 1 or more data rows (`results/ranked.csv` for wreck-matching, `results/sightings_ranked.csv` for drift-reconstruction; unknown types fall back to either). `case-config.json` exists and parses. | Code |
+| L3 | Modelled | The ranked output for the configured type has 1 or more data rows (`src.types.RANKED_OUTPUT_BY_TYPE`: `results/ranked.csv` for wreck-matching, aviation-loss and overland-expedition; `results/sightings_ranked.csv` for drift-reconstruction; `results/identity_ranked.csv` for identity-resolution; `results/dating_ranked.csv` for dating-provenance; `results/events_ranked.csv` for event-reconstruction; unknown or missing type falls back to `results/ranked.csv` or `results/sightings_ranked.csv`). `case-config.json` exists and parses. | Code |
 | L4 | Contested | `verification/sceptic-report.md` exists and is non-empty. | Code |
 | L5 | Review-ready | A human audit passes. The publication pack is clean. A heritage referral is drafted. It is not sent. | Human only |
 | L6 | Resolved | An independent physical or archival identifier exists. | Human only |
@@ -23,8 +23,10 @@ no machine rule remains in v1.
 
 - A level counts only if each lower level passes. `unmet` lists each missing
   rule for the next level only.
-- A falsifier is the case-insensitive text `falsif` in `hypotheses.md`. This
-  includes `falsifier` and the template field `test_that_could_falsify_it`.
+- A falsifier is a non-negated case-insensitive `falsif` in `hypotheses.md`.
+  `unfalsifiable` or a `no`/`not`/`never`/`none` before it in the same sentence
+  does not count. This includes `falsifier` and the template field
+  `test_that_could_falsify_it`.
 - Consultation detection mirrors `src/wizard.py`: the text
   `**CONSULTATION REQUIRED.**` or a standalone marker line in `claim.md`.
   A prose mention is not a gate. A gated case stops at L0. Do not work

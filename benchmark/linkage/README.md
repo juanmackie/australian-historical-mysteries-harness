@@ -16,8 +16,8 @@ thresholds over two invented registers of the same 47 cases and compares
 the returned pairs with the answer key written into each case:
 
 ```sh
-.venv/bin/python benchmark/linkage/score.py
-.venv/bin/python benchmark/linkage/score.py --json
+python benchmark/linkage/score.py
+python benchmark/linkage/score.py --json
 ```
 
 It prints exactly one metric line:

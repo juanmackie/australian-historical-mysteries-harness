@@ -47,7 +47,7 @@ it in order. You do not invent archival findings.
    correct the claim with the researcher's context.
 3. Read `cases/<case>/claim.md` and `research-trail.md`.
 4. Retrieve the register record yourself (browser, or the harness CLIs:
-   `python3 -m src.connectors.rustscrapling page <url> --out evidence/<file>.txt`
+   `python3 -m src.connectors.rustscrapling page <url> --out cases/<case>/evidence/<file>.txt`
    from the repo root, or `--backend stdlib` on `src.connectors.web_fetch`).
    Add it to `sources.csv` with a verbatim quote, locator, archive, URL,
    access date, hash of the local excerpt, reliability notes and rights notes.

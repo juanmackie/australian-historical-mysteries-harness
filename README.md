@@ -37,11 +37,13 @@ and a case, and the same pipeline applies.
 - It is not an identification of any real vessel or site.
 - It is not a salvage, dive, or site-access tool. It contains no instructions
   to disturb a site.
-- It is not a live Trove or weather client. The connectors are manual-import
-  tools or explicit stubs that never invent results. The RustScrapling
-  lane runs the vendored pinned binary (or an explicit `--binary` /
-  `RUSTSCRAPLING_BIN` override); on an unsupported platform without one
-  it fails clearly, and `--backend stdlib` is unchanged.
+- It does not make live Trove or weather calls by default. The connectors
+  are manual-import tools or explicit stubs that never invent results;
+  `trove_client.py` is a Trove API v3 client that only runs with your own
+  `TROVE_API_KEY`. The RustScrapling lane runs the vendored pinned binary
+  (or an explicit `--binary` / `RUSTSCRAPLING_BIN` override); on an
+  unsupported platform without one it fails clearly, and
+  `--backend stdlib` is unchanged.
 - It is not a validated drift model. The drift module is a transparent
   interface with sensitivity runs.
 - It is not legal advice on heritage law.
@@ -100,17 +102,25 @@ Open it in a browser.
 /
   README.md
   CASEBOOK.md                 case status and pilot direction assessment
+  IMPOSSIBLE.md               failed and solved ambitious checks, with diagnosis
+  LICENSE                     MIT
   start.sh                    one-click GUI launcher
-  .env.example                TROVE_API_KEY placeholder
+  .env.example                Trove key and optional override placeholders
   .gitignore                  secrets, caches, raw downloads, private coordinates
   requirements.txt            no third-party runtime dependencies
+  .github/workflows/verify.yml  CI: tests, verifier, benchmark gates
+  assets/                     application icon
   methodology/
     reproduction.md           step-by-step Case 000 reproduction
     source-credits.md         upstream and regional source credits
     ethics-and-restrictions.md heritage, Indigenous data, coordinate rules
+    factory.md                deterministic queue, proactive loop and pi driver
+    maturity.md               L0-L6 maturity rules
     verify.py                 re-run every case, compare outputs, check sources/redaction
-    vedamore_control.py       method control: convention test against a recorded position
-    mahogany_locus_control.py Case 009 locus: the 1847 distance as a sector
+    gate.py                   freeze, leak and benchmark ruler gates
+    vedamore_control.py       + .md control: convention test against a recorded position
+    mahogany_locus_control.py + .md Case 009 locus: the 1847 distance as a sector
+    mahogany_sector_map.py    writes the Case 009 public sector SVG
   references/
     upstream-audit.md         Vetamore, historical-findings-r1, X profile
     source-register.md        verified research entry points (Australia is the first set)
@@ -120,15 +130,35 @@ Open it in a browser.
     02-mapper.md              uncertainty maps and redacted exports
     03-physicist.md           navigation, drift, assumptions, sensitivity
     04-sceptic.md             attack the leading hypothesis
-    05-verifier.md            re-run, check links, hashes and redaction
+    05-verifier.md            re-run, check citations, hashes and redaction
     06-intake-wizard.md       start and work through a case
+    07-planner.md             planner-led persistent solve loop
+  benchmark/
+    cases/                    seven retrodiction cases (evidence + README notes)
+    manifest.json             cutoffs, labels, human checks and signoff state
+    freeze-review.md          generated freeze review packet
+    linkage/, quotes/, reconstruction/  synthetic ruler corpora and scorers
+    retrodiction-seeds.md     seed notes behind the benchmark cases
   src/
     navigation.py             bearings, declination, destination, ranking, ranges
     vetamore.py               multi-observation reconstruction: convention/unit combos, 3 estimates, catalogue ranks
     scoring.py                transparent multi-factor scoring
     drift.py                  time-stepped drift and sensitivity interface
     source_table.py           sources.csv validation and citation checks
+    quote_verifier.py         excerpt hash and verbatim-quote provenance check
+    claim_lint.py             claim-language lint for case prose
+    reprint_detector.py       near-duplicate quote detection
+    identity_sweep.py         cross-register candidate identity matching
+    harvest.py                offline register CSV -> identity-sweep records
     geo_output.py             CSV/GeoJSON export, redaction, SVG map
+    maturity.py               L0-L4 maturity rules from case files
+    metrics.py                filesystem baseline metrics (JSON)
+    triage.py                 priority ranking for the case queue
+    orchestrator.py           deterministic factory queue
+    proactive.py              budgeted solve loop
+    agent_driver.py           planner-led pi role stages (solve loop)
+    solver_stages.py          advisory solver stages (reprints, sceptic, identity, agent)
+    benchmark.py              retrodiction readiness, measurement and review
     wizard.py                 case intake and next-step wizard
     case_report.py            one self-contained HTML page per case: sources,
                               verbatim excerpts, hashes, results, sceptic report
@@ -143,26 +173,29 @@ Open it in a browser.
       shipwreck_register_import.py  register CSV -> candidates.csv (private coords)
       weather_import.py       BOM / reanalysis CSV -> drift environment
       ausseabed_import.py     AusSeabed survey metadata catalogue
+    types/                    case type plugin registry and runners
   tools/
-    rustscrapling/          vendored pinned RustScrapling v0.2.0 binaries (all platforms) + SHA-256 manifest
+    rustscrapling/            vendored pinned RustScrapling v0.2.0 binaries (all platforms) + SHA-256 manifest
   cases/
-    000-synthetic-test-case/  SYNTHETIC end-to-end case
+    000-synthetic-test-case/  SYNTHETIC end-to-end wreck-matching case
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
       sources.csv  candidates.csv  case-config.json
       evidence/  inputs/  results/  figures/  verification/
     001-pilot-template/       real pilot scoping; no evidence yet
       claim.md  hypotheses.md  assumptions-log.md  research-trail.md
       sources.csv  candidates.csv  results/  figures/  verification/
+    002-synthetic-drift-reconstruction/  SYNTHETIC drift-reconstruction proof
+    003-synthetic-aviation-loss/         SYNTHETIC aviation-loss proof
+    004-bass-strait-wreck-matching/      real pilot scoping (L1)
+    005-synthetic-identity-resolution/    SYNTHETIC identity-resolution proof
+    006-synthetic-dating-provenance/     SYNTHETIC dating-provenance proof
+    007-synthetic-overland-expedition/   SYNTHETIC overland-expedition proof
+    008-synthetic-event-reconstruction/  SYNTHETIC event-reconstruction proof
+    009-mahogany-ship/                   real Mahogany Ship dating case (L4)
   tests/                      unittest modules mirroring src/ (navigation,
                               vetamore, proactive/agent loop, connectors,
                               type plugins, gui, wizard, metrics, ...)
 ```
-
-Adjustments from the requested layout are documented: `sonic-reconstruction-outputs/`
-is `results/`; the cases add `case-config.json`, `evidence/`,
-`inputs/` and `verification/`; `src/__init__.py` and `src/connectors/__init__.py`
-make `src` an importable package; the map figure is SVG to avoid a plotting
-dependency.
 
 ## How it works
 
@@ -193,7 +226,7 @@ The intake wizard creates a numbered case from a short reference:
 ```sh
 python -m src.wizard "VHR S766"        # asks a few questions
 python -m src.wizard "VHR S766" --yes  # no questions (agent mode)
-python -m src.wizard --next 002-vhr-s766
+python -m src.wizard --next 010-vhr-s766
 ```
 
 It records the register URL and the open questions, writes header-only source
@@ -225,7 +258,7 @@ and rerunning the same command resumes the case. This is a standalone
 project: pi is a local subprocess, with no host service or session
 required at run time.
 
-You can also copy `cases/001-pilot-template` to `cases/002-your-case` by hand:
+You can also copy `cases/001-pilot-template` to `cases/010-your-case` by hand:
 
 1. In `claim.md`, write the narrowest testable question. Do not write a
    conclusion.
@@ -304,8 +337,8 @@ in for each other; `--refresh` is only for freshness.
    from src.connectors.shipwreck_register_import import normalise_register_csv
    normalise_register_csv(
        "raw/register.csv",
-       case_id="002-your-case",
-       public_output="cases/002-your-case/candidates.csv",
+       case_id="010-your-case",
+       public_output="cases/010-your-case/candidates.csv",
        private_output="private/register-precise.csv",   # gitignored
        source_prefix="ANMM",
        decimals=1,
@@ -372,9 +405,10 @@ python methodology/gate.py            # freeze, leak, three rulers, planted-leak
 python -m src.benchmark --review      # the freeze review packet
 ```
 
-The verifier re-runs Case 000 into a temporary directory and compares every
-published output. It also resolves citations, checks SHA-256 hashes, and scans
-public outputs for precise coordinate fields.
+The verifier re-runs every runnable case into a temporary directory and
+compares every published output. It also resolves citations, checks SHA-256
+hashes, and scans public outputs for precise coordinate fields. With no
+argument it checks every case under `cases/`; `--case <id>` checks one.
 
 The control tests the reconstruction on a real loss that has both a prose
 description and a recorded position (SS Vedamore, 1917), and reports whether any
@@ -401,8 +435,8 @@ when it has no parseable date. The label is checked the same way through
 `benchmark/freeze-review.md` is the generated review packet. Today: **1 case is
 ready for a human signature (Iron Crown), 6 are not freezable** because their
 label locality rests on modern pages, and 0 are signed. Only Iron Crown's
-measurement is leak-clean: it misses its label by 103.54 km against a 40.69 km
-radius plus a 30 km tolerance, inside an uncertainty of 70.69 km. The old "2 of
+measurement is leak-clean: it misses its label by 103.54 km, outside the 40.69 km
+radius plus 30 km tolerance (70.69 km coverage bound). The old "2 of
 3 covered" figure was indicative: two of those three labels came from
 post-cutoff pages, and the Southern Cloud label is also its own observation row,
 which the scorer now reports as circular.
@@ -456,12 +490,14 @@ code or prose was copied. See `references/upstream-audit.md` and
 
 - Case 000 proves the pipeline, not a historical method.
 - Case 001 is a template. The recommended first pilot is direction A in
-  `CASEBOOK.md`: bounded wreck matching in Bass Strait or coastal NSW.
+  `CASEBOOK.md`, scoped as Case 004 (Bass Strait, L1): bounded wreck matching in
+  Bass Strait or coastal NSW.
 - Case 009 (The Mahogany Ship) is the first real case at L4 Contested. It dates the
-  finds and accounts that make up the record, excludes four candidate identities on
-  date or material grounds, and names no site. A companion control turns its one
-  reported distance into a sector west of Levys Point. See
-  `cases/009-mahogany-ship/README.md` and `methodology/mahogany-locus-control.md`.
+  finds and accounts that make up the record, excludes three candidate identities
+  on material grounds, treats four later wrecks as flotsam explanations, and names
+  no site. A companion control turns its one reported distance into a sector west
+  of Levys Point. See `cases/009-mahogany-ship/README.md` and
+  `methodology/mahogany-locus-control.md`.
 - Real work needs Trove access, register exports, a sourced historical
   declination, and heritage review before anything is published.
 - The drift model is a placeholder for a validated coastal model.

@@ -49,7 +49,7 @@ up to `max_cases`, one case at a time (single writer):
 
 1. `validate`: `src.source_table.validate_case`.
 2. `maturity_before`: `src.maturity.assess_case`.
-3. `run`: `python -m src.run <case directory>` when the type has a runner,
+3. `run`: `src.run.main([case_dir])` in-process when the type has a runner,
    else `skipped_no_runner`.
 4. `verify`: `python methodology/verify.py --case <id>` for cases under
    `cases/`, or `--case-path <directory>` for a case directory elsewhere
@@ -78,11 +78,12 @@ Append-only JSONL, one object per event:
 - Kill switch: if the file (default `STOP` at the project root, git-ignored)
   exists, the ledger records `kill_switch` and the queue stops. It is
   checked at start and before each case; it does not interrupt a running
-  subprocess (the stage timeout below bounds how long one can run).
+  stage (the stage timeout below bounds how long one can run).
 - Budget: `budget_seconds` is wall-clock for the whole queue, checked before
   each case with `elapsed >= budget`. `0` stops immediately with
-  `processed=0`. Each subprocess stage also gets a timeout bounded by the
-  remaining budget, so a hung case cannot ignore the budget. The ledger
+  `processed=0`. Each in-process stage also gets a timeout bounded by the
+  remaining budget (enforced with SIGALRM on the main thread), so a hung
+  case cannot ignore the budget. The ledger
   records `budget_exhausted`. Defaults for `--cases-dir`, `--ledger` and the
   kill switch resolve against the project root, not the caller's cwd; a
   missing cases directory is an error (exit 2), never a silent no-op.
@@ -123,10 +124,10 @@ python -m src.orchestrator --cases-dir cases --ledger runs/factory.jsonl \
 - The proactive budget must be positive. `run_queue` raises `ValueError` for
   `0` or less; the CLI rejects it with exit 2.
 
-v1 honesty: deterministic stages converge in one iteration or stall, so a
-case is typically target-in-1 or stalled. The budget is a cap, not a promise
-of progress; the mode pays off when agent-role solver stages can make
-progress across iterations.
+The deterministic solver converges in one iteration or stalls, so a case is
+typically target-in-1 or stalled. The budget is a cap, not a promise of
+progress; progress across iterations comes from the planner-led pi solver
+(`src.agent_driver`, below).
 
 ## Proactive solving
 
@@ -178,18 +179,21 @@ stop the loop writes `agent/best-effort.md` (closest-progress report:
 claim/hypotheses excerpts, source count, research-trail tail, stop
 facts). The ledger appends one JSON
 object per iteration (`ts`, `case_id`, `iteration`, `maturity_before`,
-`maturity_after`, `stages`, `progress`, `stop_reason`).
+`maturity_after`, `stages`, `stage_details`, `progress`, `ran`,
+`stop_reason`).
 
-After `quotes`, the default solver also records advisory stages from
-`src.solver_stages`: `reprints` (near-duplicate `verbatim_quote` rows in
-`sources.csv` form a group) and `sceptic` (claim-language lint findings in
-the case markdown). Their values are `pass`, `warn`, `fail`, `skipped` or
-`error` (an exception inside an advisory stage is ledgered as `error`,
-never raised). They are evidence for a human or a future Sceptic agent,
-not gates: `target_reached` is unchanged and still needs only `validate`,
-`quotes` and the maturity level. `identity` (cross-register candidate
-pairs from the registers in `case-config.json`) is available in
-`src.solver_stages.ADVISORY_STAGES` but is not in the default set.
+After `quotes`, the default solver also records the advisory stages in
+`src.solver_stages.DEFAULT_ADVISORY_STAGES`: `reprints` (near-duplicate
+`verbatim_quote` rows in `sources.csv` form a group), `sceptic`
+(claim-language lint findings in the case markdown), and `agent` (the
+file-backed seam below; `skipped` when no agent file exists). Their values
+are `pass`, `warn`, `fail`, `skipped` or `error` (an exception inside an
+advisory stage is ledgered as `error`, never raised). They are evidence for
+a human or a future Sceptic agent, not gates: `target_reached` is unchanged
+and still needs only `validate`, `quotes` and the maturity level. `identity`
+(cross-register candidate pairs from the registers in `case-config.json`) is
+available in `src.solver_stages.ADVISORY_STAGES` but is not in the default
+set.
 
 ### Agent stages (file seam)
 
@@ -293,7 +297,8 @@ pi -p --no-session [--provider P] --model MODEL:THINKING \
 File audit: `run_pi_stage` hashes every file under the case directory
 before and after the run (streamed hashing; symlinks recorded as
 markers and never followed; `__pycache__` included). Allowed writes
-are `agent/`, `evidence/`, `inputs/`, `sources.csv`, `hypotheses.md`,
+are `agent/`, `evidence/`, `inputs/`, `raw/` (leads only; a `raw/` file
+never backs a `sources.csv` row), `sources.csv`, `hypotheses.md`,
 `claim.md`, `assumptions-log.md`, `research-trail.md`,
 `candidates.csv`, plus per-role exact verification outputs
 (`verification/sceptic-report.md` for the sceptic role,
@@ -441,4 +446,5 @@ https://github.com/byrohan/Vetamore — ideas only, no code copied; see
   consultation decisions, audit, L5 approval) are simply not advanced beyond
   what `verify` and maturity recompute can do; they stay in the queue and the
   factory repeats the same deterministic work. L5 and L6 remain human gates.
-- No retry or backoff, and no network access.
+- No retry or backoff. Deterministic stages make no network access; agent
+  stages can invoke the web CLIs.

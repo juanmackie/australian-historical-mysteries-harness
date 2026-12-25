@@ -3,5 +3,5 @@
 > **NOT YET INVESTIGATED.**
 
 When the pilot has data, place the Sceptic report and the verifier output here.
-`methodology/verify.py` currently checks Case 000; extend it for Case 001 once
-the case has committed inputs.
+`methodology/verify.py` checks every case under `cases/` and includes Case 001
+once it has committed inputs.

@@ -119,7 +119,8 @@ Context, vessel identity and overseas records. Treat secondary sources as leads,
 
 ## What this register does not do
 
-- It does not contain archival findings. No case has used these sources yet.
+- It does not contain archival findings. Every actual record still needs a
+  row in that case's `sources.csv` with a verbatim quote, locator and rights notes.
 - It does not grant access. Each institution has its own conditions.
 - It does not list precise wreck positions. Those are sensitive and belong in private files.
 - It does not authorise field work, diving or salvage. See `methodology/ethics-and-restrictions.md`.

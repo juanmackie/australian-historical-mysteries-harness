@@ -12,7 +12,8 @@ only redacted coordinates.
 
 ## Outputs
 
-1. `{case_dir}/results/public_positions.geojson` and any public CSV tables.
+1. Public GeoJSON layers (for example `{case_dir}/results/public_candidates.geojson`
+   and `{case_dir}/results/uncertainty_area.geojson`) and any public CSV tables.
 2. One map figure in `{case_dir}/figures/` (SVG or PNG) with a legend, scale
    bar, north arrow, and the label `SYNTHETIC` or `UNVERIFIED` where applicable.
 3. A short mapping note: projection, rounding, what each symbol means, and what

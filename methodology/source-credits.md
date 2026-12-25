@@ -23,7 +23,8 @@ methods and names the sources below.
 - **OpenStreetMap** contributors (<https://www.openstreetmap.org/copyright>), via
   the Nominatim search service: the place coordinates used by
   `methodology/mahogany-locus-control.md`. Data © OpenStreetMap contributors,
-  available under the ODbL 1.0. Queried 2026-12-13; no data is bundled.
+  available under the ODbL 1.0. Queried 2026-12-13; no OSM dataset or tiles are
+  bundled, only the few place coordinates recorded in the control scripts.
 - **X profile** <https://x.com/byrohanphilip>. Used to identify the author of
   the two repositories, and to record one public claim about the upstream
   method. The profile page was not accessible without authentication; the post
